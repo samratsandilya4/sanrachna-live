@@ -2304,7 +2304,9 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
             />
           )}
 
-          <ScrollInkThread active={hasEntered} />
+          {hasEntered && !openSubmissionPortal && !guidelinesOpen && !openReviewDesk && (
+  <ScrollInkThread active={true} />
+)}
 
           <div className="marquee-bar" onClick={() => setAnnouncementsOpen(true)} title="Click to view all announcements">
             <div className="marquee-track">
@@ -3031,34 +3033,11 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
         />
       )}
       {creatorPassOpen && (
-  <CreatorPassModal
-    onClose={() => setCreatorPassOpen(false)}
-    isDarkMode={isDarkMode}
-  />
-)}
-      <div
-  {...creatorPassTrigger.bind}
-  style={{
-    position: 'relative',
-    cursor: 'pointer',
-    userSelect: 'none',
-    paddingBottom: '4px',
-  }}
-  title="Press & hold to open Creator Desk"
->
-  © 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong> — Government Engineering College, Godda.
-  <span
-    style={{
-      position: 'absolute',
-      left: 0,
-      bottom: 0,
-      height: '2px',
-      width: `${Math.round(creatorPassTrigger.chargeRatio * 100)}%`,
-      background: 'linear-gradient(90deg, #8B1E24, #D4AF37)',
-      transition: creatorPassTrigger.chargeRatio === 0 ? 'width 0.2s ease' : 'none',
-    }}
-  />
-</div>
+        <CreatorPassModal
+          onClose={() => setCreatorPassOpen(false)}
+          isDarkMode={isDarkMode}
+        />
+      )}
     </>
   );
 }
