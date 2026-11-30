@@ -2,6 +2,12 @@ import React, { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import './App.css';
+import Navbar from './components/home/Navbar';
+import HeroSection from './components/home/HeroSection';
+import AboutSection from './components/home/AboutSection';
+import TeamSpotlightSection from './components/home/TeamSpotlightSection';
+import Footer from './components/home/Footer';
+import ScrollInkThread from './components/home/ScrollInkThread';
 
 const SubmissionForm = lazy(() => import('./components/ui/SubmissionForm'));
 const ReviewDashboard = lazy(() => import('./components/ReviewDashboard'));
@@ -338,207 +344,6 @@ const Reveal = ({
     >
       {children}
     </div>
-  );
-};
-
-// ===========================================================================
-// 2A. HIGH-END AMBIENT 3-COLOR GLOWING INK RIBBON
-// ===========================================================================
-const ScrollInkThread = ({ active }: { active: boolean }) => {
-  const mainPathRef = useRef<SVGPathElement>(null);
-  const goldRibbonRef = useRef<SVGPathElement>(null);
-  const navyRibbonRef = useRef<SVGPathElement>(null);
-  const glowPathRef = useRef<SVGPathElement>(null);
-  const nibOuterRef = useRef<SVGCircleElement>(null);
-  const nibInnerRef = useRef<SVGCircleElement>(null);
-
-  const [docHeight, setDocHeight] = useState(0);
-  const [docWidth, setDocWidth] = useState(0);
-  const [paths, setPaths] = useState({ main: '', gold: '', navy: '' });
-
-  useEffect(() => {
-    if (!active) return;
-
-    const generateSmoothSilkPaths = () => {
-      const w = document.documentElement.clientWidth || window.innerWidth;
-      const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-
-      if (h < 200) return;
-
-      setDocWidth(w);
-      setDocHeight(h);
-
-      const isMobile = w < 768;
-      const leftMargin = isMobile ? w * 0.07 : w * 0.08;
-      const rightMargin = isMobile ? w * 0.93 : w * 0.92;
-
-      const buildRibbon = (ox: number, oy: number) => {
-        const sx = rightMargin + ox;
-        const sy = Math.min(40 + oy, h * 0.02);
-        let d = `M ${sx} ${sy} `;
-        const usableHeight = Math.max(120, h - sy - 40);
-        const waves = 6;
-        const stepY = usableHeight / waves;
-        let currX = sx;
-        let currY = sy;
-
-        for (let i = 0; i < waves; i++) {
-          const nextY = currY + stepY;
-          const goingLeft = i % 2 === 0;
-          const nextX = (goingLeft ? leftMargin : rightMargin) + ox;
-          const cp1x = currX;
-          const cp1y = currY + stepY * 0.48;
-          const cp2x = nextX;
-          const cp2y = currY + stepY * 0.52;
-          d += `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${nextX} ${nextY} `;
-          currX = nextX;
-          currY = nextY;
-        }
-        return d;
-      };
-
-      setPaths({
-        main: buildRibbon(0, 0),
-        gold: buildRibbon(14, 10),
-        navy: buildRibbon(-12, 18),
-      });
-    };
-
-    const timer = setTimeout(generateSmoothSilkPaths, 150);
-    window.addEventListener('resize', generateSmoothSilkPaths);
-
-    const ro = typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver(() => generateSmoothSilkPaths())
-      : null;
-    if (ro && document.body) ro.observe(document.body);
-
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('resize', generateSmoothSilkPaths);
-      ro?.disconnect();
-    };
-  }, [active]);
-
-  useEffect(() => {
-    if (!active || !paths.main) return;
-
-    const mainEl = mainPathRef.current;
-    const goldEl = goldRibbonRef.current;
-    const navyEl = navyRibbonRef.current;
-    const glowEl = glowPathRef.current;
-    const nibOuter = nibOuterRef.current;
-    const nibInner = nibInnerRef.current;
-
-    if (!mainEl) return;
-
-    const mainLen = mainEl.getTotalLength();
-    const goldLen = goldEl ? goldEl.getTotalLength() : mainLen;
-    const navyLen = navyEl ? navyEl.getTotalLength() : mainLen;
-
-    mainEl.style.strokeDasharray = `${mainLen}`;
-    if (glowEl) glowEl.style.strokeDasharray = `${mainLen}`;
-    if (goldEl) goldEl.style.strokeDasharray = `${goldLen}`;
-    if (navyEl) navyEl.style.strokeDasharray = `${navyLen}`;
-
-    let rafId: number | null = null;
-    let smoothProgress = 0.02;
-
-    const renderFrame = () => {
-      const scrollTop = window.scrollY;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const rawRatio = Math.min(1, Math.max(0, scrollTop / maxScroll));
-      const targetProgress = rawRatio;
-
-      smoothProgress += (targetProgress - smoothProgress) * 0.15;
-      const mainDraw = mainLen * smoothProgress;
-      const mainOffset = Math.max(0, mainLen - mainDraw);
-
-      mainEl.style.strokeDashoffset = `${mainOffset}`;
-      if (glowEl) glowEl.style.strokeDashoffset = `${mainOffset}`;
-
-      if (goldEl) {
-        const goldP = Math.max(0, Math.min(1, smoothProgress * 0.985));
-        goldEl.style.strokeDashoffset = `${Math.max(0, goldLen - goldLen * goldP)}`;
-      }
-
-      if (navyEl) {
-        const navyP = Math.max(0, Math.min(1, smoothProgress * 0.97));
-        navyEl.style.strokeDashoffset = `${Math.max(0, navyLen - navyLen * navyP)}`;
-      }
-
-      if (mainDraw > 0 && mainDraw <= mainLen) {
-        const pt = mainEl.getPointAtLength(mainDraw);
-        if (nibOuter) {
-          nibOuter.setAttribute('cx', `${pt.x}`);
-          nibOuter.setAttribute('cy', `${pt.y}`);
-        }
-        if (nibInner) {
-          nibInner.setAttribute('cx', `${pt.x}`);
-          nibInner.setAttribute('cy', `${pt.y}`);
-        }
-      }
-
-      if (Math.abs(targetProgress - smoothProgress) > 0.0003) {
-        rafId = requestAnimationFrame(renderFrame);
-      } else {
-        rafId = null;
-      }
-    };
-
-    const handleScroll = () => {
-      if (rafId === null) rafId = requestAnimationFrame(renderFrame);
-    };
-
-    renderFrame();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, [active, paths]);
-
-  if (!active || !paths.main || docHeight <= 0) return null;
-
-  return (
-    <svg
-      width={docWidth}
-      height={docHeight}
-      viewBox={`0 0 ${docWidth} ${docHeight}`}
-      fill="none"
-      aria-hidden="true"
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        width: '100%',
-        height: `${docHeight}px`,
-        pointerEvents: 'none',
-        zIndex: 0,
-        overflow: 'hidden',
-      }}
-    >
-      <defs>
-        <linearGradient id="triColorInkFlow" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#8B1E24" />
-          <stop offset="28%" stopColor="#D4AF37" />
-          <stop offset="55%" stopColor="#1E3A5F" />
-          <stop offset="80%" stopColor="#D4AF37" />
-          <stop offset="100%" stopColor="#8B1E24" />
-        </linearGradient>
-        <linearGradient id="goldSilkGrad" x1="100%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#D4AF37" />
-          <stop offset="50%" stopColor="#8B1E24" />
-          <stop offset="100%" stopColor="#1E3A5F" />
-        </linearGradient>
-      </defs>
-
-      <path ref={glowPathRef} d={paths.main} stroke="url(#triColorInkFlow)" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" opacity="0.13" style={{ filter: 'blur(14px)' }} />
-      <path ref={navyRibbonRef} d={paths.navy} stroke="#1E3A5F" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.22" />
-      <path ref={goldRibbonRef} d={paths.gold} stroke="url(#goldSilkGrad)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.32" />
-      <path ref={mainPathRef} d={paths.main} stroke="url(#triColorInkFlow)" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.48" style={{ filter: 'drop-shadow(0 4px 12px rgba(139, 30, 36, 0.18))' }} />
-      <circle ref={nibOuterRef} r="11" fill="#D4AF37" opacity="0.32" style={{ filter: 'blur(6px)' }} />
-      <circle ref={nibInnerRef} r="5" fill="#8B1E24" stroke="#D4AF37" strokeWidth="2" style={{ filter: 'drop-shadow(0 0 8px rgba(212, 175, 55, 0.8))' }} />
-    </svg>
   );
 };
 
@@ -2203,131 +2008,52 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   <ScrollInkThread active={true} />
 )}
 
-          <div className="marquee-bar" onClick={() => setAnnouncementsOpen(true)} title="Click to view all announcements">
-            <div className="marquee-track">
-              <span>
-                📢{' '}
-                {liveTickerText ||
-                  'OFFICIAL ANNOUNCEMENT: Submissions Open for Inaugural Edition 2026 • Theme: The Zero (शून्य) • Send your original articles, poetry, and artwork to sanrachna.gecgodda@gmail.com • Click here for complete details & guidelines'}{' '}
-                &nbsp;&bull;&nbsp;{' '}
-              </span>
-              <span>
-                📢{' '}
-                {liveTickerText ||
-                  'OFFICIAL ANNOUNCEMENT: Submissions Open for Inaugural Edition 2026 • Theme: The Zero (शून्य) • Send your original articles, poetry, and artwork to sanrachna.gecgodda@gmail.com • Click here for complete details & guidelines'}{' '}
-                &nbsp;&bull;&nbsp;{' '}
-              </span>
-            </div>
-          </div>
-
-          <header className="editorial-header">
-            <div className="header-content-wrapper">
-              <div className="header-logos">
-                <img src="/gec-logo.png" alt="GEC Godda Logo" className="header-logo-img" />
-                <div className="header-separator" />
-                <div className="sanrachna-logo-wrapper">
-                  <img
-                    src="/sanrachna-official-logo.png"
-                    alt="Sanrachna Logo"
-                    onClick={handleSecretLogoTap}
-                    style={{ height: '95px', width: 'auto', objectFit: 'contain', cursor: 'pointer' }}
-                  />
-                </div>
-              </div>
-              
-              <div className="header-text">
-                <div className="desktop-header-grid">
-                  <h2 className="header-title" style={{ color: isDarkMode ? '#FAF9F5' : '#1E3A5F' }}>Government Engineering College, Godda</h2>
-                  <div className="desktop-sanrachna-cell">
-                    <span className="desktop-v-divider">|</span>
-                    <span className="sanrachna-brown-brand">संRACHNA</span>
-                  </div>
-
-                  <p className="header-subtitle" style={{ color: isDarkMode ? '#A1A1AA' : '#52525B' }}>Department of Higher, Technical Education and Skill Development</p>
-                  <div className="desktop-slogan-cell">
-                    <span className="desktop-v-divider-sub">|</span>
-                    <span className="header-slogan-text">सृजन से निर्माण तक</span>
-                  </div>
-                </div>
-
-                <div className="mobile-header-stack">
-                  <h2 className="mobile-college-title" style={{ color: isDarkMode ? '#FAF9F5' : '#1E3A5F' }}>Government Engineering College, Godda</h2>
-                  <div className="mobile-animated-line" />
-                  <span className="mobile-sanrachna-brown">संRACHNA</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="nav-container">
-              <button aria-label={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"} onClick={() => setIsDarkMode(!isDarkMode)} className="theme-toggle-btn" title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}>
-                <AnimatedThemeIcon isDark={isDarkMode} />
-              </button>
-
-              <button aria-label="Open Announcements" onClick={() => setAnnouncementsOpen(true)} className="announcements-btn" title="Announcements">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ overflow: 'visible' }}>
-                  <path className="animated-draw-path" d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                  <path className="animated-draw-path" d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                  <circle cx="18" cy="6" r="3" fill="#8B1E24" stroke="#FAF9F5" strokeWidth="1"></circle>
-                </svg>
-              </button>
-              
-              <button aria-label="Toggle Navigation Menu" onClick={() => setMenuOpen(!menuOpen)} className="glass-icon-btn" title="Toggle Menu">
-                <span className="hamburger-line" style={{ transform: menuOpen ? 'translateY(7px) rotate(45deg)' : 'none' }} />
-                <span className="hamburger-line" style={{ opacity: menuOpen ? 0 : 1 }} />
-                <span className="hamburger-line" style={{ transform: menuOpen ? 'translateY(-7px) rotate(-45deg)' : 'none' }} />
-              </button>
-            </div>
-          </header>
+          <HeroSection
+            placement="marquee"
+            themeText={themeText}
+            themeSubText={themeSubText}
+            reveal={(children) => children}
+            liveTickerText={liveTickerText}
+            setAnnouncementsOpen={setAnnouncementsOpen}
+          />
+          <Navbar
+            isDarkMode={isDarkMode}
+            menuOpen={menuOpen}
+            setMenuOpen={setMenuOpen}
+            setAnnouncementsOpen={setAnnouncementsOpen}
+            setTeamOpen={setTeamOpen}
+            setComingSoonOpen={setComingSoonOpen}
+            setOpenSubmissionPortal={setOpenSubmissionPortal}
+            toggleTheme={() => setIsDarkMode(!isDarkMode)}
+            navigateToGuidelines={() => navigate('/guidelines')}
+            scrollToSection={scrollToSection}
+            handleSecretLogoTap={handleSecretLogoTap}
+            themeIcon={<AnimatedThemeIcon isDark={isDarkMode} />}
+            creatorChargeRatio={creatorChargeRatio}
+            startCreatorHold={startCreatorHold}
+            cancelCreatorHold={cancelCreatorHold}
+            themeText={themeText}
+            themeSubText={themeSubText}
+            showSidebar={false}
+          />
 
           <main style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', boxSizing: 'border-box', position: 'relative', zIndex: 10 }}>
             
-            <section id="home" className="page-section" style={{ borderTop: 'none', textAlign: 'center', maxWidth: '1100px' }}>
-              <Reveal delay={0} margin="0px 0px -40px 0px">
-                <h1 style={{ fontSize: 'clamp(34px, 5vw, 64px)', fontWeight: 700, lineHeight: 1.2, margin: '0 0 24px 0', color: themeText }}>
-                  Welcome to <span className="theme-welcome-text">संRACHNA !</span>
-                </h1>
-              </Reveal>
+            <HeroSection
+              placement="content"
+              themeText={themeText}
+              themeSubText={themeSubText}
+              reveal={(children, delay = 0) => <Reveal delay={delay} margin="0px 0px -40px 0px">{children}</Reveal>}
+              liveTickerText={liveTickerText}
+              setAnnouncementsOpen={setAnnouncementsOpen}
+            />
 
-              <Reveal delay={120} margin="0px 0px -40px 0px">
-                <p style={{ fontSize: 'clamp(17px, 2.2vw, 24px)', fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, lineHeight: 1.7, margin: '0 0 28px 0', color: themeSubText }}>
-                  Sanrachna is the official college magazine of Government Engineering College, Godda. Preserving academic achievements, creative writing, and institutional milestones across physical and digital editions.
-                </p>
-              </Reveal>
-
-              <Reveal delay={240} margin="0px 0px -40px 0px">
-                <p style={{ fontSize: 'clamp(15.5px, 2vw, 21px)', lineHeight: 1.85, color: themeSubText, margin: '0', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                  <strong style={{ color: '#8B1E24' }}>Theme for Inaugural Edition 2026:</strong> <span style={{ fontStyle: 'italic', color: themeText }}>The Zero (शून्य)</span>. Write on origin, reset, silence, or new beginnings in science, culture, and campus life.
-                </p>
-              </Reveal>
-            </section>
-
-            <section id="about" className="page-section" style={{ paddingBottom: '28px', background: 'transparent' }}>
-              <SectionHeading kicker="Institutional Identity" title="About संRACHNA" align="left" isDark={isDarkMode} />
-              <div className="about-body-wrap">
-                <Reveal delay={100}>
-                  <p style={{ marginBottom: '18px', color: themeSubText }}>
-                    संRACHNA brings student, faculty, staff, and alumni work together at GEC Godda.
-                  </p>
-                </Reveal>
-                <Reveal delay={200}>
-                  <p style={{ marginBottom: '18px', color: themeSubText }}>
-                    As GEC Godda's <strong style={{ color: '#8B1E24' }}>official college magazine</strong>, it presents original articles, poetry, artwork, and research from our community.
-                  </p>
-                </Reveal>
-                <Reveal delay={300}>
-                  <p style={{ fontWeight: 650, fontStyle: 'italic', color: '#152238', fontSize: 'clamp(18px, 2.2vw, 24px)', margin: 0 }}>
-                    More than an annual publication, it is a living archive of GEC Godda's voices, ideas, and milestones.
-                  </p>
-                </Reveal>
-              </div>
-            </section>
-
-            <section id="objectives" className="page-section" style={{ overflow: 'hidden', paddingTop: '36px', background: 'transparent' }}>
-              <SectionHeading kicker="Our Core Pillars" title="Objectives & Visions" align="right" isDark={isDarkMode} />
-              <Reveal delay={100}>
-                <Objectives3DCarousel items={objectivesList} />
-              </Reveal>
-            </section>
+            <AboutSection
+              themeSubText={themeSubText}
+              sectionHeading={(kicker, title, align) => <SectionHeading kicker={kicker} title={title} align={align} isDark={isDarkMode} />}
+              reveal={(children, delay = 0) => <Reveal delay={delay}>{children}</Reveal>}
+              objectivesCarousel={<Objectives3DCarousel items={objectivesList} />}
+            />
 
             <section id="submissions" className="page-section">
               <SectionHeading kicker="Publication Standards" title="Guidelines & Ethics" align="left" isDark={isDarkMode} />
@@ -2484,359 +2210,47 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           </main>
 
           {/* =========================================================================== */}
-          {/* PREMIUM THEME-ALIGNED EDITORIAL FOOTER                                      */}
-          {/* =========================================================================== */}
-          <footer
-            style={{
-              position: 'relative',
-              overflow: 'hidden',
-              background: isDarkMode ? '#050814' : 'linear-gradient(180deg, #FAF9F5 0%, #F5EFE6 45%, #EBE0D0 100%)',
-              borderTop: '2px solid transparent',
-              borderImage: 'linear-gradient(90deg, #8B1E24, #D4AF37, #1E3A5F, #8B1E24) 1',
-              padding: '64px 0 0 0',
-              margin: 0,
-              zIndex: 10,
-            }}
-          >
-            <style>{`
-              .theme-footer-grid {
-                max-width: 1280px;
-                margin: 0 auto;
-                padding: 0 40px 44px 40px;
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-start;
-                flex-wrap: wrap;
-                gap: 40px;
-                position: relative;
-                z-index: 5;
-              }
-              .theme-footer-left {
-                max-width: 540px;
-                display: flex;
-                flex-direction: column;
-                align-items: flex-start;
-                text-align: left;
-              }
-              .theme-footer-right {
-                display: flex;
-                flex-direction: column;
-                align-items: flex-end;
-                text-align: right;
-                gap: 8px;
-              }
-              .theme-footer-link {
-                background: transparent;
-                border: none;
-                padding: 4px 0;
-                font-size: 15px;
-                font-weight: 600;
-                color: ${isDarkMode ? '#D4D4D8' : '#3F3F46'};
-                cursor: pointer;
-                transition: all 0.25s ease;
-                font-family: 'Plus Jakarta Sans', sans-serif;
-                text-decoration: none;
-              }
-              .theme-footer-link:hover {
-                color: #D4AF37;
-                transform: translateX(-4px);
-              }
-              @keyframes pulseCta {
-                0%, 100% { transform: translateY(0); box-shadow: 0 8px 25px rgba(212, 175, 55, 0.2); }
-                50% { transform: translateY(-4px); box-shadow: 0 16px 35px rgba(212, 175, 55, 0.4); }
-              }
-              .footer-cta-pulse { animation: pulseCta 4s ease-in-out infinite; }
-
-              @media (max-width: 768px) {
-                .theme-footer-grid {
-                  padding: 0 20px 32px 20px;
-                  flex-direction: column;
-                  align-items: center;
-                  text-align: center;
-                  gap: 28px;
-                }
-                .theme-footer-left {
-                  align-items: center;
-                  text-align: center;
-                }
-                .theme-footer-right {
-                  align-items: center;
-                  text-align: center;
-                  width: 100%;
-                }
-                .theme-footer-link:hover {
-                  transform: translateY(-2px);
-                }
-              }
-            `}</style>
-
-            <div className="theme-footer-grid">
-              <div className="theme-footer-left">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '16px' }}>
-                  <div
-                    style={{
-                      width: '70px',
-                      height: '56px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      overflow: 'hidden',
-                      mixBlendMode: 'multiply',
-                      background: 'transparent',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <img
-                      src="/sanrachna-official-logo.png"
-                      alt="Sanrachna Official Logo"
-                      onClick={handleSecretLogoTap}
-                      style={{ 
-                        width: '56px', 
-                        height: '56px', 
-                        objectFit: 'contain', 
-                        borderRadius: '50%',
-                        backgroundColor: '#ffffff',
-                        padding: '6px',
-                        boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
-                        cursor: 'pointer'
-                      }}
-                    />
-                  </div>
-                  <div style={{ width: '2px', height: '44px', background: 'rgba(212, 175, 55, 0.4)' }} />
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'left' }}>
-                    <span className="sanrachna-brown-brand" style={{ fontSize: '28px', lineHeight: 1.1 }}>संRACHNA</span>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#D4AF37', letterSpacing: '0.8px', marginTop: '3px' }}>
-                      सृजन से निर्माण तक
-                    </span>
-                  </div>
-                </div>
-
-                <h3 style={{ margin: '8px 0 20px 0', fontSize: 'clamp(23px, 3.2vw, 34px)', fontFamily: "'Rozha One', 'Playfair Display', serif", fontWeight: 500, lineHeight: 1.4, color: isDarkMode ? '#FAF9F5' : '#1E3A5F' }}>
-                  सृजन से विचार, विचारों से सपने,<br />
-                  <span style={{ color: '#8B1E24' }}>सपनों से निर्माण</span> <span style={{ color: '#D4AF37' }}>।</span>
-                </h3>
-
-                <button
-                  type="button"
-                  onClick={() => setOpenSubmissionPortal(true)}
-                  className="liquid-glass-btn footer-cta-pulse"
-                  style={{ background: '#D4AF37', color: '#070B19', borderColor: '#D4AF37' }}
-                >
-                  <span>Submit Your Creation →</span>
-                </button>
-              </div>
-
-              <div className="theme-footer-right">
-                <button onClick={() => scrollToSection('home')} className="theme-footer-link">Home Overview</button>
-                <button onClick={() => scrollToSection('about')} className="theme-footer-link">About संRACHNA</button>
-                <button onClick={() => scrollToSection('objectives')} className="theme-footer-link">Objectives & Visions</button>
-                <button onClick={() => scrollToSection('submissions')} className="theme-footer-link">Guidelines & Ethics</button>
-                <button onClick={() => setTeamOpen(true)} className="theme-footer-link">Editorial Board & Teams</button>
-                <button onClick={() => setAnnouncementsOpen(true)} className="theme-footer-link">Official Announcements</button>
-
-                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid rgba(212, 175, 55, 0.2)', fontSize: '13px', color: isDarkMode ? '#A1A1AA' : '#52525B', lineHeight: 1.7 }}>
-                  <div><strong style={{ color: isDarkMode ? '#FAF9F5' : '#111827' }}>Edition I (2026):</strong> Theme: The Zero (शून्य)</div>
-                  <div><strong style={{ color: isDarkMode ? '#FAF9F5' : '#111827' }}>Contributions:</strong> Open for all Students & Faculty</div>
-                  <div style={{ marginTop: '8px', display: 'flex', gap: '14px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                    <a href="/Guidelines.pdf" download="Sanrachna_Guidelines_2026.pdf" style={{ color: '#D4AF37', fontWeight: 700, textDecoration: 'none', borderBottom: '1px solid #D4AF37' }}>
-                      Guidelines PDF ↓
-                    </a>
-                    <a href="/Template for Submission.pdf" download="Sanrachna_Template_2026.pdf" style={{ color: isDarkMode ? '#FAF9F5' : '#1E3A5F', fontWeight: 700, textDecoration: 'none', borderBottom: `1px solid ${isDarkMode ? '#FAF9F5' : '#1E3A5F'}` }}>
-                      Template PDF ↓
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: isDarkMode ? '#03050B' : 'rgba(235, 224, 208, 0.95)',
-                borderTop: '1px solid rgba(212, 175, 55, 0.25)',
-                padding: '16px 24px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '12px',
-                fontSize: '13px',
-                fontWeight: 600,
-                color: isDarkMode ? '#A1A1AA' : '#1E3A5F',
-              }}
-            >
-              <div style={{ maxWidth: '1280px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                <div>
-                  © 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong>, Government Engineering College, Godda.
-                </div>
-                <button
-                  aria-label="Back to top"
-                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                  className="liquid-glass-btn"
-                  style={{ padding: '8px 22px', fontSize: '12px', background: isDarkMode ? 'rgba(255,255,255,0.1)' : '#FAF9F5', borderColor: '#D4AF37', color: isDarkMode ? '#FAF9F5' : '#1E3A5F' }}
-                >
-                  Back to Top ↑
-                </button>
-              </div>
-            </div>
-          </footer>
+          <Footer
+            isDarkMode={isDarkMode}
+            handleSecretLogoTap={handleSecretLogoTap}
+            scrollToSection={scrollToSection}
+            setTeamOpen={setTeamOpen}
+            setAnnouncementsOpen={setAnnouncementsOpen}
+            setOpenSubmissionPortal={setOpenSubmissionPortal}
+          />
 
         </div>
 
-        {/* SIDEBAR OVERLAY & PANEL */}
-        <div 
-          className="sidebar-overlay" 
-          onClick={() => setMenuOpen(false)} 
-          style={{ 
-            position: 'fixed', inset: 0, backgroundColor: 'rgba(17, 24, 39, 0.4)', backdropFilter: 'blur(4px)',
-            zIndex: 190, opacity: menuOpen ? 1 : 0, visibility: menuOpen ? 'visible' : 'hidden', transition: 'all 0.4s ease'
-          }}
+        <Navbar
+          isDarkMode={isDarkMode}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+          setAnnouncementsOpen={setAnnouncementsOpen}
+          setTeamOpen={setTeamOpen}
+          setComingSoonOpen={setComingSoonOpen}
+          setOpenSubmissionPortal={setOpenSubmissionPortal}
+          toggleTheme={() => setIsDarkMode(!isDarkMode)}
+          navigateToGuidelines={() => navigate('/guidelines')}
+          scrollToSection={scrollToSection}
+          handleSecretLogoTap={handleSecretLogoTap}
+          themeIcon={<AnimatedThemeIcon isDark={isDarkMode} />}
+          creatorChargeRatio={creatorChargeRatio}
+          startCreatorHold={startCreatorHold}
+          cancelCreatorHold={cancelCreatorHold}
+          themeText={themeText}
+          themeSubText={themeSubText}
+          showHeader={false}
         />
-        
-        <div 
-          className={`sidebar-panel ${menuOpen ? 'open' : ''}`}
-          style={{ 
-            position: 'fixed', top: 0, right: 0, height: '100vh', width: '100%', maxWidth: '420px',
-            backgroundColor: isDarkMode ? 'rgba(7, 11, 25, 0.98)' : 'rgba(250, 249, 245, 0.95)', backdropFilter: 'blur(25px)', zIndex: 200,
-            borderLeft: '1px solid rgba(229, 228, 223, 0.8)', boxShadow: '-10px 0 50px rgba(0,0,0,0.1)',
-            transform: menuOpen ? 'translateX(0)' : 'translateX(100%)', transition: 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
-            display: 'flex', flexDirection: 'column', padding: '40px', overflowY: 'auto', color: themeText
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
-            <span
-  onPointerDown={startCreatorHold}
-  onPointerUp={cancelCreatorHold}
-  onPointerCancel={cancelCreatorHold}
-  onPointerLeave={cancelCreatorHold}
-  className="explore-text-shine"
-  style={{
-    position: 'relative',
-    display: 'inline-block',
-    userSelect: 'none',
-    WebkitUserSelect: 'none',
-    touchAction: 'none',
-    paddingBottom: '5px',
-  }}
->
-  Explore संRACHNA
-  {creatorChargeRatio > 0 && (
-    <span
-      aria-hidden="true"
-      style={{
-        position: 'absolute',
-        left: 0,
-        bottom: 0,
-        height: '2px',
-        width: `${Math.round(creatorChargeRatio * 100)}%`,
-        borderRadius: '999px',
-        background: 'linear-gradient(90deg, #A81D32, #D4AF37)',
-        boxShadow: '0 0 10px rgba(212, 175, 55, 0.85)',
-      }}
-    />
-  )}
-</span>
-            <button aria-label="Close Sidebar" onClick={() => setMenuOpen(false)} className="animated-close-btn">✕</button>
-          </div>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div className="sidebar-item" onClick={() => { navigate('/guidelines'); setMenuOpen(false); }}>
-              <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Guidelines & Rules</h4>
-              <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Review submission criteria, fonts, and ethics.</p>
-            </div>
-            
-            <div className="sidebar-item" onClick={() => { setTeamOpen(true); setMenuOpen(false); }}>
-              <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Editorial Board</h4>
-              <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Meet the faculty and student team.</p>
-            </div>
-            
-            <div
-              className="sidebar-item"
-              onClick={() => {
-                setOpenSubmissionPortal(true);
-                setMenuOpen(false);
-              }}
-            >
-              <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>
-                Submit Contribution
-              </h4>
-              <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>
-                Send your entries through the editorial portal.
-              </p>
-            </div>
 
-            <div className="sidebar-item" onClick={() => { setComingSoonOpen(true); setMenuOpen(false); }}>
-              <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: '#D4AF37', fontFamily: "'Playfair Display', serif" }}>Download Digital Edition</h4>
-              <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Get the official 2026 digital magazine.</p>
-            </div>
-            
-            <div className="sidebar-item" onClick={() => scrollToSection('contact')}>
-              <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Contact Us</h4>
-              <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Get in touch with the editorial team.</p>
-            </div>
-          </div>
-
-          <div style={{ marginTop: 'auto', paddingTop: '40px' }}>
-            <div style={{ padding: '20px', background: 'linear-gradient(135deg, rgba(139,30,36,0.1), rgba(212,175,55,0.1))', borderRadius: '12px', border: '1px solid rgba(229, 228, 223, 0.8)' }}>
-              <strong style={{ display: 'block', fontSize: '14px', color: themeText, marginBottom: '4px' }}>Edition I • 2026</strong>
-              <span style={{ fontSize: '12px', color: '#D4AF37', fontWeight: 600 }}>Theme: The Zero (शून्य)</span>
-            </div>
-          </div>
-        </div>
-
-        {/* EDITORIAL BOARD MODAL */}
-        {teamOpen && (
-          <div
-            style={{
-              position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
-              backgroundColor: 'rgba(30, 15, 18, 0.55)', backdropFilter: 'blur(12px)',
-              zIndex: 150, display: 'flex', justifyContent: 'center', alignItems: 'center',
-              padding: '20px', boxSizing: 'border-box'
-            }}
-            onClick={() => setTeamOpen(false)}
-          >
-            <div
-              className="glass-modal"
-              style={{ width: '100%', maxWidth: '1120px', maxHeight: '92vh', padding: 'clamp(24px, 4vw, 48px)', boxSizing: 'border-box', overflowY: 'auto', position: 'relative' }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button aria-label="Close Team Modal" onClick={() => setTeamOpen(false)} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                ✕
-              </button>
-              <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#D4AF37', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '6px' }}>
-                  The Faces Behind The Pages
-                </div>
-                <h2 className="elegant-heading" style={{ fontSize: 'clamp(28px, 4vw, 38px)', margin: '0 0 12px 0' }}>
-                  Editorial Board & Committees
-                </h2>
-                <p style={{ margin: '0 auto', maxWidth: '640px', fontSize: '14.5px', color: themeSubText, lineHeight: 1.6 }}>
-                  Official Student & Faculty Committee of Sanrachna at Government Engineering College, Godda. Hover or tap on any team stack below to fan out the cards.
-                </p>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginBottom: '32px' }}>
-                {[
-                  { id: 'all', label: 'All Teams' },
-                  { id: 'faculty', label: 'Faculty In-Charge' },
-                  { id: 'editor', label: 'Chief Editor' },
-                  { id: 'review', label: 'Review Team' },
-                  { id: 'photography', label: 'Photography Team' },
-                  { id: 'fine-arts', label: 'Fine Arts Team' },
-                  { id: 'graphic-content', label: 'Graphic Content Team' },
-                  { id: 'public-relations', label: 'Public Relations Team' },
-                ].map((tab) => (
-                  <button key={tab.id} aria-label={`Filter by ${tab.label}`} onClick={() => setSelectedTeamFilter(tab.id)} className={`team-filter-pill ${selectedTeamFilter === tab.id ? 'active' : ''}`}>
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-                {filteredTeamGroups.map((group) => (
-                  <TeamFanStack key={group.id} group={group} />
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        <TeamSpotlightSection
+          open={teamOpen}
+          onClose={() => setTeamOpen(false)}
+          filteredTeamGroups={filteredTeamGroups}
+          selectedTeamFilter={selectedTeamFilter}
+          setSelectedTeamFilter={setSelectedTeamFilter}
+          themeSubText={themeSubText}
+          renderTeamStack={(group) => <TeamFanStack group={group} />}
+        />
 
         {/* ANNOUNCEMENTS MODAL */}
         {announcementsOpen && (
