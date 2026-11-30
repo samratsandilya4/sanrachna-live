@@ -8,6 +8,7 @@ import AboutSection from './components/home/AboutSection';
 import TeamSpotlightSection from './components/home/TeamSpotlightSection';
 import Footer from './components/home/Footer';
 import ScrollInkThread from './components/home/ScrollInkThread';
+import NotFoundPage from './components/NotFoundPage';
 
 const SubmissionForm = lazy(() => import('./components/ui/SubmissionForm'));
 const ReviewDashboard = lazy(() => import('./components/ReviewDashboard'));
@@ -231,7 +232,7 @@ export default function App() {
       <Route path="/review" element={<AppView route="review" />} />
       <Route path="/studio" element={<Navigate to="/review" replace />} />
       <Route path="/studio/" element={<Navigate to="/review" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
