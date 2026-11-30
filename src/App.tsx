@@ -1,10 +1,12 @@
-import React, { useEffect, useState, useRef } from 'react';
-import SubmissionForm from './components/ui/SubmissionForm';
-import ReviewDashboard from './components/ReviewDashboard';
-import CreatorPassModal, { useCreatorPassTrigger } from './components/CreatorPassModal';
-import GuidelinesPage from './GuidelinesPage';
+import React, { lazy, Suspense, useEffect, useState, useRef } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import './App.css';
+
+const SubmissionForm = lazy(() => import('./components/ui/SubmissionForm'));
+const ReviewDashboard = lazy(() => import('./components/ReviewDashboard'));
+const GuidelinesPage = lazy(() => import('./GuidelinesPage'));
+const CreatorPassModal = lazy(() => import('./components/CreatorPassModal'));
 
 // ===========================================================================
 // 1. FLOATING 3D PARTICLES ENGINE
@@ -212,6 +214,19 @@ function Floating3DParticles({
       style={style}
       {...canvasProps}
     />
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<AppView route="home" />} />
+      <Route path="/guidelines" element={<AppView route="guidelines" />} />
+      <Route path="/review" element={<AppView route="review" />} />
+      <Route path="/studio" element={<Navigate to="/review" replace />} />
+      <Route path="/studio/" element={<Navigate to="/review" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 
@@ -1267,138 +1282,10 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
 };
 
 // ===========================================================================
-// 6. DARK ROYAL MAGAZINE 404 ERROR VIEW
-// ===========================================================================
-const Error404View = ({ onBackHome }: { onBackHome: () => void }) => {
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: 9000,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-        boxSizing: 'border-box',
-        overflow: 'hidden',
-        background:
-          'radial-gradient(circle at 20% 20%, rgba(184,134,34,0.18), transparent 45%), radial-gradient(circle at 80% 80%, rgba(110,20,35,0.32), transparent 50%), linear-gradient(145deg, #24060C 0%, #140407 55%, #2C0810 100%)',
-        color: '#FAF3E6',
-        fontFamily: "'Plus Jakarta Sans', sans-serif",
-        textAlign: 'center',
-      }}
-    >
-      <Floating3DParticles
-        color="#D4AF37"
-        quantity={80}
-        size={5}
-        opacity={0.25}
-        drift={0.5}
-        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}
-      />
-
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          maxWidth: '540px',
-          width: '100%',
-          padding: '44px 36px',
-          borderRadius: '18px',
-          background: 'rgba(255, 250, 240, 0.04)',
-          border: '1px solid rgba(212, 172, 59, 0.38)',
-          boxShadow: '0 28px 80px rgba(0, 0, 0, 0.45)',
-          backdropFilter: 'blur(12px)',
-        }}
-      >
-        <div
-          style={{
-            fontSize: '10px',
-            fontWeight: 800,
-            letterSpacing: '0.28em',
-            color: '#E6C466',
-            marginBottom: '10px',
-          }}
-        >
-          संRACHNA • GEC GODDA • EDITION I
-        </div>
-
-        <h1
-          style={{
-            fontSize: 'clamp(84px, 14vw, 140px)',
-            margin: 0,
-            fontFamily: "'Cormorant Garamond', 'Playfair Display', serif",
-            lineHeight: 0.95,
-            background: 'linear-gradient(135deg, #FFF3C4 0%, #D4A437 55%, #9B6B14 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            filter: 'drop-shadow(0 12px 28px rgba(212, 175, 55, 0.25))',
-          }}
-        >
-          404
-        </h1>
-
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            margin: '14px 0 16px',
-          }}
-        >
-          <span style={{ width: '48px', height: '1px', background: 'rgba(212,172,59,0.5)' }} />
-          <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.26em', color: '#F5E0A3' }}>
-            PAGE NOT FOUND
-          </span>
-          <span style={{ width: '48px', height: '1px', background: 'rgba(212,172,59,0.5)' }} />
-        </div>
-
-        <p
-          style={{
-            fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontSize: '18px',
-            lineHeight: 1.6,
-            color: '#DFD2BE',
-            margin: '0 0 28px',
-          }}
-        >
-          The ink hasn&apos;t reached this folio yet. Lagta hai aap kisi aise panne par aa gaye hain
-          jiska nirmaan abhi baaki hai.
-        </p>
-
-        <button
-          type="button"
-          onClick={onBackHome}
-          style={{
-            padding: '12px 26px',
-            borderRadius: '999px',
-            border: '1px solid #E6C466',
-            background: 'linear-gradient(135deg, #8A1B30 0%, #5A0D1C 100%)',
-            color: '#FFFDF8',
-            fontSize: '12px',
-            fontWeight: 800,
-            letterSpacing: '0.16em',
-            cursor: 'pointer',
-            boxShadow: '0 10px 24px rgba(0, 0, 0, 0.35)',
-          }}
-        >
-          RETURN TO HOME PAGE →
-        </button>
-      </div>
-    </div>
-  );
-};
-
-// ===========================================================================
 // 7. MAIN COMPLETE APPLICATION
 // ===========================================================================
-export default function App() {
-  const [currentPath, setCurrentPath] = useState(typeof window !== 'undefined' ? window.location.pathname : '/');
+function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const [teamOpen, setTeamOpen] = useState(false); 
@@ -1409,38 +1296,41 @@ export default function App() {
   const [showFloatingActions, setShowFloatingActions] = useState(false);
   const [openSubmissionPortal, setOpenSubmissionPortal] = useState(false);
   const [creatorPassOpen, setCreatorPassOpen] = useState(false);
-const creatorPassTrigger = useCreatorPassTrigger(() => {
-  setMenuOpen(false);
-  setCreatorPassOpen(true);
-}, 5000, 2500);
- const [openReviewDesk, setOpenReviewDesk] = useState(
-    () =>
-      window.location.hash.toLowerCase() === '#review' ||
-      window.location.pathname.toLowerCase() === '/review' ||
-      window.location.pathname.toLowerCase() === '/studio' ||
-      window.location.pathname.toLowerCase() === '/studio/'
-  );
-  const [guidelinesOpen, setGuidelinesOpen] = useState<boolean>(
-    () =>
-      typeof window !== 'undefined' &&
-      window.location.pathname.toLowerCase().replace(/\/+$/, '') === '/guidelines'
-  );
-  useEffect(() => {
-    const syncReviewRoute = () => {
-      const isStudio =
-        window.location.hash.toLowerCase() === '#review' ||
-        window.location.pathname.toLowerCase() === '/review' ||
-        window.location.pathname.toLowerCase() === '/studio' ||
-        window.location.pathname.toLowerCase() === '/studio/';
-      if (isStudio) setOpenReviewDesk(true);
+  const [creatorChargeRatio, setCreatorChargeRatio] = useState(0);
+  const creatorHoldTimerRef = useRef<number | null>(null);
+  const creatorHoldFrameRef = useRef<number | null>(null);
+
+  const cancelCreatorHold = () => {
+    if (creatorHoldTimerRef.current !== null) {
+      window.clearTimeout(creatorHoldTimerRef.current);
+      creatorHoldTimerRef.current = null;
+    }
+    if (creatorHoldFrameRef.current !== null) {
+      window.cancelAnimationFrame(creatorHoldFrameRef.current);
+      creatorHoldFrameRef.current = null;
+    }
+    setCreatorChargeRatio(0);
+  };
+
+  const startCreatorHold = () => {
+    cancelCreatorHold();
+    const startedAt = performance.now();
+    const duration = 1200;
+    const tick = (now: number) => {
+      const ratio = Math.min(1, (now - startedAt) / duration);
+      setCreatorChargeRatio(ratio);
+      if (ratio < 1) {
+        creatorHoldFrameRef.current = window.requestAnimationFrame(tick);
+      }
     };
-    window.addEventListener('hashchange', syncReviewRoute);
-    window.addEventListener('popstate', syncReviewRoute);
-    return () => {
-      window.removeEventListener('hashchange', syncReviewRoute);
-      window.removeEventListener('popstate', syncReviewRoute);
-    };
-  }, []);
+    creatorHoldFrameRef.current = window.requestAnimationFrame(tick);
+    creatorHoldTimerRef.current = window.setTimeout(() => {
+      setCreatorChargeRatio(1);
+      setMenuOpen(false);
+      setCreatorPassOpen(true);
+      cancelCreatorHold();
+    }, duration);
+  };
 
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     try {
@@ -1459,8 +1349,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
 
     if (logoTapCountRef.current >= 5) {
       logoTapCountRef.current = 0;
-      window.history.replaceState(null, '', '/studio');
-      setOpenReviewDesk(true);
+      navigate('/review');
       return;
     }
 
@@ -1487,7 +1376,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
     return () => {
       active = false;
     };
-  }, [openReviewDesk]);
+  }, []);
 
   const liveTickerText = liveNotices
     .filter((n) => n.display_type === 'ticker' || n.display_type === 'both')
@@ -1504,11 +1393,6 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
 
   const zoomThreshold = 500;
 
-  useEffect(() => {
-    const handlePopState = () => setCurrentPath(window.location.pathname);
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
 
   useEffect(() => {
     let ticking = false;
@@ -1551,23 +1435,26 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
     setMenuOpen(false);
   };
 
-  const isStudioRoute = currentPath === '/studio' || currentPath === '/studio/';
-  const is404Route =
-  currentPath !== '/' &&
-  currentPath !== '' &&
-  !currentPath.includes('index.html') &&
-  !isStudioRoute &&
-  !guidelinesOpen &&
-  !openReviewDesk;
-
-  if (is404Route) {
+  if (route === 'guidelines') {
     return (
-      <Error404View onBackHome={() => {
-        if (typeof window !== 'undefined') {
-          window.history.pushState({}, '', '/');
-          setCurrentPath('/');
-        }
-      }} />
+      <Suspense fallback={<div style={{ minHeight: '100dvh', background: isDarkMode ? '#070B19' : '#FAF9F5' }} />}>
+        <GuidelinesPage
+          isDarkMode={isDarkMode}
+          onToggleTheme={() => setIsDarkMode((prev) => !prev)}
+          onBack={() => navigate('/', { replace: true })}
+          onOpenSubmission={() => {
+            navigate('/');
+            setOpenSubmissionPortal(true);
+          }}
+        />
+      </Suspense>
+    );
+  }
+  if (route === 'review') {
+    return (
+      <Suspense fallback={<div style={{ minHeight: '100dvh', background: isDarkMode ? '#070B19' : '#FAF9F5' }} />}>
+        <ReviewDashboard onExit={() => navigate('/', { replace: true })} />
+      </Suspense>
     );
   }
 
@@ -1684,7 +1571,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
           position: 'relative',
           overflowX: 'clip',
           transition: 'background-color 0.4s ease, color 0.4s ease',
-          display: (openSubmissionPortal || guidelinesOpen) ? 'none' : 'flex'
+          display: openSubmissionPortal ? 'none' : 'flex'
         }}
       >
         <style>{`
@@ -2312,7 +2199,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
             />
           )}
 
-          {hasEntered && !openSubmissionPortal && !guidelinesOpen && !openReviewDesk && (
+          {hasEntered && !openSubmissionPortal && (
   <ScrollInkThread active={true} />
 )}
 
@@ -2817,7 +2704,10 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
             <span
-  {...creatorPassTrigger.bind}
+  onPointerDown={startCreatorHold}
+  onPointerUp={cancelCreatorHold}
+  onPointerCancel={cancelCreatorHold}
+  onPointerLeave={cancelCreatorHold}
   className="explore-text-shine"
   style={{
     position: 'relative',
@@ -2829,7 +2719,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
   }}
 >
   Explore संRACHNA
-  {creatorPassTrigger.chargeRatio > 0 && (
+  {creatorChargeRatio > 0 && (
     <span
       aria-hidden="true"
       style={{
@@ -2837,7 +2727,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
         left: 0,
         bottom: 0,
         height: '2px',
-        width: `${Math.round(creatorPassTrigger.chargeRatio * 100)}%`,
+        width: `${Math.round(creatorChargeRatio * 100)}%`,
         borderRadius: '999px',
         background: 'linear-gradient(90deg, #A81D32, #D4AF37)',
         boxShadow: '0 0 10px rgba(212, 175, 55, 0.85)',
@@ -2849,7 +2739,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
           </div>
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div className="sidebar-item" onClick={() => { setGuidelinesOpen(true); setMenuOpen(false); }}>
+          <div className="sidebar-item" onClick={() => { navigate('/guidelines'); setMenuOpen(false); }}>
               <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Guidelines & Rules</h4>
               <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Review submission criteria, fonts, and ethics.</p>
             </div>
@@ -3014,37 +2904,17 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       </div>
 
       {openSubmissionPortal && (
-        <SubmissionForm onBack={() => setOpenSubmissionPortal(false)} />
-      )}
-      {openReviewDesk && (
-        <ReviewDashboard
-          onExit={() => {
-            window.history.replaceState(null, '', '/');
-            setOpenReviewDesk(false);
-          }}
-        />
-      )}{guidelinesOpen && (
-        <GuidelinesPage
-          isDarkMode={isDarkMode}
-          onToggleTheme={() => setIsDarkMode((prev) => !prev)}
-          onBack={() => {
-            setGuidelinesOpen(false);
-            if (window.location.pathname.toLowerCase().startsWith('/guidelines')) {
-              window.history.pushState({}, '', '/');
-              setCurrentPath('/');
-            }
-          }}
-          onOpenSubmission={() => {
-            setGuidelinesOpen(false);
-            setOpenSubmissionPortal(true);
-          }}
-        />
+        <Suspense fallback={<div style={{ minHeight: '100dvh', background: isDarkMode ? '#070B19' : '#FAF9F5' }} />}>
+          <SubmissionForm onBack={() => setOpenSubmissionPortal(false)} />
+        </Suspense>
       )}
       {creatorPassOpen && (
-        <CreatorPassModal
-          onClose={() => setCreatorPassOpen(false)}
-          isDarkMode={isDarkMode}
-        />
+        <Suspense fallback={<div style={{ minHeight: '100dvh', background: isDarkMode ? '#070B19' : '#FAF9F5' }} />}>
+          <CreatorPassModal
+            onClose={() => setCreatorPassOpen(false)}
+            isDarkMode={isDarkMode}
+          />
+        </Suspense>
       )}
     </>
   );
