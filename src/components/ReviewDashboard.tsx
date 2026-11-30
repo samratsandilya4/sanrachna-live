@@ -35,6 +35,24 @@ interface ReviewDashboardProps {
   onExit?: () => void;
 }
 
+const isSafeExternalResourceUrl = (value: string): boolean => {
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed) || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.includes('\\');
+  }
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      Boolean(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+};
+
 // ===========================================================================
 // 1. FLOATING 3D BUBBLES CANVAS ENGINE
 // ===========================================================================
@@ -651,8 +669,16 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       .single();
     if (data) {
       setSubmissionsClosed(Boolean(data.submissions_closed));
-      if (data.guidelines_url) setGuidelinesUrl(data.guidelines_url);
-      if (data.template_url) setTemplateUrl(data.template_url);
+      if (typeof data.guidelines_url === 'string' && isSafeExternalResourceUrl(data.guidelines_url)) {
+        setGuidelinesUrl(data.guidelines_url.trim());
+      } else {
+        setGuidelinesUrl('/Guidelines.pdf');
+      }
+      if (typeof data.template_url === 'string' && isSafeExternalResourceUrl(data.template_url)) {
+        setTemplateUrl(data.template_url.trim());
+      } else {
+        setTemplateUrl('/template%20for%20submission.pdf');
+      }
     }
   }, []);
 
@@ -699,6 +725,12 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     () => announcements.filter((a) => a.is_active).length,
     [announcements]
   );
+  const safeGuidelinesUrl = isSafeExternalResourceUrl(guidelinesUrl)
+    ? guidelinesUrl.trim()
+    : '/Guidelines.pdf';
+  const safeTemplateUrl = isSafeExternalResourceUrl(templateUrl)
+    ? templateUrl.trim()
+    : '/template%20for%20submission.pdf';
 
   const navItems: StudioPillItem[] = useMemo(
     () => [
@@ -780,22 +812,58 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     field: 'is_active' | 'is_pinned',
     nextVal: boolean
   ) => {
-    await supabase.from('announcements').update({ [field]: !nextVal }).eq('id', id);
-    await fetchAnnouncements();
+    try {
+      const { error } = await supabase
+        .from('announcements')
+        .update({ [field]: nextVal })
+        .eq('id', id);
+      if (error) {
+        pushToast('Announcement Update Failed', error.message, 'maroon');
+        return;
+      }
+      await fetchAnnouncements();
+    } catch (error) {
+      pushToast(
+        'Announcement Update Failed',
+        error instanceof Error ? error.message : 'Unable to update the announcement.',
+        'maroon'
+      );
+    }
   };
 
   const handleDeleteAnnouncement = async (id: string) => {
-    await supabase.from('announcements').delete().eq('id', id);
-    await fetchAnnouncements();
+    try {
+      const { error } = await supabase.from('announcements').delete().eq('id', id);
+      if (error) {
+        pushToast('Announcement Delete Failed', error.message, 'maroon');
+        return;
+      }
+      await fetchAnnouncements();
+      pushToast('Announcement Deleted', 'The announcement has been removed.');
+    } catch (error) {
+      pushToast(
+        'Announcement Delete Failed',
+        error instanceof Error ? error.message : 'Unable to delete the announcement.',
+        'maroon'
+      );
+    }
   };
 
   const handleSavePortalControls = async () => {
+    const safeGuidelinesUrl = guidelinesUrl.trim();
+    const safeTemplateUrl = templateUrl.trim();
+    if (!isSafeExternalResourceUrl(safeGuidelinesUrl)) {
+      return { ok: false, error: 'Invalid Guidelines URL. Use https://, http://, or a /site path.' };
+    }
+    if (!isSafeExternalResourceUrl(safeTemplateUrl)) {
+      return { ok: false, error: 'Invalid Template URL. Use https://, http://, or a /site path.' };
+    }
     localStorage.setItem(PORTAL_CLOSED_KEY, String(submissionsClosed));
     const { error } = await supabase.from('portal_settings').upsert({
       id: 'sanrachna_2026',
       submissions_closed: submissionsClosed,
-      guidelines_url: guidelinesUrl.trim(),
-      template_url: templateUrl.trim(),
+      guidelines_url: safeGuidelinesUrl,
+      template_url: safeTemplateUrl,
       updated_at: new Date().toISOString(),
     });
     if (error) return { ok: false, error: error.message };
@@ -829,8 +897,6 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const sharedStyles = (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Noto+Serif+Devanagari:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rozha+One&display=swap');
-
         /* Full-Screen Fixed Overlay so Studio cleanly covers main website & footer */
         .sx2-root.st-awwwards {
           position: fixed !important;
@@ -2061,9 +2127,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onDeleteAnnouncement={handleDeleteAnnouncement}
               submissionsClosed={submissionsClosed}
               onChangeSubmissionsClosed={setSubmissionsClosed}
-              guidelinesUrl={guidelinesUrl}
+              guidelinesUrl={safeGuidelinesUrl}
               onChangeGuidelinesUrl={setGuidelinesUrl}
-              templateUrl={templateUrl}
+              templateUrl={safeTemplateUrl}
               onChangeTemplateUrl={setTemplateUrl}
               onSavePortalControls={handleSavePortalControls}
             />
