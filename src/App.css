@@ -3,10 +3,23 @@
   scroll-margin-top: 24px;
 }
 
+html,
+body,
+#root {
+  min-height: 100dvh;
+  background: #FAF9F5;
+}
+
 .page-section h2,
 .page-section h3,
 .page-section p {
   text-wrap: pretty;
+}
+
+#about,
+#objectives {
+  background: transparent;
+  color: #152238;
 }
 
 .liquid-glass-btn,

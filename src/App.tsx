@@ -1073,7 +1073,7 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
       style={{
         padding: isMobileView ? '24px 14px' : '36px 24px',
         borderRadius: '28px',
-        background: 'rgba(255, 255, 255, 0.65)',
+        background: '#FFFDF9',
         border: '1px solid rgba(229, 228, 223, 0.95)',
         boxShadow: '0 12px 35px rgba(139, 30, 36, 0.05), inset 0 1px 2px rgba(255,255,255,0.9)',
         display: 'flex',
@@ -1108,13 +1108,13 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
           <span>{group.category}</span>
           <span style={{ opacity: 0.6 }}>• {count} {count === 1 ? 'Member' : 'Members'}</span>
         </div>
-        <p style={{ margin: 0, fontSize: '13.5px', color: '#52525B', maxWidth: '520px' }}>
+        <p style={{ margin: 0, fontSize: '13.5px', color: '#475569', maxWidth: '520px' }}>
           {group.subtitle}
         </p>
       </div>
 
       {isMobileView ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '16px', width: '100%' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '16px', width: '100%', marginInline: 'auto' }}>
           {group.members.map((member, idx) => {
             const isActive = activeIndex === idx;
             return (
@@ -1137,13 +1137,15 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
                   position: 'relative',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', padding: '4px 12px', borderRadius: '999px', background: isActive ? 'rgba(212, 175, 55, 0.22)' : 'rgba(139, 30, 36, 0.08)', color: isActive ? '#F6E05E' : '#8B1E24' }}>
-                    {member.badge}
-                  </span>
-                </div>
                 <MinimalistAvatar variant={member.avatarVariant} isHighlighted={isActive} initials={getInitials(member.name)} />
-                <div style={{ fontSize: '12px', fontWeight: 600, color: isActive ? '#F6E05E' : '#8B1E24', marginBottom: '4px' }}>
+                  {isActive && (
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', transition: 'all 0.35s ease' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', padding: '4px 12px', borderRadius: '999px', background: 'rgba(212, 175, 55, 0.22)', color: '#F6E05E' }}>
+                        {member.badge}
+                      </span>
+                    </div>
+                  )}
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: isActive ? '#E7EDF7' : '#8B1E24', marginBottom: '4px' }}>
                   {member.role}
                 </div>
                 <h3 style={{ margin: '0 0 8px 0', fontSize: '20px', fontFamily: "'Playfair Display', serif", fontWeight: 700, color: isActive ? '#FFFFFF' : '#1E3A5F' }}>
@@ -1157,7 +1159,7 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
           })}
         </div>
       ) : (
-        <div style={{ position: 'relative', height: '360px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', perspective: '1200px' }}>
+        <div style={{ position: 'relative', height: '360px', width: '100%', maxWidth: '620px', marginInline: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', perspective: '1200px' }}>
           {group.members.map((member, idx) => {
             const offset = idx - (count - 1) / 2;
             const isActive = activeIndex === idx;
@@ -1193,7 +1195,7 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
                   padding: '22px 20px',
                   background: isActive ? 'linear-gradient(155deg, #8B1E24 0%, #4E1014 100%)' : 'linear-gradient(155deg, #FFFDF9 0%, #F4EFE6 100%)',
                   color: isActive ? '#FAF9F5' : '#1E3A5F',
-                  border: isActive ? '1px solid rgba(212, 175, 55, 0.7)' : '1px solid rgba(139, 30, 36, 0.18)',
+                  border: isActive ? '1px solid rgba(30, 58, 95, 0.75)' : '1px solid rgba(139, 30, 36, 0.18)',
                   boxShadow: isActive ? '0 28px 55px rgba(139, 30, 36, 0.28), 0 0 0 1px rgba(212,175,55,0.28)' : '0 14px 30px rgba(30, 58, 95, 0.08)',
                   transform: `translate3d(${translateX}px, ${translateY}px, 0) rotate(${rotateDeg}deg) scale(${scaleVal})`,
                   transition: 'all 0.55s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -1207,11 +1209,12 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
                 }}
               >
                 <div
+                  aria-hidden="true"
                   style={{
                     position: 'absolute',
                     top: '-14px',
                     right: '18px',
-                    background: 'linear-gradient(135deg, #8B1E24 0%, #5A1216 100%)',
+                    background: '#8B1E24',
                     color: '#FAF9F5',
                     border: '1px solid rgba(212, 175, 55, 0.65)',
                     padding: '4px 12px',
@@ -1220,29 +1223,25 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
                     fontWeight: 700,
                     letterSpacing: '0.8px',
                     textTransform: 'uppercase',
-                    boxShadow: '0 6px 16px rgba(139, 30, 36, 0.25)',
+                    boxShadow: '0 6px 16px rgba(139, 30, 36, 0.18)',
                     opacity: isActive && isFanned ? 1 : 0,
-                    transform: isActive && isFanned ? 'translateY(0) scale(1)' : 'translateY(8px) scale(0.9)',
-                    transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+                    transform: isActive && isFanned ? 'translateY(0) scale(1)' : 'translateY(8px) scale(0.92)',
+                    transition: 'opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
                     pointerEvents: 'none',
                   }}
                 >
                   {member.badge}
                 </div>
-
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: isActive ? '#F6E05E' : '#8B1E24' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: isActive ? '#E7EDF7' : '#8B1E24' }}>
                     Sanrachna
-                  </span>
-                  <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: isActive ? 'rgba(250, 249, 245, 0.7)' : '#71717A' }}>
-                    {member.badge}
                   </span>
                 </div>
 
                 <MinimalistAvatar variant={member.avatarVariant} isHighlighted={isActive} initials={getInitials(member.name)} />
 
                 <div>
-                  <div style={{ fontSize: '11.5px', fontWeight: 600, color: isActive ? '#F6E05E' : '#8B1E24', marginBottom: '4px', letterSpacing: '0.3px' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 600, color: isActive ? '#E7EDF7' : '#8B1E24', marginBottom: '4px', letterSpacing: '0.3px' }}>
                     {member.role}
                   </div>
                   <h3 style={{ margin: '0 0 8px 0', fontSize: '19px', fontFamily: "'Playfair Display', serif", fontWeight: 700, color: isActive ? '#FFFFFF' : '#1E3A5F', lineHeight: 1.2 }}>
@@ -1582,8 +1581,8 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
   const contentOpacity = hasEntered ? 1 : (progress > 0.5 ? Math.min((progress - 0.5) / 0.5, 1) : 0);
 
   const themeBg = isDarkMode ? '#070B19' : '#FAF9F5';
-  const themeText = isDarkMode ? '#FAF9F5' : '#111827';
-  const themeSubText = isDarkMode ? '#A1A1AA' : '#3F3F46';
+  const themeText = isDarkMode ? '#FAF9F5' : '#152238';
+  const themeSubText = isDarkMode ? '#A1A1AA' : '#475569';
 
   const teamGroups: TeamGroup[] = [
     {
@@ -1611,7 +1610,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       subtitle: 'Ensuring literary quality, grammatical precision, originality, and ethical compliance.',
       members: [
         { name: 'Anannya Singh', role: 'Coordinator | Review', badge: 'Review Team', bio: 'Reviews manuscripts, checks grammar and originality, and prepares copy for editing.', avatarVariant: 2 },
-        { name: 'Samrat Sandilya', role: 'Coordinator | Review', badge: 'Review Team', bio: 'ch', avatarVariant: 1 },
+        { name: 'Samrat Sandilya', role: 'Coordinator | Review', badge: 'Review Team', bio: 'Reviews manuscripts, checks technical and creative drafts, and ensures editorial clarity.', avatarVariant: 1 },
       ],
     },
     {
@@ -1680,11 +1679,12 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
           backgroundColor: themeBg,
           color: themeText,
           minHeight: '100dvh',
+          flexDirection: 'column',
           fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif",
           position: 'relative',
           overflowX: 'clip',
           transition: 'background-color 0.4s ease, color 0.4s ease',
-          display: (openSubmissionPortal || guidelinesOpen) ? 'none' : 'block'
+          display: (openSubmissionPortal || guidelinesOpen) ? 'none' : 'flex'
         }}
       >
         <style>{`
@@ -1695,6 +1695,8 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
             width: 100% !important; 
             max-width: none !important; 
             overflow-x: clip !important; 
+            min-height: 100dvh;
+            background: ${isDarkMode ? '#070B19' : '#FAF9F5'} !important;
           }
           .page-section {
             max-width: 1280px;
@@ -2301,7 +2303,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
           </div>
         )}
 
-        <div style={{ opacity: contentOpacity, position: 'relative', zIndex: 10 }}>
+        <div style={{ opacity: contentOpacity, position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', width: '100%', backgroundColor: themeBg }}>
           
           {hasEntered && (
             <Floating3DParticles 
@@ -2407,33 +2409,33 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
 
               <Reveal delay={240} margin="0px 0px -40px 0px">
                 <p style={{ fontSize: 'clamp(15.5px, 2vw, 21px)', lineHeight: 1.85, color: themeSubText, margin: '0', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                  <strong style={{ color: '#D4AF37' }}>Theme for Inaugural Edition 2026:</strong> <span style={{ fontStyle: 'italic', color: themeText }}>The Zero (शून्य)</span> — a symbol of infinite possibilities, new beginnings, and the essence of creation. We invite students, faculty, and alumni to contribute their original works that resonate with this theme.
+                  <strong style={{ color: '#8B1E24' }}>Theme for Inaugural Edition 2026:</strong> <span style={{ fontStyle: 'italic', color: themeText }}>The Zero (शून्य)</span>. Write on origin, reset, silence, or new beginnings in science, culture, and campus life.
                 </p>
               </Reveal>
             </section>
 
-            <section id="about" className="page-section">
+            <section id="about" className="page-section" style={{ paddingBottom: '28px', background: 'transparent' }}>
               <SectionHeading kicker="Institutional Identity" title="About संRACHNA" align="left" isDark={isDarkMode} />
               <div className="about-body-wrap">
                 <Reveal delay={100}>
-                  <p style={{ marginBottom: '22px', color: themeSubText }}>
-                    संRACHNA brings student, faculty, staff, and alumni work together in GEC Godda's 
+                  <p style={{ marginBottom: '18px', color: themeSubText }}>
+                    संRACHNA brings student, faculty, staff, and alumni work together at GEC Godda.
                   </p>
                 </Reveal>
                 <Reveal delay={200}>
-                  <p style={{ marginBottom: '22px', color: themeSubText }}>
-                     <strong style={{ color: '#D4AF37' }}>official college magazine</strong> to celebrate the creative and academic achievements of our community. It is a platform for showcasing original articles, poetry, artwork, and research that reflect the spirit of innovation and excellence at GEC Godda.
+                  <p style={{ marginBottom: '18px', color: themeSubText }}>
+                    As GEC Godda's <strong style={{ color: '#8B1E24' }}>official college magazine</strong>, it presents original articles, poetry, artwork, and research from our community.
                   </p>
                 </Reveal>
                 <Reveal delay={300}>
-                  <p style={{ fontWeight: 600, color: '#D4AF37', fontSize: 'clamp(18px, 2.2vw, 24px)', margin: 0 }}>
-                    Ultimately, it preserves the memory as a lasting institutional record.
+                  <p style={{ fontWeight: 650, fontStyle: 'italic', color: '#152238', fontSize: 'clamp(18px, 2.2vw, 24px)', margin: 0 }}>
+                    More than an annual publication, it is a living archive of GEC Godda's voices, ideas, and milestones.
                   </p>
                 </Reveal>
               </div>
             </section>
 
-            <section id="objectives" className="page-section" style={{ overflow: 'hidden' }}>
+            <section id="objectives" className="page-section" style={{ overflow: 'hidden', paddingTop: '36px', background: 'transparent' }}>
               <SectionHeading kicker="Our Core Pillars" title="Objectives & Visions" align="right" isDark={isDarkMode} />
               <Reveal delay={100}>
                 <Objectives3DCarousel items={objectivesList} />
