@@ -1709,6 +1709,13 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
             max-width: none !important; 
             overflow-x: clip !important; 
           }
+          .page-section {
+            max-width: 1280px;
+            margin-inline: auto;
+          }
+          .page-section p {
+            text-wrap: pretty;
+          }
 
           @keyframes continuousGradientFlow {
             0% { background-position: 0% 50%; }
@@ -2058,6 +2065,14 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
             .portal-section-wrap { text-align: center; }
             .portal-intro-text { text-align: center; margin: 0 auto 28px auto; }
             .portal-btn-row { justify-content: center; }
+            .marquee-bar { padding: 8px 0; }
+            .marquee-track { font-size: 10px; letter-spacing: 1.3px; }
+            .guidelines-intro-text,
+            .portal-intro-text,
+            .about-body-wrap p {
+              line-height: 1.75;
+              overflow-wrap: break-word;
+            }
           }
 
           @keyframes portalShine { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
@@ -2439,7 +2454,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
               <Reveal>
                 <div style={{ marginBottom: '44px' }}>
                   <p className="guidelines-intro-text" style={{ color: themeSubText }}>
-                    Please review the complete guidelines, category word limits, formatting rules, and submission template below before submitting your work through our official portal.
+                    Read the category limits, formatting rules, and official template before sending your work.
                   </p>
 
                   <div className="guidelines-btn-group">
@@ -2552,7 +2567,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
               <SectionHeading kicker="Send Your Work" title="Submission Portal" align="right" isDark={isDarkMode} />
               <Reveal delay={100}>
                 <p className="portal-intro-text" style={{ color: themeSubText }}>
-                  Ready to showcase your talent? Once you have formatted your work according to the official guidelines and template, upload your entries securely through our official submission portal.
+                  Once your manuscript follows the official guidelines, use this portal to submit it securely.
                 </p>
               </Reveal>
               <Reveal delay={200}>
@@ -2862,7 +2877,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
                 Submit Contribution
               </h4>
               <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>
-                Upload your entries directly via portal.
+                Send your entries through the editorial portal.
               </p>
             </div>
 

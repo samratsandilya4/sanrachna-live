@@ -869,9 +869,8 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                 Submission Window for <span className="sn-gold-shimmer">संRACHNA</span> Has Closed
               </h1>
               <p className="sn-welcome-lead" style={{ maxWidth: '520px', margin: '0 auto 24px' }}>
-                Thank you for your overwhelming response for Edition I (Theme: The Zero / शून्य). New
-                entries are no longer being accepted, while our Editorial Board reviews submitted
-                works.
+                Thank you for the wonderful response to Edition I: The Zero (शून्य). The submission
+                window is closed while the Editorial Board reviews the entries.
               </p>
 
               <div className="sn-closed-actions">
@@ -946,8 +945,8 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                 </h1>
 
                 <p className="sn-welcome-lead">
-                  Before stepping into the submission desk, take a moment to review our official
-                  editorial standards and format your manuscript using the prescribed template.
+                  Review the editorial standards and prepare your manuscript with the official
+                  template before entering the submission desk.
                 </p>
 
                 <div className="sn-welcome-highlights">
@@ -2069,6 +2068,16 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
         @keyframes snShellFade {
           from { opacity: 0; }
           to { opacity: 1; }
+        }
+        .sn-welcome-stage,
+        .sn-desk-layout,
+        .sn-track-sheet {
+          text-wrap: pretty;
+        }
+        .sn-workspace,
+        .sn-welcome-body,
+        .sn-track-sheet {
+          overscroll-behavior: contain;
         }
 
         /* LIVE BREATHING ROYAL AURORA BACKGROUND */
@@ -3600,6 +3609,8 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
           .sn-welcome-body {
             align-items: flex-start;
             padding: 20px 16px 32px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
           }
           .sn-welcome-grid {
             grid-template-columns: 1fr;

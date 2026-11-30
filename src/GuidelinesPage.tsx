@@ -2386,6 +2386,14 @@ export default function GuidelinesPage({
           margin: 0 auto;
           padding: 0 36px;
         }
+        .gp-inner p {
+          text-wrap: pretty;
+        }
+        .gp-capsule-nav,
+        .gp-brand-wordmark,
+        .gp-magnetic-cta {
+          -webkit-tap-highlight-color: transparent;
+        }
 
         @media (min-width: 1120px) and (max-width: 1460px) {
           .gp-inner {
@@ -2718,6 +2726,15 @@ export default function GuidelinesPage({
         @media (max-width: 720px) {
           .gp-inner {
             padding: 0 16px;
+          }
+          .gp-hero-section h1 {
+            font-size: clamp(38px, 12vw, 54px) !important;
+            line-height: 1.06 !important;
+          }
+          .gp-hero-section p {
+            font-size: 15px !important;
+            line-height: 1.7 !important;
+            margin-bottom: 24px !important;
           }
           .bento-grid,
           .gp-folders-grid {
@@ -3106,7 +3123,7 @@ export default function GuidelinesPage({
                 color: textSub,
               }}
             >
-              Edition I centres on <strong style={{ color: isDarkMode ? '#EBD28C' : '#8B1E24' }}>The Zero (शून्य)</strong> — a starting point, not a boundary. Whether it is a scientific breakthrough, a late-night poem, or a single photograph, find your category below and shape it for print.
+              Edition I explores <strong style={{ color: isDarkMode ? '#EBD28C' : '#8B1E24' }}>The Zero (शून्य)</strong> as a beginning, not a boundary. Choose a category below and prepare an original piece for print.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
