@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
 interface NavbarProps {
   isDarkMode: boolean;
@@ -6,7 +7,6 @@ interface NavbarProps {
   setMenuOpen: (open: boolean) => void;
   setAnnouncementsOpen: (open: boolean) => void;
   setTeamOpen: (open: boolean) => void;
-  setComingSoonOpen: (open: boolean) => void;
   setOpenSubmissionPortal: (open: boolean) => void;
   toggleTheme: () => void;
   navigateToGuidelines: () => void;
@@ -28,7 +28,6 @@ export default function Navbar({
   setMenuOpen,
   setAnnouncementsOpen,
   setTeamOpen,
-  setComingSoonOpen,
   setOpenSubmissionPortal,
   toggleTheme,
   navigateToGuidelines,
@@ -43,6 +42,8 @@ export default function Navbar({
   showHeader = true,
   showSidebar = true,
 }: NavbarProps) {
+  const navigate = useNavigate();
+
   return (
     <>
       {showHeader && <header className="editorial-header">
@@ -110,9 +111,9 @@ export default function Navbar({
             <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Submit Contribution</h4>
             <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Send your entries through the editorial portal.</p>
           </div>
-          <div className="sidebar-item" onClick={() => { setComingSoonOpen(true); setMenuOpen(false); }}>
-            <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: '#D4AF37', fontFamily: "'Playfair Display', serif" }}>Download Digital Edition</h4>
-            <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Get the official 2026 digital magazine.</p>
+          <div className="sidebar-item" onClick={() => { setMenuOpen(false); navigate('/editions'); }}>
+            <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: isDarkMode ? '#D6C28F' : '#8B1E24', fontFamily: "'Playfair Display', serif" }}>Download Digital Editions</h4>
+            <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Browse the college magazine archive.</p>
           </div>
           <div className="sidebar-item" onClick={() => scrollToSection('contact')}>
             <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Contact Us</h4>

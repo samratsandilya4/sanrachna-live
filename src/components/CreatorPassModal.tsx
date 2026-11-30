@@ -1384,6 +1384,7 @@ export const CreatorPassModal: React.FC<CreatorPassModalProps> = ({
   });
   const [ripples, setRipples] = useState<RippleItem[]>([]);
   const [moonlightSlot, setMoonlightSlot] = useState<'a' | 'b'>('a');
+  const [loadedVideoSources, setLoadedVideoSources] = useState<Set<string>>(() => new Set());
 
   const stormRef = useRef<HTMLVideoElement | null>(null);
   const morningRef = useRef<HTMLVideoElement | null>(null);
@@ -1397,6 +1398,15 @@ export const CreatorPassModal: React.FC<CreatorPassModalProps> = ({
   const sealRafRef = useRef<number | null>(null);
   const sealStartRef = useRef<number | null>(null);
   const timersRef = useRef<number[]>([]);
+
+  const markVideoLoaded = (source: string) => {
+    setLoadedVideoSources((loaded) => {
+      if (loaded.has(source)) return loaded;
+      const next = new Set(loaded);
+      next.add(source);
+      return next;
+    });
+  };
 
   const scheduleTimer = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
@@ -2110,18 +2120,20 @@ export const CreatorPassModal: React.FC<CreatorPassModalProps> = ({
               ref={stormRef}
               key={`storm-${deviceKey}`}
               src={vidSet.storm}
+              poster={isMobile ? '/storm-mobile-poster.jpg' : '/storm-poster.jpg'}
               autoPlay
               loop
               muted
               playsInline
               preload="auto"
+              onLoadedData={() => markVideoLoaded(vidSet.storm)}
               style={{
                 position: 'absolute',
                 inset: 0,
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                opacity: mode === 'storm' ? 1 : 0,
+                opacity: mode === 'storm' ? (loadedVideoSources.has(vidSet.storm) ? 1 : 0.82) : 0,
                 transition: 'opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             />
@@ -2132,18 +2144,20 @@ export const CreatorPassModal: React.FC<CreatorPassModalProps> = ({
               ref={moonlightDesktopRef}
               key="moonlight-desktop"
               src={vidSet.moonlight}
+              poster="/moonlight-poster.jpg"
               autoPlay
               loop
               muted
               playsInline
               preload="auto"
+              onLoadedData={() => markVideoLoaded(vidSet.moonlight)}
               style={{
                 position: 'absolute',
                 inset: 0,
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                opacity: mode === 'moonlight' ? 1 : 0,
+                opacity: mode === 'moonlight' ? (loadedVideoSources.has(vidSet.moonlight) ? 1 : 0.82) : 0,
                 transition: 'opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             />
@@ -2155,16 +2169,18 @@ export const CreatorPassModal: React.FC<CreatorPassModalProps> = ({
                 ref={moonlightMobileARef}
                 key="moonlight-mobile-a"
                 src={vidSet.moonlight}
+                poster="/moonlight-mobile-poster.jpg"
                 muted
                 playsInline
                 preload="auto"
+                onLoadedData={() => markVideoLoaded(vidSet.moonlight)}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
-                  opacity: mode === 'moonlight' && moonlightSlot === 'a' ? 1 : 0,
+                  opacity: mode === 'moonlight' && moonlightSlot === 'a' ? (loadedVideoSources.has(vidSet.moonlight) ? 1 : 0.82) : 0,
                   transition: 'opacity 0.36s linear',
                 }}
               />
@@ -2172,16 +2188,18 @@ export const CreatorPassModal: React.FC<CreatorPassModalProps> = ({
                 ref={moonlightMobileBRef}
                 key="moonlight-mobile-b"
                 src={vidSet.moonlight}
+                poster="/moonlight-mobile-poster.jpg"
                 muted
                 playsInline
                 preload="auto"
+                onLoadedData={() => markVideoLoaded(vidSet.moonlight)}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
-                  opacity: mode === 'moonlight' && moonlightSlot === 'b' ? 1 : 0,
+                  opacity: mode === 'moonlight' && moonlightSlot === 'b' ? (loadedVideoSources.has(vidSet.moonlight) ? 1 : 0.82) : 0,
                   transition: 'opacity 0.36s linear',
                 }}
               />
@@ -2193,18 +2211,20 @@ export const CreatorPassModal: React.FC<CreatorPassModalProps> = ({
               ref={morningRef}
               key={`morning-${deviceKey}`}
               src={vidSet.morning}
+              poster={isMobile ? '/morning-mobile-poster.jpg' : '/morning-poster.jpg'}
               autoPlay
               loop
               muted
               playsInline
               preload="auto"
+              onLoadedData={() => markVideoLoaded(vidSet.morning)}
               style={{
                 position: 'absolute',
                 inset: 0,
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                opacity: mode === 'morning' ? 1 : 0,
+                opacity: mode === 'morning' ? (loadedVideoSources.has(vidSet.morning) ? 1 : 0.82) : 0,
                 transition: 'opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             />

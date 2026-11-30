@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState, useRef } from 'react';
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import './App.css';
 import Navbar from './components/home/Navbar';
@@ -13,6 +13,7 @@ import NotFoundPage from './components/NotFoundPage';
 const SubmissionForm = lazy(() => import('./components/ui/SubmissionForm'));
 const ReviewDashboard = lazy(() => import('./components/ReviewDashboard'));
 const GuidelinesPage = lazy(() => import('./GuidelinesPage'));
+const EditionsPage = lazy(() => import('./pages/EditionsPage'));
 const CreatorPassModal = lazy(() => import('./components/CreatorPassModal'));
 
 // ===========================================================================
@@ -230,6 +231,14 @@ export default function App() {
       <Route path="/" element={<AppView route="home" />} />
       <Route path="/guidelines" element={<AppView route="guidelines" />} />
       <Route path="/review" element={<AppView route="review" />} />
+      <Route
+        path="/editions"
+        element={
+          <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#090E1A' }} />}>
+            <EditionsPage />
+          </Suspense>
+        }
+      />
       <Route path="/studio" element={<Navigate to="/review" replace />} />
       <Route path="/studio/" element={<Navigate to="/review" replace />} />
       <Route path="*" element={<NotFoundPage />} />
@@ -251,7 +260,7 @@ const AnimatedThemeIcon = ({ isDark }: { isDark: boolean }) => {
       style={{ 
         width: '20px', 
         height: '20px', 
-        color: isDark ? '#D4AF37' : '#D97706', 
+        color: isDark ? '#FAF9F5' : '#8B1E24',
         transition: 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)', 
         transform: isDark ? 'rotate(-30deg)' : 'rotate(90deg)' 
       }}
@@ -1092,19 +1101,31 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
 // ===========================================================================
 function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const shouldOpenSubmissionOnMount =
+    route === 'home' &&
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'openSubmissionPortal' in location.state &&
+    location.state.openSubmissionPortal === true;
   const [menuOpen, setMenuOpen] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const [teamOpen, setTeamOpen] = useState(false); 
   const [selectedTeamFilter, setSelectedTeamFilter] = useState<string>('all');
-  const [comingSoonOpen, setComingSoonOpen] = useState(false);
   const [scrollY, setScrollY] = useState(0);
   const [hasEntered, setHasEntered] = useState(false);
   const [showFloatingActions, setShowFloatingActions] = useState(false);
-  const [openSubmissionPortal, setOpenSubmissionPortal] = useState(false);
+  const [openSubmissionPortal, setOpenSubmissionPortal] = useState(shouldOpenSubmissionOnMount);
   const [creatorPassOpen, setCreatorPassOpen] = useState(false);
   const [creatorChargeRatio, setCreatorChargeRatio] = useState(0);
   const creatorHoldTimerRef = useRef<number | null>(null);
   const creatorHoldFrameRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (shouldOpenSubmissionOnMount) {
+      navigate('/', { replace: true, state: null });
+    }
+  }, [navigate, shouldOpenSubmissionOnMount]);
 
   const cancelCreatorHold = () => {
     if (creatorHoldTimerRef.current !== null) {
@@ -1194,8 +1215,32 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   );
 
   useEffect(() => {
-    localStorage.setItem('sanrachna_theme', isDarkMode ? 'dark' : 'light');
+    try {
+      localStorage.setItem('sanrachna_theme', isDarkMode ? 'dark' : 'light');
+    } catch (error) {
+      console.error('Unable to save the selected theme.', error);
+    }
+    window.dispatchEvent(new CustomEvent('sanrachna-theme-change', { detail: { isDarkMode } }));
   }, [isDarkMode]);
+
+  useEffect(() => {
+    const handleThemeChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ isDarkMode?: unknown }>).detail;
+      if (typeof detail?.isDarkMode === 'boolean') setIsDarkMode(detail.isDarkMode);
+    };
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === 'sanrachna_theme' && (event.newValue === 'dark' || event.newValue === 'light')) {
+        setIsDarkMode(event.newValue === 'dark');
+      }
+    };
+
+    window.addEventListener('sanrachna-theme-change', handleThemeChange);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('sanrachna-theme-change', handleThemeChange);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
 
   const zoomThreshold = 500;
 
@@ -1351,7 +1396,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
     { num: '02', tag: 'Campus Spotlight', title: 'Sparking Innovation', text: 'Showcase student and faculty achievements while sparking a culture of creativity and research innovation.', accent: '#F6E05E', bgGradient: 'linear-gradient(155deg, #8B1E24 0%, #4A0E13 100%)' },
     { num: '03', tag: 'institutional legacy', title: 'Documenting Campus Life', text: 'Record GEC Godda seminars, achievements, student work, and campus events for each edition.', accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #6B1D2F 0%, #2C1018 100%)' },
     { num: '04', tag: 'Skill Mastery', title: 'Editorial & Design Craft', text: 'Build practical student skills in writing, editing, graphic design, photography, and modern publishing.', accent: '#9AE6B4', bgGradient: 'linear-gradient(155deg, #1E4E3A 0%, #0F291E 100%)' },
-    { num: '05', tag: 'Hybrid Publishing', title: 'Print & Digital Editions', text: 'Publish each edition in print and make a digital copy available to readers.', accent: '#FBD38D', bgGradient: 'linear-gradient(155deg, #5A2D18 0%, #2B140A 100%)' },
+    { num: '05', tag: 'Hybrid Publishing', title: 'Print & Digital Editions', text: 'Publish each edition in print and make a digital copy available to readers.', accent: '#8B1E24', bgGradient: 'linear-gradient(155deg, #233862 0%, #152238 100%)' },
     { num: '06', tag: 'Campus Voices', title: 'Different Perspectives', text: "Give students, faculty, staff, and alumni clear space to share their work.", accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #273859 0%, #141E33 100%)' },
   ];
 
@@ -1376,20 +1421,35 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif",
           position: 'relative',
           overflowX: 'clip',
+          isolation: 'isolate',
           transition: 'background-color 0.4s ease, color 0.4s ease',
           display: openSubmissionPortal ? 'none' : 'flex'
         }}
       >
         <style>{`
           * { box-sizing: border-box; }
-          html, body, #root { 
+          html, body {
             margin: 0 !important; 
             padding: 0 !important; 
             width: 100% !important; 
             max-width: none !important; 
             overflow-x: clip !important; 
-            min-height: 100dvh;
+            height: auto !important;
+            min-height: 100% !important;
+            overscroll-behavior-y: none;
             background: ${isDarkMode ? '#070B19' : '#FAF9F5'} !important;
+          }
+          #root {
+            min-height: 100vh;
+            min-height: 100svh;
+            background: ${isDarkMode ? '#070B19' : '#FAF9F5'} !important;
+          }
+          .app-background-layers {
+            position: absolute;
+            z-index: 0;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
           }
           .page-section {
             max-width: 1280px;
@@ -1998,16 +2058,20 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
 
         <div style={{ opacity: contentOpacity, position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', width: '100%', backgroundColor: themeBg }}>
           
-          {hasEntered && (
-            <Floating3DParticles 
-              color="#8B1E24" quantity={150} size={4} opacity={0.3} drift={0.6} depth={0.7} 
-              style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: -1 }} 
-            />
-          )}
-
-          {hasEntered && !openSubmissionPortal && (
-  <ScrollInkThread active={true} />
-)}
+          <div className="app-background-layers" aria-hidden="true">
+            {hasEntered && (
+              <Floating3DParticles
+                color="#8B1E24"
+                quantity={150}
+                size={4}
+                opacity={0.3}
+                drift={0.6}
+                depth={0.7}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 0 }}
+              />
+            )}
+            {hasEntered && !openSubmissionPortal && <ScrollInkThread active={true} />}
+          </div>
 
           <HeroSection
             placement="marquee"
@@ -2023,7 +2087,6 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
             setMenuOpen={setMenuOpen}
             setAnnouncementsOpen={setAnnouncementsOpen}
             setTeamOpen={setTeamOpen}
-            setComingSoonOpen={setComingSoonOpen}
             setOpenSubmissionPortal={setOpenSubmissionPortal}
             toggleTheme={() => setIsDarkMode(!isDarkMode)}
             navigateToGuidelines={() => navigate('/guidelines')}
@@ -2228,7 +2291,6 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           setMenuOpen={setMenuOpen}
           setAnnouncementsOpen={setAnnouncementsOpen}
           setTeamOpen={setTeamOpen}
-          setComingSoonOpen={setComingSoonOpen}
           setOpenSubmissionPortal={setOpenSubmissionPortal}
           toggleTheme={() => setIsDarkMode(!isDarkMode)}
           navigateToGuidelines={() => navigate('/guidelines')}
@@ -2249,6 +2311,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           filteredTeamGroups={filteredTeamGroups}
           selectedTeamFilter={selectedTeamFilter}
           setSelectedTeamFilter={setSelectedTeamFilter}
+          isDarkMode={isDarkMode}
           themeSubText={themeSubText}
           renderTeamStack={(group) => <TeamFanStack group={group} />}
         />
@@ -2256,10 +2319,10 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
         {/* ANNOUNCEMENTS MODAL */}
         {announcementsOpen && (
           <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(8px)', zIndex: 150, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', boxSizing: 'border-box' }} onClick={() => setAnnouncementsOpen(false)}>
-            <div className="glass-modal" style={{ width: '100%', maxWidth: '800px', maxHeight: '85vh', padding: 'clamp(28px, 4vw, 48px)', boxSizing: 'border-box', overflowY: 'auto', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+            <div className="glass-modal" style={{ width: '100%', maxWidth: '800px', maxHeight: '85vh', padding: 'clamp(28px, 4vw, 48px)', boxSizing: 'border-box', overflowY: 'auto', position: 'relative', background: isDarkMode ? '#0F172A' : '#FAF9F5', borderColor: isDarkMode ? 'rgba(250, 249, 245, 0.16)' : 'rgba(21, 34, 56, 0.14)', color: themeText, boxShadow: isDarkMode ? '0 18px 48px rgba(0, 0, 0, 0.4)' : '0 18px 48px rgba(21, 34, 56, 0.12)' }} onClick={(e) => e.stopPropagation()}>
               <button aria-label="Close Announcements Modal" onClick={() => setAnnouncementsOpen(false)} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#D4AF37', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '8px' }}>Official Notice Board</div>
-              <h2 className="elegant-heading" style={{ fontSize: '28px', margin: '0 0 24px 0' }}>Announcements & Updates</h2>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: isDarkMode ? '#D4AF37' : '#8B1E24', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '8px' }}>Official Notice Board</div>
+              <h2 className="elegant-heading" style={{ fontSize: '28px', margin: '0 0 24px 0', color: themeText }}>Announcements & Updates</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', fontSize: '15px', color: themeSubText, lineHeight: 1.7 }}>
                 {liveBoardNotices.length > 0 ? (
                   liveBoardNotices.map((item) => (
@@ -2267,12 +2330,12 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
                       key={item.id}
                       style={{
                         padding: '24px',
-                        background: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255, 255, 255, 0.8)',
-                        border: '1px solid rgba(229, 228, 223, 0.8)',
-                        borderRadius: '16px',
+                        background: isDarkMode ? 'rgba(255,255,255,0.04)' : '#FFFEFB',
+                        border: `1px solid ${isDarkMode ? 'rgba(250, 249, 245, 0.14)' : 'rgba(21, 34, 56, 0.14)'}`,
+                        borderRadius: '12px',
                       }}
                     >
-                      <div style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '1.5px', textTransform: 'uppercase', color: '#D4AF37', marginBottom: '4px' }}>
+                      <div style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '1.5px', textTransform: 'uppercase', color: isDarkMode ? '#D4AF37' : '#8B1E24', marginBottom: '4px' }}>
                         {item.tag}
                       </div>
                       <strong style={{ color: themeText }}>{item.title}</strong>
@@ -2281,15 +2344,15 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
                   ))
                 ) : (
                   <>
-                    <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(229, 228, 223, 0.8)', borderRadius: '16px' }}>
+                    <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.04)' : '#FFFEFB', border: `1px solid ${isDarkMode ? 'rgba(250, 249, 245, 0.14)' : 'rgba(21, 34, 56, 0.14)'}`, borderRadius: '12px' }}>
                       <strong style={{ color: themeText }}>Submissions Open for Edition I (2026)</strong>
                       <p style={{ margin: '6px 0 0 0', fontSize: '14px' }}>The Editorial Board invites original literary, technical, and artistic contributions from all students, faculty, and staff of GEC Godda.</p>
                     </div>
-                    <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(229, 228, 223, 0.8)', borderRadius: '16px' }}>
+                    <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.04)' : '#FFFEFB', border: `1px solid ${isDarkMode ? 'rgba(250, 249, 245, 0.14)' : 'rgba(21, 34, 56, 0.14)'}`, borderRadius: '12px' }}>
                       <strong style={{ color: themeText }}>Theme of the Year: The Zero (शून्य)</strong>
                       <p style={{ margin: '6px 0 0 0', fontSize: '14px' }}>The 2026 edition of संRACHNA revolves around the theme of "The Zero (शून्य)", exploring the philosophical, mathematical, and cultural significance of zero in various contexts.</p>
                     </div>
-                    <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(229, 228, 223, 0.8)', borderRadius: '16px' }}>
+                    <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.04)' : '#FFFEFB', border: `1px solid ${isDarkMode ? 'rgba(250, 249, 245, 0.14)' : 'rgba(21, 34, 56, 0.14)'}`, borderRadius: '12px' }}>
                       <strong style={{ color: themeText }}>Submission Guidelines & Template</strong>
                       <p style={{ margin: '6px 0 0 0', fontSize: '14px' }}>Download the official guidelines and submission template PDF files directly from the website's Guidelines section to format your entries correctly.</p>
                     </div>
@@ -2300,22 +2363,6 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           </div>
         )}
 
-        {/* COMING SOON MODAL */}
-        {comingSoonOpen && (
-          <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(17, 24, 39, 0.6)', backdropFilter: 'blur(10px)', zIndex: 150, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', boxSizing: 'border-box' }} onClick={() => setComingSoonOpen(false)}>
-            <div className="glass-modal" style={{ width: '100%', maxWidth: '600px', padding: 'clamp(36px, 5vw, 60px) clamp(24px, 4vw, 48px)', boxSizing: 'border-box', textAlign: 'center', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
-              <button aria-label="Close Coming Soon Modal" onClick={() => setComingSoonOpen(false)} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>⏳</div>
-              <h2 className="elegant-heading" style={{ fontSize: '36px', margin: '0 0 16px 0' }}>Coming Soon</h2>
-              <p style={{ fontSize: '18px', color: themeSubText, lineHeight: 1.6, margin: '0 0 30px 0' }}>
-                The digital edition of संRACHNA (2026) is currently under compilation. It will be available for download here once the final publication is released.
-              </p>
-              <button onClick={() => setComingSoonOpen(false)} className="liquid-glass-btn" style={{ padding: '12px 32px' }}>
-                Got it, Thanks!
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {openSubmissionPortal && (

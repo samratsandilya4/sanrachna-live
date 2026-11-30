@@ -13,6 +13,7 @@ interface TeamSpotlightSectionProps {
   filteredTeamGroups: TeamGroup[];
   selectedTeamFilter: string;
   setSelectedTeamFilter: (id: string) => void;
+  isDarkMode: boolean;
   themeSubText: string;
   renderTeamStack: (group: TeamGroup) => React.ReactNode;
 }
@@ -23,6 +24,7 @@ export default function TeamSpotlightSection({
   filteredTeamGroups,
   selectedTeamFilter,
   setSelectedTeamFilter,
+  isDarkMode,
   themeSubText,
   renderTeamStack,
 }: TeamSpotlightSectionProps) {
@@ -39,8 +41,8 @@ export default function TeamSpotlightSection({
       >
         <button aria-label="Close Team Modal" onClick={onClose} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#D4AF37', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '6px' }}>The Faces Behind The Pages</div>
-          <h2 className="elegant-heading" style={{ fontSize: 'clamp(28px, 4vw, 38px)', margin: '0 0 12px 0' }}>Editorial Board & Committees</h2>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: isDarkMode ? '#D4AF37' : '#8B1E24', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '6px' }}>The Faces Behind The Pages</div>
+          <h2 className="elegant-heading" style={{ fontSize: 'clamp(28px, 4vw, 38px)', margin: '0 0 12px 0', color: isDarkMode ? '#FAF9F5' : '#152238' }}>Editorial Board & Committees</h2>
           <p style={{ margin: '0 auto', maxWidth: '640px', fontSize: '14.5px', color: themeSubText, lineHeight: 1.6 }}>Official Student & Faculty Committee of Sanrachna at Government Engineering College, Godda. Hover or tap on any team stack below to fan out the cards.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginBottom: '32px' }}>

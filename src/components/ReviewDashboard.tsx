@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { isSafeExternalResourceUrl } from '../lib/utils';
 import type {
   AnnouncementItem,
   LiveToast,
@@ -34,24 +35,6 @@ import '../studio/studioThemes.css';
 interface ReviewDashboardProps {
   onExit?: () => void;
 }
-
-const isSafeExternalResourceUrl = (value: string): boolean => {
-  const trimmed = value.trim();
-  if (!trimmed || /\s/.test(trimmed) || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
-  if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//') && !trimmed.includes('\\');
-  }
-  if (!/^https?:\/\//i.test(trimmed)) return false;
-  try {
-    const parsed = new URL(trimmed);
-    return (
-      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-      Boolean(parsed.hostname)
-    );
-  } catch {
-    return false;
-  }
-};
 
 // ===========================================================================
 // 1. FLOATING 3D BUBBLES CANVAS ENGINE
@@ -524,6 +507,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   });
   const [guidelinesUrl, setGuidelinesUrl] = useState('/Guidelines.pdf');
   const [templateUrl, setTemplateUrl] = useState('/template%20for%20submission.pdf');
+  const [editionPublished, setEditionPublished] = useState(false);
+  const [editionPdfUrl, setEditionPdfUrl] = useState('');
+  const [editionCoverUrl, setEditionCoverUrl] = useState('');
+  const [editionPageCount, setEditionPageCount] = useState('');
+  const [editionSettingsSaving, setEditionSettingsSaving] = useState(false);
 
   const isDarkMode = theme === 'espresso';
 
@@ -679,6 +667,22 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       } else {
         setTemplateUrl('/template%20for%20submission.pdf');
       }
+      setEditionPublished(data.edition_published === true);
+      setEditionPdfUrl(
+        typeof data.edition_pdf_url === 'string' && isSafeExternalResourceUrl(data.edition_pdf_url)
+          ? data.edition_pdf_url.trim()
+          : ''
+      );
+      setEditionCoverUrl(
+        typeof data.edition_cover_url === 'string' && isSafeExternalResourceUrl(data.edition_cover_url)
+          ? data.edition_cover_url.trim()
+          : ''
+      );
+      setEditionPageCount(
+        typeof data.edition_page_count === 'number' && Number.isInteger(data.edition_page_count)
+          ? String(data.edition_page_count)
+          : ''
+      );
     }
   }, []);
 
@@ -870,6 +874,66 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     return { ok: true };
   };
 
+  const handleSaveEditionSettings = async (published: boolean) => {
+    const safePdfUrl = editionPdfUrl.trim();
+    const safeCoverUrl = editionCoverUrl.trim();
+    const pageCount = editionPageCount.trim() ? Number(editionPageCount) : null;
+    if (published && !safePdfUrl) {
+      pushToast('PDF Required', 'Add a valid PDF URL before publishing the edition.', 'maroon');
+      return;
+    }
+    if (safePdfUrl && !isSafeExternalResourceUrl(safePdfUrl)) {
+      pushToast('Invalid PDF URL', 'Use https://, http://, or a /site path.', 'maroon');
+      return;
+    }
+    if (safeCoverUrl && !isSafeExternalResourceUrl(safeCoverUrl)) {
+      pushToast('Invalid Cover URL', 'Use https://, http://, or a /site path.', 'maroon');
+      return;
+    }
+    if (
+      pageCount !== null &&
+      (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > 10000)
+    ) {
+      pushToast('Invalid Page Count', 'Enter a whole number between 1 and 10,000.', 'maroon');
+      return;
+    }
+
+    setEditionSettingsSaving(true);
+    try {
+      const { error } = await supabase.from('portal_settings').upsert({
+        id: 'sanrachna_2026',
+        submissions_closed: submissionsClosed,
+        guidelines_url: safeGuidelinesUrl,
+        template_url: safeTemplateUrl,
+        edition_published: published,
+        edition_pdf_url: safePdfUrl || null,
+        edition_cover_url: safeCoverUrl || null,
+        edition_page_count: pageCount,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        pushToast('Edition Settings Failed', error.message, 'maroon');
+        return;
+      }
+      setEditionPublished(published);
+      setEditionPdfUrl(safePdfUrl);
+      setEditionCoverUrl(safeCoverUrl);
+      setEditionPageCount(pageCount === null ? '' : String(pageCount));
+      pushToast(
+        published ? 'Edition Published' : 'Edition Settings Saved',
+        published ? 'Volume 01 is now available in the public archive.' : 'Edition details have been saved.'
+      );
+    } catch (error) {
+      pushToast(
+        'Edition Settings Failed',
+        error instanceof Error ? error.message : 'Unable to save edition settings.',
+        'maroon'
+      );
+    } finally {
+      setEditionSettingsSaving(false);
+    }
+  };
+
   const handleExit = () => {
     if (onExit) onExit();
     else window.location.href = '/';
@@ -985,6 +1049,132 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           outline: none !important;
           border-color: #D4AF37 !important;
           box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16) !important;
+        }
+        .sx2-root.st-awwwards .editions-admin-panel {
+          margin-top: 24px;
+          padding: clamp(18px, 3vw, 28px);
+          color: ${textMain};
+        }
+        .sx2-root.st-awwwards .editions-admin-panel-heading,
+        .sx2-root.st-awwwards .editions-admin-panel-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 18px;
+        }
+        .sx2-root.st-awwwards .editions-admin-eyebrow {
+          color: ${isDarkMode ? '#D6C28F' : '#8B1E24'};
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 1.4px;
+        }
+        .sx2-root.st-awwwards .editions-admin-panel-heading h2 {
+          margin: 7px 0 4px;
+          color: ${textMain};
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 22px;
+        }
+        .sx2-root.st-awwwards .editions-admin-panel-heading p,
+        .sx2-root.st-awwwards .editions-admin-panel-footer p {
+          margin: 0;
+          color: ${textSub};
+          font-size: 12px;
+          line-height: 1.6;
+        }
+        .sx2-root.st-awwwards .editions-admin-publish {
+          min-height: 42px;
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          padding: 8px 13px;
+          border: 1px solid ${hairline};
+          border-radius: 999px;
+          background: transparent;
+          color: ${textMain};
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+        .sx2-root.st-awwwards .editions-admin-publish:disabled {
+          cursor: wait;
+          opacity: 0.65;
+        }
+        .sx2-root.st-awwwards .editions-admin-switch {
+          width: 31px;
+          height: 18px;
+          display: inline-flex;
+          align-items: center;
+          padding: 2px;
+          border-radius: 999px;
+          background: ${isDarkMode ? '#3A4052' : '#D8D5CF'};
+          transition: background 180ms ease;
+        }
+        .sx2-root.st-awwwards .editions-admin-switch i {
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          background: #FAF9F5;
+          transition: transform 180ms ease;
+        }
+        .sx2-root.st-awwwards .editions-admin-publish.is-published .editions-admin-switch {
+          background: #8B1E24;
+        }
+        .sx2-root.st-awwwards .editions-admin-publish.is-published .editions-admin-switch i {
+          transform: translateX(13px);
+        }
+        .sx2-root.st-awwwards .editions-admin-fields {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 150px;
+          gap: 14px;
+          margin-top: 24px;
+        }
+        .sx2-root.st-awwwards .editions-admin-fields label {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          color: ${textMain};
+          font-size: 11px;
+          font-weight: 700;
+        }
+        .sx2-root.st-awwwards .editions-admin-fields label span {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 7px;
+        }
+        .sx2-root.st-awwwards .editions-admin-fields label b {
+          color: ${textSub};
+          font-size: 9px;
+          font-weight: 500;
+        }
+        .sx2-root.st-awwwards .editions-admin-fields .sx2-input {
+          width: 100%;
+          min-height: 44px;
+          padding: 10px 12px;
+          font-size: 12px;
+        }
+        .sx2-root.st-awwwards .editions-admin-panel-footer {
+          margin-top: 16px;
+        }
+        .sx2-root.st-awwwards .editions-admin-panel-footer p {
+          max-width: 560px;
+        }
+        @media (max-width: 700px) {
+          .sx2-root.st-awwwards .editions-admin-panel-heading {
+            align-items: flex-start;
+            flex-direction: column;
+          }
+          .sx2-root.st-awwwards .editions-admin-fields {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          .sx2-root.st-awwwards .editions-admin-page-count {
+            max-width: 180px;
+          }
+          .sx2-root.st-awwwards .editions-admin-panel-footer {
+            align-items: flex-start;
+            flex-direction: column;
+          }
         }
 
         .st-tabs-scroll-outer {
@@ -2116,23 +2306,96 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onOpenPrint={(m) => setPrintMode(m)}
             />
           ) : (
-            <IssuePlannerAndBroadcast
-              activeTab={activeTab}
-              submissions={submissions}
-              metaMap={metaMap}
-              onUpdateMeta={updateMeta}
-              announcements={announcements}
-              onSaveAnnouncement={handleSaveAnnouncement}
-              onToggleAnnouncement={handleToggleAnnouncement}
-              onDeleteAnnouncement={handleDeleteAnnouncement}
-              submissionsClosed={submissionsClosed}
-              onChangeSubmissionsClosed={setSubmissionsClosed}
-              guidelinesUrl={safeGuidelinesUrl}
-              onChangeGuidelinesUrl={setGuidelinesUrl}
-              templateUrl={safeTemplateUrl}
-              onChangeTemplateUrl={setTemplateUrl}
-              onSavePortalControls={handleSavePortalControls}
-            />
+            <>
+              <IssuePlannerAndBroadcast
+                activeTab={activeTab}
+                submissions={submissions}
+                metaMap={metaMap}
+                onUpdateMeta={updateMeta}
+                announcements={announcements}
+                onSaveAnnouncement={handleSaveAnnouncement}
+                onToggleAnnouncement={handleToggleAnnouncement}
+                onDeleteAnnouncement={handleDeleteAnnouncement}
+                submissionsClosed={submissionsClosed}
+                onChangeSubmissionsClosed={setSubmissionsClosed}
+                guidelinesUrl={safeGuidelinesUrl}
+                onChangeGuidelinesUrl={setGuidelinesUrl}
+                templateUrl={safeTemplateUrl}
+                onChangeTemplateUrl={setTemplateUrl}
+                onSavePortalControls={handleSavePortalControls}
+              />
+              {activeTab === 'controls' && (
+                <section className="sx2-panel st-luxury-sheet editions-admin-panel">
+                  <div className="editions-admin-panel-heading">
+                    <div>
+                      <span className="editions-admin-eyebrow">PUBLIC ARCHIVE</span>
+                      <h2>Digital Edition • Volume 01</h2>
+                      <p>Set the reader PDF and publish state for the /editions page.</p>
+                    </div>
+                    <button
+                      type="button"
+                      className={`editions-admin-publish ${editionPublished ? 'is-published' : ''}`}
+                      aria-pressed={editionPublished}
+                      disabled={editionSettingsSaving}
+                      onClick={() => void handleSaveEditionSettings(!editionPublished)}
+                    >
+                      <span className="editions-admin-switch" aria-hidden="true"><i /></span>
+                      {editionSettingsSaving ? 'Saving…' : editionPublished ? 'Published' : 'Publish edition'}
+                    </button>
+                  </div>
+                  <div className="editions-admin-fields">
+                    <label>
+                      <span>PDF URL <b>Required to publish</b></span>
+                      <input
+                        type="text"
+                        inputMode="url"
+                        className="sx2-input"
+                        value={editionPdfUrl}
+                        onChange={(event) => setEditionPdfUrl(event.target.value)}
+                        placeholder="https://… or /edition-2026.pdf"
+                        autoComplete="url"
+                      />
+                    </label>
+                    <label>
+                      <span>Cover URL <b>Optional</b></span>
+                      <input
+                        type="text"
+                        inputMode="url"
+                        className="sx2-input"
+                        value={editionCoverUrl}
+                        onChange={(event) => setEditionCoverUrl(event.target.value)}
+                        placeholder="https://… or /cover.jpg"
+                        autoComplete="url"
+                      />
+                    </label>
+                    <label className="editions-admin-page-count">
+                      <span>Page count <b>Optional</b></span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="10000"
+                        step="1"
+                        className="sx2-input"
+                        value={editionPageCount}
+                        onChange={(event) => setEditionPageCount(event.target.value)}
+                        placeholder="e.g. 64"
+                      />
+                    </label>
+                  </div>
+                  <div className="editions-admin-panel-footer">
+                    <p>Only HTTPS, HTTP, and root-relative URLs are accepted. Changes take effect on the public archive.</p>
+                    <button
+                      type="button"
+                      className="st-glass-pill"
+                      disabled={editionSettingsSaving}
+                      onClick={() => void handleSaveEditionSettings(editionPublished)}
+                    >
+                      {editionSettingsSaving ? 'Saving…' : 'Save edition details'}
+                    </button>
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </main>
       </div>

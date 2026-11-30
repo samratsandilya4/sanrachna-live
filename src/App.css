@@ -4,9 +4,17 @@
 }
 
 html,
-body,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+  background: #FAF9F5;
+}
+
 #root {
-  min-height: 100dvh;
+  min-height: 100vh;
+  min-height: 100svh;
   background: #FAF9F5;
 }
 
