@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Sparkles,
   Camera,
   Palette,
   FileCheck2,
@@ -61,7 +60,7 @@ const EDITORIAL_LEADERSHIP = {
     role: "Editor (संपादक)",
     team: "Editorial Head",
     badge: "Chief Editor ↗",
-    bio: "Leading the student editorial board, curating manuscripts, and ensuring excellence across every page of संRACHNA.",
+    bio: "Leads manuscript selection, copy editing, and final publication checks for संRACHNA.",
     variant: 1,
   },
 };
@@ -111,8 +110,8 @@ const TEAM_GROUPS = [
     accent: "#6b3fa0",
     bgTint: "from-[#faf7fc] to-[#f1ebf8]",
     members: [
-      { id: "art-1", name: "Aliya Naaz", role: "Coordinator • Fine Arts", team: "Fine Arts", badge: "Canvas ↗", bio: "Curating student illustrations and cultural artwork.", variant: 8 },
-      { id: "art-2", name: "Satyam Pandey", role: "Coordinator • Fine Arts", team: "Fine Arts", badge: "Canvas ↗", bio: "Bringing creative sketches and traditional art forms to life.", variant: 9 },
+      { id: "art-1", name: "Aliya Naaz", role: "Coordinator • Fine Arts", team: "Fine Arts", badge: "Art ↗", bio: "Reviews student illustrations and selects artwork for the edition.", variant: 8 },
+      { id: "art-2", name: "Satyam Pandey", role: "Coordinator • Fine Arts", team: "Fine Arts", badge: "Art ↗", bio: "Coordinates sketches, paintings, and print-ready art files.", variant: 9 },
     ],
   },
   {
@@ -168,24 +167,23 @@ const EditorialBoard: React.FC = () => {
   const showcaseCards = getShowcaseCards();
 
   return (
-    <section className="w-full bg-[#faf7f2] text-stone-800 py-14 sm:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden select-none">
+    <section className="w-full bg-[#faf7f2] text-stone-800 py-12 sm:py-16 px-4 sm:px-6 lg:px-8 overflow-hidden select-none">
       <div className="max-w-7xl mx-auto">
-        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#8b3a3a]/10 border border-[#8b3a3a]/25 text-[#8b3a3a] text-xs font-semibold tracking-widest uppercase mb-4">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>सृजन से निर्माण तक • Editorial Committee</span>
-          </div>
-          <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#233862] tracking-tight">
+        <div className="text-center max-w-3xl mx-auto mb-9 sm:mb-12">
+          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.22em] text-[#8b3a3a]">
+            Editorial Committee
+          </p>
+          <h2 className="font-serif text-[36px] sm:text-5xl leading-[1.08] font-bold text-[#233862] tracking-tight">
             Editorial Board of <span className="text-[#8b3a3a]">संRACHNA</span>
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
+          <p className="mt-4 text-sm sm:text-base text-stone-600 leading-7">
             Meet the dedicated student coordinators and editorial minds behind the official annual magazine of Government Engineering College, Godda.
           </p>
         </div>
 
         <div className="max-w-3xl mx-auto mb-12">
-          <div className="relative rounded-2xl bg-gradient-to-r from-[#233862] via-[#1d2f52] to-[#8b3a3a] p-[1.5px] shadow-md">
-            <div className="bg-[#faf7f2] rounded-[15px] px-5 py-4 sm:px-7 sm:py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div className="relative rounded-2xl border border-[#233862]/15 bg-white/60">
+            <div className="rounded-[15px] px-5 py-5 sm:px-7 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
               <div className="flex flex-col sm:flex-row items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-[#8b3a3a]/10 border border-[#8b3a3a]/25 flex items-center justify-center text-[#8b3a3a] shrink-0">
                   <Award className="w-6 h-6" />
@@ -202,9 +200,6 @@ const EditorialBoard: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#233862]/10 text-[#233862] shrink-0">
-                Faculty In-Charge
-              </span>
             </div>
           </div>
         </div>
@@ -214,8 +209,8 @@ const EditorialBoard: React.FC = () => {
             <button
               type="button"
               onClick={() => { setActiveStackFilter("featured"); setIsStackOpen(true); }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                activeStackFilter === "featured" ? "bg-[#1c1917] text-[#faf7f2] shadow-sm" : "bg-white text-stone-600 border border-stone-200 hover:border-stone-400"
+              className={`min-h-11 px-3 py-2 border-b-2 text-xs font-semibold transition-all ${
+                activeStackFilter === "featured" ? "border-[#1c1917] text-[#1c1917]" : "border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700"
               }`}
             >
               Featured Stack
@@ -225,8 +220,8 @@ const EditorialBoard: React.FC = () => {
                 key={group.id}
                 type="button"
                 onClick={() => { setActiveStackFilter(group.id); setIsStackOpen(true); }}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                  activeStackFilter === group.id ? "bg-[#8b3a3a] text-white shadow-sm" : "bg-white text-stone-600 border border-stone-200 hover:border-stone-400"
+                className={`min-h-11 px-3 py-2 border-b-2 text-xs font-semibold transition-all ${
+                  activeStackFilter === group.id ? "border-[#8b3a3a] text-[#8b3a3a]" : "border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700"
                 }`}
               >
                 {group.teamName}
@@ -254,8 +249,8 @@ const EditorialBoard: React.FC = () => {
                     zIndex: isHovered ? 50 : slot.zIndex,
                     transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
                   }}
-                  className={`absolute w-[235px] lg:w-[255px] h-[340px] rounded-[26px] p-5 flex flex-col justify-between cursor-pointer transition-all duration-500 shadow-xl border ${
-                    isCenter ? "bg-[#191817] text-[#faf7f2] border-stone-700/80 shadow-2xl" : "bg-[#f6f1e9] text-stone-900 border-stone-300/90"
+                  className={`absolute w-[235px] lg:w-[255px] h-[340px] rounded-[26px] p-5 flex flex-col justify-between cursor-pointer transition-all duration-500 shadow-sm border ${
+                    isCenter ? "bg-[#191817] text-[#faf7f2] border-stone-700/80" : "bg-[#f6f1e9] text-stone-900 border-stone-300/90"
                   } ${isStackOpen ? slot.fanned : slot.collapsed} ${isHovered && isStackOpen ? "!-translate-y-4 !scale-[1.04]" : ""}`}
                 >
                   <div className="flex items-center justify-between min-h-[28px]">
@@ -285,7 +280,7 @@ const EditorialBoard: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsStackOpen(!isStackOpen)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-stone-300/90 shadow-sm text-xs font-semibold text-stone-700 hover:bg-stone-100 transition"
+              className="inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-lg bg-white border border-stone-300/90 text-xs font-semibold text-stone-700 hover:bg-stone-100 transition"
             >
               <Users className="w-3.5 h-3.5 text-[#8b3a3a]" />
               <span>{isStackOpen ? "Collapse Stack" : "Fan Out Editorial Stack"}</span>
@@ -294,7 +289,7 @@ const EditorialBoard: React.FC = () => {
               type="button"
               onClick={() => { setIsStackOpen(false); setTimeout(() => setIsStackOpen(true), 220); }}
               title="Replay Fan Animation"
-              className="p-2 rounded-full bg-white border border-stone-300/90 shadow-sm text-stone-600 hover:text-[#8b3a3a] hover:bg-stone-100 transition"
+              className="p-3 min-h-11 min-w-11 rounded-lg bg-white border border-stone-300/90 text-stone-600 hover:text-[#8b3a3a] hover:bg-stone-100 transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -306,7 +301,7 @@ const EditorialBoard: React.FC = () => {
             <div className="text-center mb-4">
               <span className="text-xs font-bold uppercase tracking-widest text-[#8b3a3a]">संपादक • Student Editor</span>
             </div>
-            <div className="rounded-[26px] bg-[#191817] text-[#faf7f2] p-6 shadow-xl border border-stone-700 flex flex-col sm:flex-row items-center gap-5">
+            <div className="rounded-[22px] bg-[#191817] text-[#faf7f2] p-5 sm:p-6 shadow-sm border border-stone-700 flex flex-col sm:flex-row items-center gap-5">
               <div className="shrink-0">
                 <EditorialAvatar variant={1} dark={true} />
               </div>
@@ -334,7 +329,7 @@ const EditorialBoard: React.FC = () => {
                   key={group.id}
                   onMouseEnter={() => setExpandedTeamId(group.id)}
                   onClick={() => setExpandedTeamId(isTeamFanned ? null : group.id)}
-                  className={`rounded-3xl bg-gradient-to-br ${group.bgTint} border border-stone-200/90 p-6 sm:p-7 shadow-sm hover:shadow-md transition-all cursor-pointer`}
+                  className={`rounded-2xl border border-stone-200/90 p-5 sm:p-7 transition-all cursor-pointer`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-6">
                     <div className="flex items-center gap-3">
@@ -346,9 +341,6 @@ const EditorialBoard: React.FC = () => {
                         <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#233862]">{group.teamName}</h3>
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/90 text-stone-700 border border-stone-200 shrink-0">
-                      {group.members.length} Coordinators
-                    </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -356,7 +348,7 @@ const EditorialBoard: React.FC = () => {
                       <div
                         key={member.id}
                         style={{ transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)" }}
-                        className={`group relative rounded-[22px] bg-white/95 border border-stone-200/90 p-5 shadow-sm hover:shadow-xl transition-all duration-500 flex flex-col justify-between ${
+                        className={`group relative rounded-[18px] bg-white/95 border border-stone-200/90 p-5 shadow-none hover:border-stone-300 transition-all duration-300 flex flex-col justify-between ${
                           isTeamFanned ? (mIdx === 0 ? "sm:-rotate-[2deg] sm:-translate-y-1 hover:!rotate-0 hover:!-translate-y-2.5" : "sm:rotate-[2deg] sm:-translate-y-1 hover:!rotate-0 hover:!-translate-y-2.5") : ""
                         }`}
                       >

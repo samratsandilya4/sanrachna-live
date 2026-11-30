@@ -580,8 +580,8 @@ function SlidingPillTabs<T extends string>({
 // 7. ANIMATED SEARCH INPUT
 // ===========================================================================
 const SEARCH_HINTS = [
-  'Search "Poem" (25–50 lines)...',
-  'Search "Articles" (700–900 words)...',
+  'Search "Poem" (25 to 50 lines)...',
+  'Search "Articles" (700 to 900 words)...',
   'Search "Photography" (300 DPI)...',
   'Search "Campus News" or "Alumni"...',
 ];
@@ -1199,7 +1199,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'लेख',
     group: 'writing',
     domain: 'Technical & Non-Technical',
-    limitLabel: '700 – 900 words',
+    limitLabel: '700 to 900 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 700,
@@ -1218,7 +1218,7 @@ const CATEGORIES: CategorySpec[] = [
       'National or international technical and non-technical topics',
     ],
     checklist: [
-      'Word count strictly within 700 – 900 words',
+      'Word count kept within 700 to 900 words',
       'A4 format (Bookman Old 11pt / KrutiDev or Mangal 14pt)',
       '100% original writing (0% AI & plagiarism)',
       'Author brief bio & 300 DPI author photo ready',
@@ -1231,7 +1231,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'पत्रकारिता',
     group: 'media',
     domain: 'Interviews & Affairs',
-    limitLabel: '250 – 500 words',
+    limitLabel: '250 to 500 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 250,
@@ -1248,7 +1248,7 @@ const CATEGORIES: CategorySpec[] = [
     ],
     specialNote: 'Verify every quote, date, and interviewee credential accurately before submission.',
     checklist: [
-      '250 – 500 words strictly maintained',
+      '250 to 500 words strictly maintained',
       'All quotes & facts verified',
       'Editable .doc/.docx with clear descriptive title',
       'Author brief bio & 300 DPI photo attached separately',
@@ -1261,7 +1261,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'जनसंचार एवं समीक्षा',
     group: 'media',
     domain: 'Reviews & Critique',
-    limitLabel: '400 – 600 words',
+    limitLabel: '400 to 600 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 400,
@@ -1277,7 +1277,7 @@ const CATEGORIES: CategorySpec[] = [
       'Analytical perspectives on global literature & cinema',
     ],
     checklist: [
-      '400 – 600 words limit followed',
+      '400 to 600 words limit followed',
       'Original, respectful critique free from hate',
       'A4 layout with 1.5 line spacing & 6pt paragraph spacing',
       'Author brief bio & 300 DPI photo ready',
@@ -1290,7 +1290,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'जीवनी एवं डायरी',
     group: 'writing',
     domain: 'Profiles & Diaries',
-    limitLabel: '250 – 500 words',
+    limitLabel: '250 to 500 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 250,
@@ -1302,11 +1302,11 @@ const CATEGORIES: CategorySpec[] = [
       'Inspiring life sketches of great scientists and iconic personalities alongside authentic diary entries.',
     topics: [
       'Biographies of great scientists & pioneers',
-      'Life journeys of inspiring personalities',
+      'Lives of inspiring personalities',
       'Reflective and authentic diary entries',
     ],
     checklist: [
-      '250 – 500 words limit followed',
+      '250 to 500 words limit followed',
       'Biographical dates & milestones verified',
       'Zero religious, mythological, or self-promotional content',
       'Editable .doc/.docx with bio & 300 DPI photo',
@@ -1319,7 +1319,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'कविता',
     group: 'writing',
     domain: 'Technical & Literary',
-    limitLabel: '25 – 50 lines',
+    limitLabel: '25 to 50 lines',
     fileType: '.doc / .docx',
     unit: 'lines',
     min: 25,
@@ -1337,7 +1337,7 @@ const CATEGORIES: CategorySpec[] = [
     ],
     specialNote: 'Preserve stanza breaks cleanly inside your Word file; avoid sending screenshots or Canva posters.',
     checklist: [
-      '25 – 50 lines strictly maintained',
+      '25 to 50 lines strictly maintained',
       'Hindi in KrutiDev/Mangal (14pt) or English in Bookman Old (11pt)',
       '100% self-composed (no AI or forwarded verses)',
       'Clear title, author bio & 300 DPI photo ready',
@@ -1350,7 +1350,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'निबंध एवं लघुकथा',
     group: 'writing',
     domain: 'Fiction & Essays',
-    limitLabel: '300 – 600 words',
+    limitLabel: '300 to 600 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 300,
@@ -1366,7 +1366,7 @@ const CATEGORIES: CategorySpec[] = [
       'Narratives around campus life, ethics, or "The Zero (शून्य)"',
     ],
     checklist: [
-      '300 – 600 words strictly maintained',
+      '300 to 600 words strictly maintained',
       'A4 specs: 1" margins, 1.5 line spacing, 6pt after paragraph',
       'Free from religious, mythological, or hurtful targeting content',
       'Editable .doc/.docx with bio & 300 DPI photo ready',
@@ -1379,7 +1379,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'परिसर समाचार',
     group: 'media',
     domain: 'Campus & Clubs',
-    limitLabel: '500 – 700 words',
+    limitLabel: '500 to 700 words',
     fileType: '.doc + 300 DPI Img',
     unit: 'words',
     min: 500,
@@ -1389,7 +1389,7 @@ const CATEGORIES: CategorySpec[] = [
     iconAnim: 'paper',
     icon: Newspaper,
     summary:
-      'Official chronicles of GEC Godda—seminars, exhibitions, symposiums, placement highlights, awards, and official club event reports.',
+      'Official reports from GEC Godda: seminars, exhibitions, placement highlights, awards, and club events.',
     topics: [
       'Seminars, exhibitions, symposiums & technical workshops',
       'Placement highlights & institutional milestones',
@@ -1399,7 +1399,7 @@ const CATEGORIES: CategorySpec[] = [
     ],
     specialNote: 'Mandatory Rule: Any Club Event Report must be submitted by the Club Head ONLY. No political or personal interviews.',
     checklist: [
-      '500 – 700 words limit followed',
+      '500 to 700 words limit followed',
       'Club Event Report submitted by Club Head ONLY',
       'No political or personal interviews included',
       'Event photos (300 DPI) uploaded separately, NOT inside Word doc',
@@ -1412,7 +1412,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'करियर एवं उद्यमिता',
     group: 'media',
     domain: 'Startups & Careers',
-    limitLabel: '150 – 250 words',
+    limitLabel: '150 to 250 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 150,
@@ -1429,7 +1429,7 @@ const CATEGORIES: CategorySpec[] = [
     ],
     specialNote: 'Self-promotion or commercial brand promotion is strictly forbidden.',
     checklist: [
-      '150 – 250 words crisp length maintained',
+      '150 to 250 words kept concise',
       'Zero self-promotion or commercial advertising',
       'Editable .doc/.docx formatted to A4 standards',
       'Author brief bio & 300 DPI photo ready',
@@ -1442,7 +1442,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'पूर्व छात्र संवाद',
     group: 'media',
     domain: 'Alumni Voices',
-    limitLabel: '250 – 500 words',
+    limitLabel: '250 to 500 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 250,
@@ -1451,14 +1451,14 @@ const CATEGORIES: CategorySpec[] = [
     iconAnim: 'float',
     icon: GraduationCap,
     summary:
-      'Dedicated column for GEC Godda alumni to share career journeys, industry lessons, and cherished campus memories.',
+      'GEC Godda alumni share career choices, industry lessons, and campus memories.',
     topics: [
-      'Career journeys, higher studies & real-world insights',
+      'Career choices, higher studies and industry experience',
       'Cherished campus memories from GEC Godda',
       'Mentorship advice for current undergraduate batches',
     ],
     checklist: [
-      '250 – 500 words limit followed',
+      '250 to 500 words limit followed',
       'Batch & branch mentioned in brief author biography',
       'Editable .doc/.docx formatted to A4 specs',
       '300 DPI author photograph ready',
@@ -1471,7 +1471,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'चित्रकला एवं कलाकृति',
     group: 'visual',
     domain: 'Fine & Digital Arts',
-    limitLabel: '1 – 2 nos',
+    limitLabel: '1 to 2 nos',
     fileType: '.JPG / .PNG / .GIF',
     unit: 'nos',
     min: 1,
@@ -1490,7 +1490,7 @@ const CATEGORIES: CategorySpec[] = [
     ],
     specialNote: 'Do NOT embed images inside a Word document. Upload high-res 300 DPI files separately with a short description.',
     checklist: [
-      '1 – 2 original works (max 2 entries per author total)',
+      '1 to 2 original works. Maximum 2 entries per author.',
       '300 DPI .jpg, .png, or .gif file (NOT inside Word doc)',
       'Short artwork description written clearly',
       'Artist brief bio & 300 DPI artist photo ready',
@@ -1503,7 +1503,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'छायाचित्रण',
     group: 'visual',
     domain: 'Visual Storytelling',
-    limitLabel: '1 – 2 nos',
+    limitLabel: '1 to 2 nos',
     fileType: '.JPG / .PNG / .GIF',
     unit: 'nos',
     min: 1,
@@ -1518,9 +1518,9 @@ const CATEGORIES: CategorySpec[] = [
       'Campus life, architecture, nature & candid moments',
       'Visual interpretations of "The Zero (शून्य)"',
     ],
-    specialNote: 'Include an appropriate caption & short description. Submit raw/300 DPI image files directly—never inside Word.',
+    specialNote: 'Add a caption and short description. Submit raw or 300 DPI image files directly, never inside Word.',
     checklist: [
-      '1 – 2 original self-clicked photographs',
+      '1 to 2 original, self-clicked photographs',
       '300 DPI .jpg / .png / .gif file (no WhatsApp compression)',
       'Appropriate caption & short description included',
       'Photographer bio & 300 DPI author photo ready',
@@ -1533,7 +1533,7 @@ const CATEGORIES: CategorySpec[] = [
     hindiName: 'स्मृति एवं दिवस',
     group: 'writing',
     domain: 'Commemoration',
-    limitLabel: '500 – 700 words',
+    limitLabel: '500 to 700 words',
     fileType: '.doc / .docx',
     unit: 'words',
     min: 500,
@@ -1550,7 +1550,7 @@ const CATEGORIES: CategorySpec[] = [
     ],
     specialNote: 'Religious or mythological content is strictly prohibited.',
     checklist: [
-      '500 – 700 words strictly maintained',
+      '500 to 700 words strictly maintained',
       'Historically accurate & free from religious/mythological content',
       'A4 format with bottom-centre page numbers',
       'Author brief bio & 300 DPI photo ready',
@@ -2036,7 +2036,7 @@ export default function GuidelinesPage({
 
   const handleCopyRules = async (cat: CategorySpec) => {
     const text = [
-      `संRACHNA (GEC Godda) — Official Guidelines`,
+      `संRACHNA (GEC Godda) | Official Guidelines`,
       `${cat.number}. ${cat.name} (${cat.hindiName})`,
       `Limit: ${cat.limitLabel} | Format: ${cat.fileType}`,
       ``,
@@ -2044,7 +2044,7 @@ export default function GuidelinesPage({
       ...cat.topics.map((t) => `• ${t}`),
       ``,
       cat.unit === 'nos'
-        ? `Visual Spec: 300 DPI (.jpg, .png, .gif) uploaded separately—never inside Word doc.`
+        ? `Visual Spec: 300 DPI (.jpg, .png, .gif). Upload files separately, never inside a Word document.`
         : `Text Spec: A4 (8.27 x 11.69 in), 1" margins, 1.5 line spacing, 6pt after paragraph. English: Bookman Old 11pt (Heading 14pt Bold). Hindi: KrutiDev/Mangal 14pt (Heading 16pt).`,
       ``,
       `Theme: THE ZERO (शून्य) | Max 2 entries per author | Strictly 0% AI & Plagiarism.`,
@@ -2143,7 +2143,7 @@ export default function GuidelinesPage({
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Noto+Serif+Devanagari:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rozha+One&display=swap');
+
 
         .san-awwwards-gp * { box-sizing: border-box; }
 
@@ -2363,8 +2363,8 @@ export default function GuidelinesPage({
         }
 
         @keyframes railActiveGlow {
-          0%, 100% { box-shadow: 0 8px 20px rgba(139, 30, 36, 0.34), 0 0 0 0 rgba(212, 175, 55, 0.35); }
-          50% { box-shadow: 0 10px 24px rgba(139, 30, 36, 0.46), 0 0 0 4px rgba(212, 175, 55, 0.12); }
+          0%, 100% { box-shadow: 0 6px 14px rgba(139, 30, 36, 0.16); }
+          50% { box-shadow: 0 8px 18px rgba(139, 30, 36, 0.22); }
         }
         .gp-rail-btn-active {
           animation: railActiveGlow 2.8s ease-in-out infinite;
@@ -2632,7 +2632,7 @@ export default function GuidelinesPage({
           align-items: stretch;
         }
 
-        .gp-journey-grid {
+        .gp-review-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 22px;
@@ -2710,7 +2710,7 @@ export default function GuidelinesPage({
           }
           .gp-disclosures-split,
           .gp-format-bento,
-          .gp-journey-grid,
+          .gp-review-grid,
           .gp-footer-cols {
             grid-template-columns: 1fr;
           }
@@ -2726,6 +2726,16 @@ export default function GuidelinesPage({
         @media (max-width: 720px) {
           .gp-inner {
             padding: 0 16px;
+          }
+          .gp-capsule-wrap {
+            padding-inline: 8px;
+          }
+          .gp-capsule-nav {
+            min-height: 44px;
+            gap: 6px;
+          }
+          .gp-magnetic-cta {
+            min-height: 44px;
           }
           .gp-hero-section h1 {
             font-size: clamp(38px, 12vw, 54px) !important;
@@ -3441,7 +3451,7 @@ export default function GuidelinesPage({
                           Clean Bookman Old Style (11pt) with 1&quot; margins, 1.5 line spacing, and 6pt paragraph spacing saved in editable .doc or .docx format.
                         </p>
                         <div style={{ textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#22C55E', marginTop: '18px' }}>
-                          — 1 — (Bottom Centre)
+                          1 (Bottom Centre)
                         </div>
                       </div>
                     ) : formatTab === 'hindi' ? (
@@ -3456,7 +3466,7 @@ export default function GuidelinesPage({
                           मुख्य लेख 14pt फ़ॉन्ट में, 1.5 लाइन स्पेसिंग और प्रत्येक पैराग्राफ के बाद 6pt स्पेसिंग के साथ A4 पृष्ठ पर तैयार करें।
                         </p>
                         <div style={{ textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#22C55E', marginTop: '18px' }}>
-                          — १ — (Bottom Centre)
+                          १ (Bottom Centre)
                         </div>
                       </div>
                     ) : (
@@ -3479,7 +3489,7 @@ export default function GuidelinesPage({
                           </span>
                         </div>
                         <p style={{ fontSize: '12.5px', color: textSub, marginTop: '12px', marginBottom: 0 }}>
-                          Sent separately with caption &amp; short description—ready for high-resolution print.
+                          Sent separately with a caption and short description, ready for high-resolution print.
                         </p>
                       </div>
                     )
@@ -3534,12 +3544,12 @@ export default function GuidelinesPage({
             <AnimatedSectionTitle
               title="From Portal"
               accent="to Print"
-              subtitle="Every submission moves through a transparent three-stage journey curated by the Editorial & Review Team."
+              subtitle="Every submission passes through three review stages handled by the Editorial & Review Team."
               isDarkMode={isDarkMode}
             />
           </div>
 
-          <div className="gp-journey-grid">
+          <div className="gp-review-grid">
             {EDITORIAL_STEPS.map((st, idx) => {
               const StepIcon = st.icon;
               return (
@@ -3826,7 +3836,7 @@ export default function GuidelinesPage({
                       color: textSub,
                     }}
                   >
-                    Chhatra, Poreyahat, Godda, Jharkhand – 814153
+                    Chhatra, Poreyahat, Godda, Jharkhand 814153
                   </div>
                 </div>
               </BlurReveal>
@@ -3991,7 +4001,7 @@ export default function GuidelinesPage({
               }}
             >
               <div>
-                © 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong> — Government Engineering College, Godda.
+                © 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong>, Government Engineering College, Godda.
               </div>
               <button
                 type="button"
@@ -4293,7 +4303,7 @@ export default function GuidelinesPage({
                     >
                       <Image size={22} color="#D4AF37" style={{ flexShrink: 0 }} />
                       <div style={{ fontSize: '13px', color: textSub, lineHeight: 1.55 }}>
-                        Submit <strong style={{ color: textMain }}>1–2 original 300 DPI files</strong> (.jpg, .png, .gif) directly with a caption—never inside Word.
+                        Submit <strong style={{ color: textMain }}>1 to 2 original 300 DPI files</strong> (.jpg, .png, .gif) directly with a caption. Never put them inside Word.
                       </div>
                     </div>
                   )}

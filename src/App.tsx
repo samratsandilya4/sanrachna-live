@@ -4,6 +4,7 @@ import ReviewDashboard from './components/ReviewDashboard';
 import CreatorPassModal, { useCreatorPassTrigger } from './components/CreatorPassModal';
 import GuidelinesPage from './GuidelinesPage';
 import { supabase } from './lib/supabase';
+import './App.css';
 
 // ===========================================================================
 // 1. FLOATING 3D PARTICLES ENGINE
@@ -617,21 +618,9 @@ const SectionHeading = ({
         <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '2.2px', textTransform: 'uppercase', color: isDark ? '#D4AF37' : '#8B1E24' }}>
           {kicker}
         </span>
-        {isMobile && (
-          <span
-            style={{
-              display: 'inline-block',
-              height: '2px',
-              width: inView ? '38px' : '8px',
-              background: 'linear-gradient(90deg, #D4AF37, #8B1E24)',
-              borderRadius: '2px',
-              transition: 'width 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s',
-            }}
-          />
-        )}
       </div>
 
-      <h2 className="continuous-heading" style={{ fontSize: 'clamp(30px, 4.5vw, 50px)', margin: 0, color: isDark ? '#FAF9F5' : undefined }}>
+      <h2 className="continuous-heading" style={{ fontSize: 'clamp(32px, 4.5vw, 50px)', lineHeight: 1.08, letterSpacing: '-0.025em', margin: 0, color: isDark ? '#FAF9F5' : undefined }}>
         {title}
       </h2>
     </div>
@@ -1602,18 +1591,18 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       category: 'Leadership & Faculty In-Charge',
       subtitle: 'Guiding the institutional vision, academic integrity, and publication standards of Sanrachna.',
       members: [
-        { name: 'Dr. Madan Gopal Tiary', role: 'Director, GEC Godda', badge: 'Patron', bio: 'Inspiring academic excellence, research culture, and holistic student development across the institution.', avatarVariant: 1 },
+        { name: 'Dr. Madan Gopal Tiary', role: 'Director, GEC Godda', badge: 'Patron', bio: 'Supports student writing, research, and publication across GEC Godda.', avatarVariant: 1 },
         { name: 'Dr. Amit Kumar Choudhary', role: 'Faculty In-Charge, Sanrachna', badge: 'Faculty Lead', bio: 'Spearheading the official student committee formation and overseeing the annual magazine publication.', avatarVariant: 3 },
-        { name: 'Ms. Sumbul', role: 'Faculty In-Charge, Sanrachna', badge: 'Faculty Mentor', bio: 'Mentoring literary curation, editorial review, and creative expression across student submissions.', avatarVariant: 0 },
+        { name: 'Ms. Sumbul', role: 'Faculty In-Charge, Sanrachna', badge: 'Faculty Mentor', bio: 'Guides editorial review and helps students prepare strong submissions.', avatarVariant: 0 },
         { name: 'Prof. Gourav Banerjee', role: 'Faculty In-Charge, Sanrachna', badge: 'Faculty Mentor', bio: 'Advising on publication workflow, structural quality, and institutional documentation.', avatarVariant: 2 },
       ],
     },
     {
       id: 'editor',
       category: 'Editorial Leadership',
-      subtitle: 'Leading the student editorial board and ensuring overall publication excellence.',
+      subtitle: 'Leads manuscript selection, editing, layout decisions, and final publication checks.',
       members: [
-        { name: 'Priya Kumari', role: 'Editor', badge: 'Chief Editor', bio: 'Oversees complete magazine curation, editorial tone, aesthetic consistency, and final publishing standards.', avatarVariant: 0 },
+        { name: 'Priya Kumari', role: 'Editor', badge: 'Chief Editor', bio: 'Leads manuscript selection, editing, layout decisions, and final publication checks.', avatarVariant: 0 },
       ],
     },
     {
@@ -1621,8 +1610,8 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       category: 'Review & Evaluation Team',
       subtitle: 'Ensuring literary quality, grammatical precision, originality, and ethical compliance.',
       members: [
-        { name: 'Anannya Singh', role: 'Coordinator — Review', badge: 'Review Team', bio: 'Leads manuscript evaluation, proofreading, plagiarism screening, and editorial refinement.', avatarVariant: 2 },
-        { name: 'Samrat Sandilya', role: 'Coordinator — Review', badge: 'Review Team', bio: 'Directs final quality control, structural editing, ethics verification, and publication readiness.', avatarVariant: 1 },
+        { name: 'Anannya Singh', role: 'Coordinator | Review', badge: 'Review Team', bio: 'Reviews manuscripts, checks grammar and originality, and prepares copy for editing.', avatarVariant: 2 },
+        { name: 'Samrat Sandilya', role: 'Coordinator | Review', badge: 'Review Team', bio: 'ch', avatarVariant: 1 },
       ],
     },
     {
@@ -1630,8 +1619,8 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       category: 'Photography Team',
       subtitle: 'Capturing campus milestones, institutional events, and visual stories across GEC Godda.',
       members: [
-        { name: 'Akanksha Chouhan', role: 'Coordinator — Photography', badge: 'Photography', bio: 'Curates high-resolution visual coverage, campus photojournalism, and photographic submissions.', avatarVariant: 0 },
-        { name: 'Nitu Kumari', role: 'Coordinator — Photography', badge: 'Photography', bio: 'Manages event documentation, visual storytelling, and archival photography for the magazine.', avatarVariant: 2 },
+        { name: 'Akanksha Chouhan', role: 'Coordinator | Photography', badge: 'Photography', bio: 'Selects campus photographs and checks technical quality for print.', avatarVariant: 0 },
+        { name: 'Nitu Kumari', role: 'Coordinator | Photography', badge: 'Photography', bio: 'Documents college events and organises photographs for the edition.', avatarVariant: 2 },
       ],
     },
     {
@@ -1639,8 +1628,8 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       category: 'Fine Arts Team',
       subtitle: 'Showcasing illustrations, traditional paintings, sketches, and creative visual artistry.',
       members: [
-        { name: 'Aliya Naaz', role: 'Coordinator — Fine Arts', badge: 'Fine Arts', bio: 'Curates student artwork, illustrations, and thematic visual aesthetics for the annual edition.', avatarVariant: 0 },
-        { name: 'Satyam Pandey', role: 'Coordinator — Fine Arts', badge: 'Fine Arts', bio: 'Oversees artistic direction, creative illustrations, and fine art evaluations.', avatarVariant: 3 },
+        { name: 'Aliya Naaz', role: 'Coordinator | Fine Arts', badge: 'Fine Arts', bio: 'Reviews student illustrations and selects artwork for the print edition.', avatarVariant: 0 },
+        { name: 'Satyam Pandey', role: 'Coordinator | Fine Arts', badge: 'Fine Arts', bio: 'Coordinates art submissions, captions, and reproduction quality.', avatarVariant: 3 },
       ],
     },
     {
@@ -1648,8 +1637,8 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       category: 'Graphic Content Team',
       subtitle: 'Crafting digital layouts, typography systems, and visual design for print and digital editions.',
       members: [
-        { name: 'Rukhsar Parween', role: 'Coordinator — Graphic Content', badge: 'Graphic Design', bio: 'Designs magazine layouts, visual graphics, and modern typographic compositions.', avatarVariant: 2 },
-        { name: 'Sachin Kumar Mahato', role: 'Coordinator — Graphic Content', badge: 'Graphic Design', bio: 'Leads digital illustration, page structuring, and visual branding across the publication.', avatarVariant: 1 },
+        { name: 'Rukhsar Parween', role: 'Coordinator | Graphic Content', badge: 'Graphic Design', bio: 'Designs page layouts and places text, art, and photographs for print.', avatarVariant: 2 },
+        { name: 'Sachin Kumar Mahato', role: 'Coordinator | Graphic Content', badge: 'Graphic Design', bio: 'Creates digital graphics and prepares visual elements for publication.', avatarVariant: 1 },
       ],
     },
     {
@@ -1657,8 +1646,8 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
       category: 'Public Relations Team',
       subtitle: 'Managing campus outreach, official communications, and contributor engagement.',
       members: [
-        { name: 'Anubhav Kumar', role: 'Coordinator — Public Relation', badge: 'Public Relations', bio: 'Coordinates campus-wide announcements, student outreach, and contributor communications.', avatarVariant: 3 },
-        { name: 'Prince Kumar', role: 'Coordinator — Public Relation', badge: 'Public Relations', bio: 'Manages external affairs, departmental coordination, and promotional campaigns.', avatarVariant: 1 },
+        { name: 'Anubhav Kumar', role: 'Coordinator | Public Relation', badge: 'Public Relations', bio: 'Shares submission updates and answers contributor queries.', avatarVariant: 3 },
+        { name: 'Prince Kumar', role: 'Coordinator | Public Relation', badge: 'Public Relations', bio: 'Coordinates departments, announcements, and contributor records.', avatarVariant: 1 },
       ],
     },
   ];
@@ -1668,17 +1657,17 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
   const objectivesList: ObjectiveItem[] = [
     { num: '01', tag: 'Creative Expression', title: 'Literary & Technical Excellence', text: 'Encourage literary, creative, artistic, and technical writing across all engineering disciplines.', accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #1E3A5F 0%, #0F1E36 100%)' },
     { num: '02', tag: 'Campus Spotlight', title: 'Sparking Innovation', text: 'Showcase student and faculty achievements while sparking a culture of creativity and research innovation.', accent: '#F6E05E', bgGradient: 'linear-gradient(155deg, #8B1E24 0%, #4A0E13 100%)' },
-    { num: '03', tag: 'Institutional Legacy', title: 'Preserving Annual Chronicles', text: 'Preserve the annual institutional record of GEC Godda and strengthen bonds across our campus community.', accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #6B1D2F 0%, #2C1018 100%)' },
+    { num: '03', tag: 'institutional legacy', title: 'Documenting Campus Life', text: 'Record GEC Godda seminars, achievements, student work, and campus events for each edition.', accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #6B1D2F 0%, #2C1018 100%)' },
     { num: '04', tag: 'Skill Mastery', title: 'Editorial & Design Craft', text: 'Build practical student skills in writing, editing, graphic design, photography, and modern publishing.', accent: '#9AE6B4', bgGradient: 'linear-gradient(155deg, #1E4E3A 0%, #0F291E 100%)' },
-    { num: '05', tag: 'Hybrid Publishing', title: 'Print & Digital Editions', text: 'Publish curated editions regularly in both tactile physical print and accessible interactive digital formats.', accent: '#FBD38D', bgGradient: 'linear-gradient(155deg, #5A2D18 0%, #2B140A 100%)' },
-    { num: '06', tag: 'Unified Voices', title: 'Championing Perspectives', text: "Champion diverse student, faculty, and alumni perspectives while elevating the college's national image.", accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #273859 0%, #141E33 100%)' },
+    { num: '05', tag: 'Hybrid Publishing', title: 'Print & Digital Editions', text: 'Publish each edition in print and make a digital copy available to readers.', accent: '#FBD38D', bgGradient: 'linear-gradient(155deg, #5A2D18 0%, #2B140A 100%)' },
+    { num: '06', tag: 'Campus Voices', title: 'Different Perspectives', text: "Give students, faculty, staff, and alumni clear space to share their work.", accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #273859 0%, #141E33 100%)' },
   ];
 
   const faqs = [
     { q: 'Who can submit to संRACHNA?', a: 'All currently enrolled students, faculty, staff, and alumni of GEC Godda are welcome to contribute.' },
-    { q: 'What is the theme for 2026?', a: 'The theme is "The Zero (शून्य)" representing new beginnings and boundless potential.' },
+    { q: 'What is the theme for 2026?', a: 'The theme is "The Zero (शून्य)." that explore the concept of zero, emptiness, or the void in creative and technical contexts.' },
     { q: 'What file formats do you accept?', a: 'Text submissions should be in .doc/.docx formats. Images and artworks should be high-resolution JPEG/PNG.' },
-    { q: 'How to submit?', a: 'You can submit your work directly through our official Google Form portal.' }
+    { q: 'How to submit?', a: 'You can submit your work directly through our official submission portal.' }
   ];
 
   return (
@@ -1699,8 +1688,6 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
         }}
       >
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Rozha+One&display=swap');
-          
           * { box-sizing: border-box; }
           html, body, #root { 
             margin: 0 !important; 
@@ -2073,6 +2060,10 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
               line-height: 1.75;
               overflow-wrap: break-word;
             }
+            .header-logos { gap: 2px; }
+            .header-separator { display: none; }
+            .floating-action-dock { gap: 6px; }
+            .floating-action-dock button { width: 38px; height: 38px; }
           }
 
           @keyframes portalShine { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
@@ -2097,7 +2088,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
              border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 30px; 
              padding: 14px 28px; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
              color: ${isDarkMode ? '#FAF9F5' : '#1E3A5F'}; cursor: pointer; z-index: 1; transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-             box-shadow: 0 8px 25px rgba(30, 58, 95, 0.08), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+             box-shadow: 0 4px 14px rgba(30, 58, 95, 0.06);
              text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
           }
           
@@ -2109,7 +2100,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
           
           .liquid-glass-btn:hover {
              background: rgba(139, 30, 36, 0.95); color: #ffffff; border-color: #8B1E24;
-             transform: translateY(-5px); box-shadow: 0 15px 30px rgba(139, 30, 36, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.3);
+             transform: translateY(-2px); box-shadow: 0 8px 18px rgba(139, 30, 36, 0.18);
           }
           
           .liquid-glass-btn:hover::after { left: 200%; transition: left 0.8s ease-in-out; }
@@ -2122,7 +2113,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
 
           .glass-modal {
             background: ${isDarkMode ? 'rgba(7, 11, 25, 0.95)' : 'rgba(250, 249, 245, 0.92)'}; backdrop-filter: blur(28px); border: 1px solid rgba(255, 255, 255, 0.95);
-            box-shadow: 0 25px 60px rgba(0,0,0,0.18), inset 0 2px 6px rgba(255,255,255,1); border-radius: 24px; color: ${isDarkMode ? '#FAF9F5' : '#111827'};
+            box-shadow: 0 18px 48px rgba(0,0,0,0.14); border-radius: 24px; color: ${isDarkMode ? '#FAF9F5' : '#111827'};
           }
 
           .explore-text-shine {
@@ -2416,7 +2407,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
 
               <Reveal delay={240} margin="0px 0px -40px 0px">
                 <p style={{ fontSize: 'clamp(15.5px, 2vw, 21px)', lineHeight: 1.85, color: themeSubText, margin: '0', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                  Before these pages unfold into technical notes, cultural chronicles, and artistic expressions, take a moment to breathe it in. This digital canvas exists to capture the unspoken thoughts, midnight musings, and raw creativity shaping our campus life. You are holding a piece of our collective identity—turn the page and see what your peers have dreamed up !
+                  <strong style={{ color: '#D4AF37' }}>Theme for Inaugural Edition 2026:</strong> <span style={{ fontStyle: 'italic', color: themeText }}>The Zero (शून्य)</span> — a symbol of infinite possibilities, new beginnings, and the essence of creation. We invite students, faculty, and alumni to contribute their original works that resonate with this theme.
                 </p>
               </Reveal>
             </section>
@@ -2426,12 +2417,12 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
               <div className="about-body-wrap">
                 <Reveal delay={100}>
                   <p style={{ marginBottom: '22px', color: themeSubText }}>
-                    संRACHNA seamlessly brings together the vibrant voices of our students, faculties, staffs, and alumnies into one unified platform.
+                    संRACHNA brings student, faculty, staff, and alumni work together in GEC Godda's 
                   </p>
                 </Reveal>
                 <Reveal delay={200}>
                   <p style={{ marginBottom: '22px', color: themeSubText }}>
-                    We proudly showcase every face of campus life highlighting <strong style={{ color: themeText }}>Academic</strong> excellence, <strong style={{ color: themeText }}>Cultural</strong> vibrancy, <strong style={{ color: themeText }}>Sports</strong>, <strong style={{ color: themeText }}>Creative</strong> and <strong style={{ color: themeText }}>Technical</strong> innovations, deeply personal <strong style={{ color: themeText }}>Experiences</strong>, and significant <strong style={{ color: themeText }}>Community achievements</strong>.
+                     <strong style={{ color: '#D4AF37' }}>official college magazine</strong> to celebrate the creative and academic achievements of our community. It is a platform for showcasing original articles, poetry, artwork, and research that reflect the spirit of innovation and excellence at GEC Godda.
                   </p>
                 </Reveal>
                 <Reveal delay={300}>
@@ -2755,7 +2746,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
                 <button onClick={() => setAnnouncementsOpen(true)} className="theme-footer-link">Official Announcements</button>
 
                 <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid rgba(212, 175, 55, 0.2)', fontSize: '13px', color: isDarkMode ? '#A1A1AA' : '#52525B', lineHeight: 1.7 }}>
-                  <div><strong style={{ color: isDarkMode ? '#FAF9F5' : '#111827' }}>Edition I (2026):</strong> Theme — The Zero (शून्य)</div>
+                  <div><strong style={{ color: isDarkMode ? '#FAF9F5' : '#111827' }}>Edition I (2026):</strong> Theme: The Zero (शून्य)</div>
                   <div><strong style={{ color: isDarkMode ? '#FAF9F5' : '#111827' }}>Contributions:</strong> Open for all Students & Faculty</div>
                   <div style={{ marginTop: '8px', display: 'flex', gap: '14px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                     <a href="/Guidelines.pdf" download="Sanrachna_Guidelines_2026.pdf" style={{ color: '#D4AF37', fontWeight: 700, textDecoration: 'none', borderBottom: '1px solid #D4AF37' }}>
@@ -2786,7 +2777,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
             >
               <div style={{ maxWidth: '1280px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  © 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong> — Government Engineering College, Godda.
+                  © 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong>, Government Engineering College, Godda.
                 </div>
                 <button
                   aria-label="Back to top"
@@ -2989,7 +2980,7 @@ const creatorPassTrigger = useCreatorPassTrigger(() => {
                     </div>
                     <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(229, 228, 223, 0.8)', borderRadius: '16px' }}>
                       <strong style={{ color: themeText }}>Theme of the Year: The Zero (शून्य)</strong>
-                      <p style={{ margin: '6px 0 0 0', fontSize: '14px' }}>Exploring new beginnings, boundless potential, and foundational origins in science and arts.</p>
+                      <p style={{ margin: '6px 0 0 0', fontSize: '14px' }}>The 2026 edition of संRACHNA revolves around the theme of "The Zero (शून्य)", exploring the philosophical, mathematical, and cultural significance of zero in various contexts.</p>
                     </div>
                     <div style={{ padding: '24px', background: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(229, 228, 223, 0.8)', borderRadius: '16px' }}>
                       <strong style={{ color: themeText }}>Submission Guidelines & Template</strong>
