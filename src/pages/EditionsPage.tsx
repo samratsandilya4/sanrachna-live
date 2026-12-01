@@ -264,6 +264,8 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   const pageRef = useRef<HTMLDivElement>(null);
   const posterRef = useRef<HTMLElement>(null);
   const chapterRef = useRef<HTMLElement>(null);
+  const chapterRowRefs = useRef<Array<HTMLElement | null>>([]);
+  const manualChapterScrollYRef = useRef<number | null>(null);
   const holdTimerRef = useRef<number | null>(null);
 
   const [isDarkMode, setIsDarkMode] = useState(readStoredTheme);
@@ -398,11 +400,11 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   useEffect(() => {
     const root = pageRef.current;
     if (!root) return;
-    const reveals = root.querySelectorAll<HTMLElement>('.edition-scroll-reveal, .edition-chapter');
+    const reveals = root.querySelectorAll<HTMLElement>('[data-reveal]');
     const revealObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
-          entry.target.classList.add('is-revealed');
+          entry.target.setAttribute('data-revealed', 'true');
           revealObserver.unobserve(entry.target);
         }
       });
@@ -424,15 +426,51 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
       setDockVisible(visible);
       if (!visible) setMobileDockOpen(false);
     };
+    const updateActiveChapter = () => {
+      const section = chapterRef.current;
+      if (!section) return;
+
+      const scrollY = window.scrollY;
+      const manualScrollY = manualChapterScrollYRef.current;
+      if (manualScrollY !== null) {
+        if (Math.abs(scrollY - manualScrollY) <= 60) return;
+        manualChapterScrollYRef.current = null;
+      }
+
+      const sectionRect = section.getBoundingClientRect();
+      const focalLine = window.innerHeight * 0.48;
+      let nextChapter = 0;
+
+      if (sectionRect.top > focalLine) {
+        nextChapter = 0;
+      } else if (sectionRect.bottom < focalLine) {
+        nextChapter = chapters.length - 1;
+      } else {
+        let closestDistance = Number.POSITIVE_INFINITY;
+        chapterRowRefs.current.forEach((row, index) => {
+          if (!row) return;
+          const rowRect = row.getBoundingClientRect();
+          const distance = Math.abs(rowRect.top + rowRect.height / 2 - focalLine);
+          if (distance < closestDistance) {
+            closestDistance = distance;
+            nextChapter = index;
+          }
+        });
+      }
+
+      setActiveChapter((current) => current === nextChapter ? current : nextChapter);
+    };
     let scrollFrame = 0;
     const handleScroll = () => {
       if (scrollFrame) return;
       scrollFrame = window.requestAnimationFrame(() => {
         scrollFrame = 0;
         updateDockVisibility();
+        updateActiveChapter();
       });
     };
     updateDockVisibility();
+    updateActiveChapter();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       revealObserver.disconnect();
@@ -782,18 +820,18 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
         <section className="edition-press-band" aria-labelledby="press-band-title">
           <div className="edition-press-inner">
             <div className="edition-press-note">
-              <p className="edition-kicker edition-scroll-reveal">THE EDITORIAL DESK</p>
-              <h2 className="edition-scroll-reveal" id="press-band-title">A beginning made<br />by many hands.</h2>
-              <p className="edition-scroll-reveal">
+              <p className="edition-kicker" data-reveal="">THE EDITORIAL DESK</p>
+              <h2 data-reveal="" id="press-band-title">A beginning made<br />by many hands.</h2>
+              <p data-reveal="">
                 A page is only the start. The voices inside it make the record, and the record makes room for what comes next.
               </p>
-              <dl className="edition-metadata-strip edition-scroll-reveal">
+              <dl className="edition-metadata-strip" data-reveal="">
                 <div><dt>Status</dt><dd>{isPublished ? 'Published' : 'Available Soon'}</dd></div>
                 <div><dt>Format</dt><dd>Digital &amp; Print</dd></div>
                 <div><dt>Languages</dt><dd>Hindi &amp; English</dd></div>
               </dl>
             </div>
-            <div className="edition-seal-column edition-scroll-reveal">
+            <div className="edition-seal-column" data-reveal="">
               <button
                 type="button"
                 className={`edition-press-seal ${isHoldingSeal ? 'is-holding' : ''}`}
@@ -861,7 +899,7 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
 
         <section className="edition-chapters-section" id="edition-chapters" ref={chapterRef} aria-labelledby="chapters-title">
           <div className="edition-chapters-inner">
-            <div className="edition-chapters-heading edition-scroll-reveal">
+            <div className="edition-chapters-heading" data-reveal="">
               <p className="edition-kicker">INSIDE THE VOLUME</p>
               <h2 id="chapters-title">Four chapters,<br />one shared beginning.</h2>
             </div>
@@ -870,21 +908,30 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
                 <article
                   className={`edition-chapter ${activeChapter === index ? 'is-active' : ''}`}
                   key={chapter.number}
+                  ref={(element) => { chapterRowRefs.current[index] = element; }}
                 >
                   <button
                     type="button"
                     className="edition-chapter-trigger"
                     aria-expanded={activeChapter === index}
-                    onClick={() => setActiveChapter(activeChapter === index ? -1 : index)}
-                    onMouseEnter={() => setActiveChapter(index)}
-                    onFocus={() => setActiveChapter(index)}
+                    onClick={() => {
+                      manualChapterScrollYRef.current = window.scrollY;
+                      setActiveChapter((current) => current === index ? -1 : index);
+                    }}
+                    onMouseEnter={() => {
+                      if (!window.matchMedia('(pointer: fine)').matches) return;
+                      manualChapterScrollYRef.current = window.scrollY;
+                      setActiveChapter(index);
+                    }}
                   >
                     <span className="edition-chapter-number">{chapter.number}</span>
                     <span className="edition-chapter-title">{chapter.title}</span>
                     <span className="edition-chapter-toggle" aria-hidden="true"><ChevronDown size={17} /></span>
                   </button>
                   <div className="edition-chapter-preview" aria-hidden={activeChapter !== index}>
-                    <p>{chapter.description}</p>
+                    <div className="edition-chapter-preview-inner">
+                      <p>{chapter.description}</p>
+                    </div>
                   </div>
                 </article>
               ))}
