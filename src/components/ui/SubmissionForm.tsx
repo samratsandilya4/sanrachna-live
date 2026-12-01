@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
-import { SubmissionFilesPreview } from '../SubmissionFilesPreview';
+
+const SubmissionFilesPreview = React.lazy(() =>
+  import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
+);
 
 const GUIDELINES_LINK = '/Guidelines.pdf';
 const TEMPLATE_LINK = '/template%20for%20submission.pdf';
@@ -157,11 +160,12 @@ const PortalEmbers = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    if (mq.matches || coarsePointer || window.innerWidth < 768) return;
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (mq.matches) return;
 
     let rafId = 0;
     let width = 0;
@@ -1767,7 +1771,9 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
 
                   {submittedRef && (
                     <div style={{ maxWidth: '560px', margin: '20px auto 0', textAlign: 'left' }}>
-                      <SubmissionFilesPreview referenceId={submittedRef} />
+                      <React.Suspense fallback={null}>
+                        <SubmissionFilesPreview referenceId={submittedRef} />
+                      </React.Suspense>
                     </div>
                   )}
 
@@ -2040,7 +2046,9 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                   </div>
                 )}
 
-                <SubmissionFilesPreview referenceId={trackedResult.reference_id} />
+                <React.Suspense fallback={null}>
+                  <SubmissionFilesPreview referenceId={trackedResult.reference_id} />
+                </React.Suspense>
               </div>
             )}
           </div>
@@ -3746,6 +3754,21 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
           }
           .sn-track-sheet {
             padding: 20px 18px 22px;
+          }
+        }
+
+        @media (max-width: 767px), (pointer: coarse) {
+          .sn-grain-overlay {
+            display: none;
+          }
+          .sn-aurora-bg {
+            animation: none;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .sn-aurora-bg {
+            animation: none;
           }
         }
       `}</style>

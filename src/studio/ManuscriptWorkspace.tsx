@@ -195,7 +195,10 @@ export default function ManuscriptWorkspace({
   };
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div
+      className="st-manuscript-workspace"
+      style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+    >
       <header
         style={{
           padding: '14px 22px 12px',
@@ -341,8 +344,26 @@ export default function ManuscriptWorkspace({
       {error && <div style={{ padding: '8px 22px', color: '#B91C1C', fontSize: '12.5px' }}>{error}</div>}
 
       {viewMode === 'split' && (
-        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(290px, 355px) 1fr', overflow: 'hidden' }}>
-          <div style={{ overflowY: 'auto', borderRight: '1px solid var(--sx-border)', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div
+          className="st-manuscript-split"
+          style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(290px, 355px) minmax(0, 1fr)', overflow: 'hidden' }}
+        >
+          <div
+            className="st-manuscript-list-scroll"
+            data-lenis-prevent
+            style={{
+              minWidth: 0,
+              minHeight: 0,
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+              WebkitOverflowScrolling: 'touch',
+              borderRight: '1px solid var(--sx-border)',
+              padding: '12px 12px 64px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
             {loading ? (
               <div className="sx2-muted" style={{ padding: '32px', textAlign: 'center' }}>Loading entries...</div>
             ) : filtered.length === 0 ? (
@@ -408,9 +429,15 @@ export default function ManuscriptWorkspace({
           </div>
 
           <div
+            className="st-manuscript-detail-scroll"
+            data-lenis-prevent
             style={{
+              minWidth: 0,
+              minHeight: 0,
               overflowY: 'auto',
-              padding: '20px 26px 48px',
+              overscrollBehavior: 'contain',
+              WebkitOverflowScrolling: 'touch',
+              padding: '20px 26px 64px',
               background: paperReader ? '#FAF3E3' : 'transparent',
               color: paperReader ? '#1E1916' : 'var(--sx-text)',
             }}
@@ -718,14 +745,18 @@ export default function ManuscriptWorkspace({
       )}
 
       {viewMode === 'kanban' && (
-        <div style={{ flex: 1, overflowX: 'auto', padding: '16px 20px', display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
+        <div
+          data-lenis-prevent
+          style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '16px 20px 64px', display: 'flex', gap: '14px', alignItems: 'flex-start' }}
+        >
           {STATUS_OPTIONS.map((st) => {
             const cols = filtered.filter((s) => (s.status || 'Received') === st);
             return (
               <div
                 key={st}
                 className="sx2-panel"
-                style={{ width: '265px', flexShrink: 0, padding: '12px', maxHeight: '100%', overflowY: 'auto' }}
+                data-lenis-prevent
+                style={{ width: '265px', minHeight: 0, flexShrink: 0, padding: '12px 12px 64px', maxHeight: '100%', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontSize: '12px', fontWeight: 800 }}>
                   <span>{st}</span>
@@ -763,7 +794,10 @@ export default function ManuscriptWorkspace({
       )}
 
       {viewMode === 'gallery' && (
-        <div style={{ flex: 1, overflowY: 'auto', padding: '18px 22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '14px' }}>
+        <div
+          data-lenis-prevent
+          style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '18px 22px 64px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '14px' }}
+        >
           {filtered.map((item) => {
             const imgSrc = item.content_file_1_url || item.author_photo_url;
             return (

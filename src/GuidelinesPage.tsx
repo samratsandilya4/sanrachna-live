@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { prefetchSubmissionPage } from './lib/routePrefetch';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -739,6 +740,7 @@ function GlassFolderCard({
   isDarkMode,
   primaryActionLabel,
   onPrimaryAction,
+  onPrimaryActionIntent,
 }: {
   title: string;
   subtitle: string;
@@ -746,6 +748,7 @@ function GlassFolderCard({
   isDarkMode: boolean;
   primaryActionLabel: string;
   onPrimaryAction: () => void;
+  onPrimaryActionIntent?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -918,6 +921,9 @@ function GlassFolderCard({
 
           <button
             type="button"
+            onMouseEnter={onPrimaryActionIntent}
+            onFocus={onPrimaryActionIntent}
+            onTouchStart={onPrimaryActionIntent}
             onClick={(e) => {
               e.stopPropagation();
               onPrimaryAction();
@@ -2776,6 +2782,20 @@ export default function GuidelinesPage({
             gap: 8px;
           }
         }
+
+        @media (max-width: 767px) {
+          .gp-handbook-navigation {
+            display: none;
+          }
+
+          .gp-modal-backdrop,
+          .gp-capsule-nav,
+          .gp-glass-pill,
+          .gp-social-chip {
+            backdrop-filter: blur(8px) !important;
+            -webkit-backdrop-filter: blur(8px) !important;
+          }
+        }
       `}</style>
 
       {themePulseKey > 0 && (
@@ -2986,6 +3006,9 @@ export default function GuidelinesPage({
 
         <button
           type="button"
+          onMouseEnter={prefetchSubmissionPage}
+          onFocus={prefetchSubmissionPage}
+          onTouchStart={prefetchSubmissionPage}
           onClick={onOpenSubmission}
           className="gp-magnetic-cta"
           style={{ padding: '9px 18px', fontSize: '11px' }}
@@ -3057,6 +3080,9 @@ export default function GuidelinesPage({
 
             <button
               type="button"
+              onMouseEnter={prefetchSubmissionPage}
+              onFocus={prefetchSubmissionPage}
+              onTouchStart={prefetchSubmissionPage}
               onClick={onOpenSubmission}
               className="gp-magnetic-cta"
               style={{ padding: '9px 15px', fontSize: '11px' }}
@@ -3297,6 +3323,7 @@ export default function GuidelinesPage({
                 isDarkMode={isDarkMode}
                 primaryActionLabel="Open Submission Portal"
                 onPrimaryAction={onOpenSubmission}
+                onPrimaryActionIntent={prefetchSubmissionPage}
                 docs={[
                   { title: '(d) Artwork / Photo Description', meta: 'Short caption & story for every visual entry', tag: 'VISUAL', accent: '#1E3A5F' },
                   { title: '(c) Clear Descriptive Title', meta: 'At top of article + separate supporting media', tag: 'TITLE', accent: '#581C3A' },
@@ -3751,6 +3778,9 @@ export default function GuidelinesPage({
 
               <button
                 type="button"
+                onMouseEnter={prefetchSubmissionPage}
+                onFocus={prefetchSubmissionPage}
+                onTouchStart={prefetchSubmissionPage}
                 onClick={onOpenSubmission}
                 className="gp-magnetic-cta"
                 style={{ padding: '14px 32px', fontSize: '13px' }}
@@ -3843,7 +3873,7 @@ export default function GuidelinesPage({
 
               <BlurReveal delay={100}>
                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', textAlign: 'left', gap: '16px' }}>
-                  <div>
+                  <div className="gp-handbook-navigation">
                     <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '1.4px', textTransform: 'uppercase', color: '#D4AF37', marginBottom: '15px' }}>
                       Handbook Navigation
                     </div>
@@ -4427,6 +4457,9 @@ export default function GuidelinesPage({
 
                   <button
                     type="button"
+                    onMouseEnter={prefetchSubmissionPage}
+                    onFocus={prefetchSubmissionPage}
+                    onTouchStart={prefetchSubmissionPage}
                     onClick={handleAttemptSubmit}
                     aria-disabled={!allReady}
                     className={allReady ? 'gp-magnetic-cta' : ''}

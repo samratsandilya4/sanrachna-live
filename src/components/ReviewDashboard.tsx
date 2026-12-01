@@ -515,16 +515,6 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
 
   const isDarkMode = theme === 'espresso';
 
-  // Lock background page scroll while Studio full-screen overlay is open
-  useEffect(() => {
-    if (printMode !== 'none') return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [printMode]);
-
   const pushToast = useCallback(
     (title: string, subtitle: string, tone: LiveToast['tone'] = 'gold') => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -572,22 +562,23 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     rootRef.current.style.setProperty('--my', `${e.clientY}px`);
   };
 
-  // Track internal Studio container scroll for progress bar & horizontal -> left-rail morph
+  // Track the dashboard or its nested manuscript panes for the rail morph.
   useEffect(() => {
     const scroller = rootRef.current;
     if (!scroller) return;
     scroller.scrollTop = 0;
 
-    const onScroll = () => {
-      const y = scroller.scrollTop;
-      const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+    const onScroll = (event?: Event) => {
+      const source = event?.target instanceof HTMLElement ? event.target : scroller;
+      const y = source.scrollTop;
+      const maxScroll = Math.max(1, source.scrollHeight - source.clientHeight);
       setScrollProgress(Math.min(100, Math.max(0, (y / maxScroll) * 100)));
       setIsDocked(y > 95);
     };
 
-    scroller.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('scroll', onScroll, { passive: true, capture: true });
     onScroll();
-    return () => scroller.removeEventListener('scroll', onScroll);
+    return () => scroller.removeEventListener('scroll', onScroll, true);
   }, [authChecked, userEmail, printMode]);
 
   // Cmd/Ctrl + K Command Palette shortcut
@@ -1545,6 +1536,44 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           background: transparent !important;
         }
 
+        .sx2-root.st-awwwards.is-submissions-scroll {
+          display: flex !important;
+          flex-direction: column !important;
+          overflow: hidden !important;
+        }
+        .sx2-root.st-awwwards.is-submissions-scroll .st-shell {
+          display: flex;
+          flex: 1 1 auto;
+          flex-direction: column;
+          min-height: 0;
+          overflow: hidden;
+        }
+        .sx2-root.st-awwwards.is-submissions-scroll .st-mobile-tabs,
+        .sx2-root.st-awwwards.is-submissions-scroll .st-pulse-strip {
+          flex-shrink: 0;
+        }
+        .sx2-root.st-awwwards.is-submissions-scroll .sx2-content {
+          display: flex;
+          flex: 1 1 auto;
+          flex-direction: column;
+          min-height: 0 !important;
+          overflow: hidden;
+        }
+        .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-workspace {
+          flex: 1 1 auto;
+          min-height: 0;
+        }
+        @media (max-width: 720px) {
+          .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-split {
+            grid-template-columns: minmax(0, 1fr) !important;
+            grid-template-rows: minmax(140px, 38%) minmax(0, 1fr);
+          }
+          .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-list-scroll {
+            border-right: 0 !important;
+            border-bottom: 1px solid var(--sx-border);
+          }
+        }
+
         .sx2-root.st-awwwards .sx2-toast {
           border-radius: 18px !important;
           border: 1px solid rgba(212, 175, 55, 0.52) !important;
@@ -1864,7 +1893,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     <div
       ref={rootRef}
       onMouseMove={handleMouseMove}
-      className="sx2-root st-awwwards"
+      className={`sx2-root st-awwwards ${activeTab === 'submissions' ? 'is-submissions-scroll' : ''}`}
       data-theme={theme}
     >
       {sharedStyles}

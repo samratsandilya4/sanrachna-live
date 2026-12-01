@@ -9,11 +9,20 @@ import TeamSpotlightSection from './components/home/TeamSpotlightSection';
 import Footer from './components/home/Footer';
 import ScrollInkThread from './components/home/ScrollInkThread';
 import NotFoundPage from './components/NotFoundPage';
+import useSmoothScroll from './hooks/useSmoothScroll';
+import {
+  loadEditionsPage,
+  loadGuidelinesPage,
+  loadSubmissionPage,
+  prefetchEditionsPage,
+  prefetchGuidelinesPage,
+  prefetchSubmissionPage,
+} from './lib/routePrefetch';
 
-const SubmissionForm = lazy(() => import('./components/ui/SubmissionForm'));
+const SubmissionForm = lazy(loadSubmissionPage);
 const ReviewDashboard = lazy(() => import('./components/ReviewDashboard'));
-const GuidelinesPage = lazy(() => import('./GuidelinesPage'));
-const EditionsPage = lazy(() => import('./pages/EditionsPage'));
+const GuidelinesPage = lazy(loadGuidelinesPage);
+const EditionsPage = lazy(loadEditionsPage);
 const CreatorPassModal = lazy(() => import('./components/CreatorPassModal'));
 
 // ===========================================================================
@@ -226,6 +235,29 @@ function Floating3DParticles({
 }
 
 export default function App() {
+  const lenis = useSmoothScroll();
+
+  useEffect(() => {
+    const prefetchRoutes = () => {
+      prefetchEditionsPage();
+      prefetchSubmissionPage();
+      prefetchGuidelinesPage();
+    };
+    let idleCallbackId: number | null = null;
+    let fallbackTimerId: number | null = null;
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleCallbackId = window.requestIdleCallback(prefetchRoutes, { timeout: 5000 });
+    } else {
+      fallbackTimerId = window.setTimeout(prefetchRoutes, 1000);
+    }
+
+    return () => {
+      if (idleCallbackId !== null) window.cancelIdleCallback(idleCallbackId);
+      if (fallbackTimerId !== null) window.clearTimeout(fallbackTimerId);
+    };
+  }, []);
+
   return (
     <Routes>
       <Route path="/" element={<AppView route="home" />} />
@@ -234,8 +266,8 @@ export default function App() {
       <Route
         path="/editions"
         element={
-          <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#090E1A' }} />}>
-            <EditionsPage />
+          <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+            <EditionsPage lenis={lenis} />
           </Suspense>
         }
       />
@@ -317,6 +349,17 @@ const Reveal = ({
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia('(max-width: 767px)').matches
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobile(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     const node = ref.current;
@@ -344,10 +387,12 @@ const Reveal = ({
       ref={ref}
       style={{
         opacity: inView ? 1 : 0,
-        filter: inView ? 'blur(0px)' : 'blur(14px)',
+        filter: isMobile ? 'none' : inView ? 'blur(0px)' : 'blur(14px)',
         transform: inView ? 'translateY(0px) scale(1)' : 'translateY(36px) scale(0.96)',
-        transition: `opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, filter 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms`,
-        willChange: 'opacity, filter, transform',
+        transition: isMobile
+          ? `opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms`
+          : `opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, filter 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms`,
+        willChange: isMobile ? 'opacity, transform' : 'opacity, filter, transform',
         height: 'auto',
         width: '100%',
       }}
@@ -373,7 +418,9 @@ const SectionHeading = ({
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia('(max-width: 767px)').matches
+  );
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -418,10 +465,12 @@ const SectionHeading = ({
         marginBottom: isMobile ? '32px' : '44px',
         width: '100%',
         opacity: inView ? 1 : 0,
-        filter: inView ? 'blur(0px)' : 'blur(14px)',
+        filter: isMobile ? 'none' : inView ? 'blur(0px)' : 'blur(14px)',
         transform: inView ? 'translate3d(0px, 0px, 0px) scale(1)' : `translate3d(${initialOffsetX}, 28px, 0px) scale(0.95)`,
-        transition: 'all 0.95s cubic-bezier(0.16, 1, 0.3, 1)',
-        willChange: 'transform, opacity, filter',
+        transition: isMobile
+          ? 'transform 0.95s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1)'
+          : 'all 0.95s cubic-bezier(0.16, 1, 0.3, 1)',
+        willChange: isMobile ? 'transform, opacity' : 'transform, opacity, filter',
       }}
     >
       <div
@@ -1115,11 +1164,22 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const [scrollY, setScrollY] = useState(0);
   const [hasEntered, setHasEntered] = useState(false);
   const [showFloatingActions, setShowFloatingActions] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => window.matchMedia('(max-width: 767px)').matches
+  );
   const [openSubmissionPortal, setOpenSubmissionPortal] = useState(shouldOpenSubmissionOnMount);
   const [creatorPassOpen, setCreatorPassOpen] = useState(false);
   const [creatorChargeRatio, setCreatorChargeRatio] = useState(0);
   const creatorHoldTimerRef = useRef<number | null>(null);
   const creatorHoldFrameRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobileViewport(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     if (shouldOpenSubmissionOnMount) {
@@ -1161,9 +1221,9 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
 
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('sanrachna_theme') !== 'light';
+      return localStorage.getItem('sanrachna_theme') === 'dark';
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -1215,6 +1275,8 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   );
 
   useEffect(() => {
+    document.documentElement.dataset.theme = isDarkMode ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = isDarkMode ? 'dark' : 'light';
     try {
       localStorage.setItem('sanrachna_theme', isDarkMode ? 'dark' : 'light');
     } catch (error) {
@@ -1314,7 +1376,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const portalScale = 1 + (easeIn * 40); 
   const rotateZ = progress * -10; 
   const rotateX = progress * 50;  
-  const blurAmount = easeIn * 15; 
+  const blurAmount = isMobileViewport ? 0 : easeIn * 15;
   const portalOpacity = progress > 0.65 ? Math.max(0, 1 - (progress - 0.65) / 0.35) : 1;
   const contentOpacity = hasEntered ? 1 : (progress > 0.5 ? Math.min((progress - 0.5) / 0.5, 1) : 0);
 
@@ -1982,7 +2044,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
                 style={{
                   position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', zIndex: 3,
                   transform: `perspective(1200px) scale(${portalScale}) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`,
-                  filter: `blur(${blurAmount}px)`, transformOrigin: 'center center', willChange: 'transform, filter', backfaceVisibility: 'hidden',
+                  filter: `blur(${blurAmount}px)`, transformOrigin: 'center center', willChange: isMobileViewport ? 'transform' : 'transform, filter', backfaceVisibility: 'hidden',
                 }}
               >
                 <div className="cinematic-reveal-1" style={{ position: 'absolute', top: '36px', left: '24px', right: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', fontWeight: 700, letterSpacing: '2.5px', textTransform: 'uppercase', opacity: Math.max(0, 1 - progress * 2.5) }}>
@@ -2017,7 +2079,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
             style={{
               opacity: showFloatingActions ? 1 : 0,
               transform: showFloatingActions ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -24px, 0) scale(0.9)',
-              filter: showFloatingActions ? 'blur(0px)' : 'blur(8px)',
+              filter: isMobileViewport ? 'none' : showFloatingActions ? 'blur(0px)' : 'blur(8px)',
               pointerEvents: showFloatingActions ? 'auto' : 'none',
             }}
           >
@@ -2244,6 +2306,9 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
                 <div className="portal-btn-row">
                   <button
                     type="button"
+                    onMouseEnter={prefetchSubmissionPage}
+                    onFocus={prefetchSubmissionPage}
+                    onTouchStart={prefetchSubmissionPage}
                     onClick={() => setOpenSubmissionPortal(true)}
                     className="liquid-glass-btn btn-green-tint"
                     style={{ fontSize: '15px', padding: '16px 36px' }}

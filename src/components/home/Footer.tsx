@@ -1,3 +1,5 @@
+import { prefetchSubmissionPage } from '../../lib/routePrefetch';
+
 interface FooterProps {
   isDarkMode: boolean;
   handleSecretLogoTap: () => void;
@@ -60,7 +62,15 @@ export default function Footer({
             सृजन से विचार, विचारों से सपने,<br />
             <span style={{ color: '#8B1E24' }}>सपनों से निर्माण</span> <span style={{ color: '#D4AF37' }}>।</span>
           </h3>
-          <button type="button" onClick={() => setOpenSubmissionPortal(true)} className="liquid-glass-btn footer-cta-pulse" style={{ background: '#D4AF37', color: '#070B19', borderColor: '#D4AF37' }}>
+          <button
+            type="button"
+            onMouseEnter={prefetchSubmissionPage}
+            onFocus={prefetchSubmissionPage}
+            onTouchStart={prefetchSubmissionPage}
+            onClick={() => setOpenSubmissionPortal(true)}
+            className="liquid-glass-btn footer-cta-pulse"
+            style={{ background: '#D4AF37', color: '#070B19', borderColor: '#D4AF37' }}
+          >
             <span>Submit Your Creation →</span>
           </button>
         </div>

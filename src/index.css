@@ -118,3 +118,15 @@ code {
     height: 45px !important;
   }
 }
+
+@media (max-width: 767px) {
+  .editorial-header,
+  .glass-icon-btn,
+  .liquid-glass-btn,
+  .glass-modal,
+  .social-card-container,
+  .liquid-social-btn {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+  }
+}

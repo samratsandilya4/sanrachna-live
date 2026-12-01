@@ -7,9 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
+import type Lenis from 'lenis';
 import {
   ArrowLeft,
   ArrowRight,
@@ -31,10 +29,9 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { prefetchGuidelinesPage, prefetchSubmissionPage } from '../lib/routePrefetch';
 import { isSafeExternalResourceUrl } from '../lib/utils';
 import './EditionsPage.css';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface EditionPublication {
   published: boolean;
@@ -58,7 +55,7 @@ const THEME_SYNC_EVENT = 'sanrachna-theme-change';
 const OFFICIAL_EMAIL = 'sanrachna.gecgodda@gmail.com';
 const LOGO_SRC = '/sanrachna-official-logo.png';
 const DEFAULT_POSTER_SRC = '/the-zero-poster.jpeg';
-const SEAL_CIRCUMFERENCE = 2 * Math.PI * 94;
+const SEAL_CIRCUMFERENCE = 2 * Math.PI * 108;
 
 const chapters = [
   {
@@ -123,10 +120,10 @@ function getDownloadUrl(rawUrl: string): string {
 
 function readStoredTheme(): boolean {
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY) !== 'light';
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
   } catch (error) {
     console.error('Unable to read the saved theme.', error);
-    return true;
+    return false;
   }
 }
 
@@ -262,20 +259,12 @@ function AmbientInkCanvas({ isDarkMode, paused }: { isDarkMode: boolean; paused:
   return <canvas ref={canvasRef} className="edition-ink-canvas" aria-hidden="true" />;
 }
 
-export default function EditionsPage() {
+export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   const navigate = useNavigate();
   const pageRef = useRef<HTMLDivElement>(null);
   const posterRef = useRef<HTMLElement>(null);
   const chapterRef = useRef<HTMLElement>(null);
-  const outerSealRef = useRef<SVGGElement>(null);
-  const innerSealRef = useRef<SVGGElement>(null);
-  const sealProgressRef = useRef<SVGCircleElement>(null);
   const holdTimerRef = useRef<number | null>(null);
-  const lenisRef = useRef<Lenis | null>(null);
-  const animationContextRef = useRef<gsap.Context | null>(null);
-  const lightboxPointersRef = useRef(new Map<number, { x: number; y: number }>());
-  const pinchStartRef = useRef({ distance: 0, zoom: 1 });
-  const didPinchRef = useRef(false);
 
   const [isDarkMode, setIsDarkMode] = useState(readStoredTheme);
   const [publication, setPublication] = useState<EditionPublication>(EMPTY_PUBLICATION);
@@ -286,8 +275,6 @@ export default function EditionsPage() {
   const [activeChapter, setActiveChapter] = useState(0);
   const [isHoldingSeal, setIsHoldingSeal] = useState(false);
   const [manifestoOpen, setManifestoOpen] = useState(false);
-  const [posterLightboxOpen, setPosterLightboxOpen] = useState(false);
-  const [posterZoom, setPosterZoom] = useState(1);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [waitlistName, setWaitlistName] = useState('');
   const [waitlistEmail, setWaitlistEmail] = useState('');
@@ -369,6 +356,8 @@ export default function EditionsPage() {
     const background = isDarkMode ? '#0A0908' : '#F4F0E6';
     document.body.style.background = background;
     document.documentElement.style.background = background;
+    document.documentElement.dataset.theme = isDarkMode ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = isDarkMode ? 'dark' : 'light';
     try {
       localStorage.setItem(THEME_STORAGE_KEY, isDarkMode ? 'dark' : 'light');
     } catch (error) {
@@ -407,156 +396,59 @@ export default function EditionsPage() {
   }, []);
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const lenis = reducedMotion ? null : new Lenis({
-      duration: 1.05,
-      smoothWheel: true,
-      syncTouch: false,
-    });
-    lenisRef.current = lenis;
-    let rafId: number | null = null;
-    const onLenisScroll = () => ScrollTrigger.update();
-    if (lenis) {
-      lenis.on('scroll', onLenisScroll);
-      const raf = (time: number) => {
-        lenis.raf(time);
-        rafId = window.requestAnimationFrame(raf);
-      };
-      rafId = window.requestAnimationFrame(raf);
-    }
-
-    const ctx = gsap.context(() => {
-      const progress = sealProgressRef.current;
-      const heroLines = gsap.utils.toArray<HTMLElement>('.edition-line-mask > span');
-      if (!reducedMotion) {
-        gsap.fromTo('.edition-top-pill', { y: -16, autoAlpha: 0, scale: 0.97 }, {
-          y: 0,
-          autoAlpha: 1,
-          scale: 1,
-          duration: 0.62,
-          delay: 0.08,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity,visibility',
-        });
-        gsap.fromTo(heroLines, { yPercent: 112, autoAlpha: 0 }, {
-          yPercent: 0,
-          autoAlpha: 1,
-          duration: 0.9,
-          stagger: 0.12,
-          delay: 0.14,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity,visibility',
-        });
-
-        const poster = posterRef.current?.querySelector('.edition-poster-trigger');
-        if (poster) {
-          gsap.fromTo(poster, { y: 30, autoAlpha: 0, filter: 'blur(10px)' }, {
-            y: 0,
-            autoAlpha: 1,
-            filter: 'blur(0px)',
-            duration: 0.9,
-            ease: 'power3.out',
-            scrollTrigger: { trigger: poster, start: 'top 88%', once: true },
-            clearProps: 'filter,opacity,visibility',
-          });
+    const root = pageRef.current;
+    if (!root) return;
+    const reveals = root.querySelectorAll<HTMLElement>('.edition-scroll-reveal, .edition-chapter');
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          revealObserver.unobserve(entry.target);
         }
-        gsap.utils.toArray<HTMLElement>('.edition-scroll-reveal').forEach((item, index) => {
-          gsap.fromTo(item, { y: 16, autoAlpha: 0 }, {
-            y: 0,
-            autoAlpha: 1,
-            duration: 0.62,
-            delay: index * 0.035,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: item, start: 'top 88%', once: true },
-            clearProps: 'transform,opacity,visibility',
-          });
-        });
-        gsap.utils.toArray<HTMLElement>('.edition-chapter').forEach((chapter, index) => {
-          gsap.fromTo(chapter, { y: 18, autoAlpha: 0, filter: 'blur(5px)' }, {
-            y: 0,
-            autoAlpha: 1,
-            filter: 'blur(0px)',
-            duration: 0.65,
-            delay: index * 0.07,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: chapter, start: 'top 91%', once: true },
-            clearProps: 'filter,opacity,visibility,transform',
-          });
-        });
-      }
-
-      if (progress) {
-        gsap.set(progress, {
-          strokeDasharray: SEAL_CIRCUMFERENCE,
-          strokeDashoffset: SEAL_CIRCUMFERENCE,
-        });
-      }
-      if (outerSealRef.current) gsap.set(outerSealRef.current, { transformOrigin: '50% 50%' });
-      if (innerSealRef.current) gsap.set(innerSealRef.current, { transformOrigin: '50% 50%' });
-
-      ScrollTrigger.create({
-        start: 140,
-        onEnter: () => setDockVisible(true),
-        onLeaveBack: () => {
-          setDockVisible(false);
-          setMobileDockOpen(false);
-        },
       });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    reveals.forEach((item) => revealObserver.observe(item));
 
-      ScrollTrigger.create({
-        start: 0,
-        end: 'max',
-        onUpdate: (trigger) => {
-          const scroll = trigger.scroll();
-          if (outerSealRef.current) {
-            outerSealRef.current.style.transform = `rotate(${scroll * 0.055}deg)`;
-          }
-          if (innerSealRef.current) {
-            innerSealRef.current.style.transform = `rotate(${scroll * -0.07}deg)`;
-          }
-        },
+    const sectionObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        if (entry.target === posterRef.current) setActiveSection('poster');
+        if (entry.target === chapterRef.current) setActiveSection('chapters');
       });
+    }, { rootMargin: '-40% 0px -40% 0px' });
+    if (posterRef.current) sectionObserver.observe(posterRef.current);
+    if (chapterRef.current) sectionObserver.observe(chapterRef.current);
 
-      if (posterRef.current) {
-        ScrollTrigger.create({
-          trigger: posterRef.current,
-          start: 'top 60%',
-          onEnter: () => setActiveSection('poster'),
-          onEnterBack: () => setActiveSection('poster'),
-        });
-      }
-      if (chapterRef.current) {
-        ScrollTrigger.create({
-          trigger: chapterRef.current,
-          start: 'top 60%',
-          onEnter: () => setActiveSection('chapters'),
-          onEnterBack: () => setActiveSection('chapters'),
-        });
-      }
-    }, pageRef);
-    animationContextRef.current = ctx;
-
+    const updateDockVisibility = () => {
+      const visible = window.scrollY > 140;
+      setDockVisible(visible);
+      if (!visible) setMobileDockOpen(false);
+    };
+    let scrollFrame = 0;
+    const handleScroll = () => {
+      if (scrollFrame) return;
+      scrollFrame = window.requestAnimationFrame(() => {
+        scrollFrame = 0;
+        updateDockVisibility();
+      });
+    };
+    updateDockVisibility();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      animationContextRef.current = null;
-      ctx.revert();
-      if (lenis) {
-        lenis.off('scroll', onLenisScroll);
-        if (lenisRef.current === lenis) lenisRef.current = null;
-        lenis.destroy();
-      } else {
-        lenisRef.current = null;
-      }
+      revealObserver.disconnect();
+      sectionObserver.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
     };
   }, []);
 
   useEffect(() => {
-    if (!posterLightboxOpen && !waitlistOpen && !readerOpen && !manifestoOpen) {
-      lenisRef.current?.start();
+    if (!waitlistOpen && !readerOpen && !manifestoOpen) {
+      lenis?.start();
       return;
     }
-    lenisRef.current?.stop();
-  }, [posterLightboxOpen, waitlistOpen, readerOpen, manifestoOpen]);
+    lenis?.stop();
+  }, [lenis, waitlistOpen, readerOpen, manifestoOpen]);
 
   useEffect(() => {
     if (!readerOpen) return;
@@ -577,7 +469,6 @@ export default function EditionsPage() {
         setReaderOpen(false);
         setWaitlistOpen(false);
         setManifestoOpen(false);
-        setPosterLightboxOpen(false);
         setMobileDockOpen(false);
       }
     };
@@ -591,14 +482,10 @@ export default function EditionsPage() {
     };
   }, []);
 
-  const runInAnimationContext = (animation: () => void) => {
-    animationContextRef.current?.add(animation);
-  };
-
   const scrollToSection = (id: string) => {
     const target = document.getElementById(id);
     if (!target) return;
-    if (lenisRef.current) lenisRef.current.scrollTo(target, { offset: -84, duration: 0.95 });
+    if (lenis) lenis.scrollTo(target, { offset: -84, duration: 0.95 });
     else target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setMobileDockOpen(false);
   };
@@ -663,21 +550,12 @@ export default function EditionsPage() {
   const beginSealHold = () => {
     if (holdTimerRef.current !== null) return;
     setIsHoldingSeal(true);
-    if (typeof navigator.vibrate === 'function') navigator.vibrate(10);
-    runInAnimationContext(() => {
-      gsap.killTweensOf(sealProgressRef.current);
-      gsap.set(sealProgressRef.current, { strokeDashoffset: SEAL_CIRCUMFERENCE });
-      gsap.to(sealProgressRef.current, {
-        strokeDashoffset: 0,
-        duration: 0.7,
-        ease: 'none',
-      });
-    });
+    navigator.vibrate?.(10);
     holdTimerRef.current = window.setTimeout(() => {
       holdTimerRef.current = null;
       setIsHoldingSeal(false);
       setManifestoOpen(true);
-      if (typeof navigator.vibrate === 'function') navigator.vibrate(10);
+      navigator.vibrate?.(10);
     }, 700);
   };
 
@@ -689,14 +567,6 @@ export default function EditionsPage() {
     window.clearTimeout(holdTimerRef.current);
     holdTimerRef.current = null;
     setIsHoldingSeal(false);
-    runInAnimationContext(() => {
-      gsap.to(sealProgressRef.current, {
-        strokeDashoffset: SEAL_CIRCUMFERENCE,
-        duration: 0.28,
-        ease: 'power2.out',
-        overwrite: true,
-      });
-    });
   };
 
   const handleSealKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -714,9 +584,7 @@ export default function EditionsPage() {
     const bounds = target.getBoundingClientRect();
     const x = event.clientX - bounds.left - bounds.width / 2;
     const y = event.clientY - bounds.top - bounds.height / 2;
-    runInAnimationContext(() => {
-      gsap.to(target, { x: x * 0.07, y: y * 0.05 - 1, duration: 0.22, ease: 'power2.out', overwrite: true });
-    });
+    target.style.setProperty('translate', `${x * 0.07}px ${y * 0.05 - 1}px`);
   };
 
   const handleMagneticLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -725,61 +593,8 @@ export default function EditionsPage() {
       : null;
     const next = event.relatedTarget;
     if (target && (!(next instanceof Node) || !target.contains(next))) {
-      runInAnimationContext(() => {
-        gsap.to(target, { x: 0, y: 0, duration: 0.28, ease: 'power2.out', overwrite: true });
-      });
+      target.style.removeProperty('translate');
     }
-  };
-
-  const handlePosterPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (event.pointerType !== 'mouse') return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
-    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-    event.currentTarget.style.setProperty('--poster-tilt-x', `${-y * 2.2}deg`);
-    event.currentTarget.style.setProperty('--poster-tilt-y', `${x * 2.2}deg`);
-    event.currentTarget.style.setProperty('--poster-sheen-x', `${(x + 0.5) * 100}%`);
-    event.currentTarget.style.setProperty('--poster-sheen-y', `${(y + 0.5) * 100}%`);
-  };
-
-  const resetPosterPointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    event.currentTarget.style.setProperty('--poster-tilt-x', '0deg');
-    event.currentTarget.style.setProperty('--poster-tilt-y', '0deg');
-  };
-
-  const posterPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    lightboxPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (lightboxPointersRef.current.size === 2) {
-      const [first, second] = Array.from(lightboxPointersRef.current.values());
-      pinchStartRef.current = {
-        distance: Math.hypot(first.x - second.x, first.y - second.y),
-        zoom: posterZoom,
-      };
-      didPinchRef.current = true;
-    }
-  };
-
-  const posterPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!lightboxPointersRef.current.has(event.pointerId)) return;
-    lightboxPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (lightboxPointersRef.current.size < 2 || pinchStartRef.current.distance <= 0) return;
-    const [first, second] = Array.from(lightboxPointersRef.current.values());
-    const distance = Math.hypot(first.x - second.x, first.y - second.y);
-    setPosterZoom(Math.max(1, Math.min(2.5, pinchStartRef.current.zoom * distance / pinchStartRef.current.distance)));
-  };
-
-  const posterPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    lightboxPointersRef.current.delete(event.pointerId);
-    if (lightboxPointersRef.current.size < 2) pinchStartRef.current.distance = 0;
-  };
-
-  const togglePosterZoom = () => {
-    if (didPinchRef.current) {
-      didPinchRef.current = false;
-      return;
-    }
-    setPosterZoom((zoom) => zoom > 1 ? 1 : 1.8);
   };
 
   const toggleFullscreen = async () => {
@@ -835,7 +650,16 @@ export default function EditionsPage() {
         <span>Chapters</span>
         {activeSection === 'chapters' && <i className="edition-pill-dot" aria-hidden="true" />}
       </button>
-      <button type="button" className="edition-pill-action edition-magnetic edition-pill-item" onClick={() => dockAction('guidelines')} aria-label="Guidelines" data-tip="Guidelines">
+      <button
+        type="button"
+        className="edition-pill-action edition-magnetic edition-pill-item"
+        onMouseEnter={prefetchGuidelinesPage}
+        onFocus={prefetchGuidelinesPage}
+        onTouchStart={prefetchGuidelinesPage}
+        onClick={() => dockAction('guidelines')}
+        aria-label="Guidelines"
+        data-tip="Guidelines"
+      >
         <FileText size={17} /><span>Guidelines</span>
       </button>
       <button type="button" className="edition-pill-action edition-magnetic edition-pill-item" onClick={() => dockAction('notify')} aria-label={isPublished ? 'Read the edition' : 'Notify me'} data-tip={isPublished ? 'Read' : 'Notify'}>
@@ -921,7 +745,14 @@ export default function EditionsPage() {
                   <button type="button" className="edition-button edition-button-primary edition-magnetic" onClick={openWaitlist}>
                     <Mail size={16} /> Notify Me on Release
                   </button>
-                  <button type="button" className="edition-button edition-button-secondary edition-magnetic" onClick={navigateToSubmission}>
+                  <button
+                    type="button"
+                    className="edition-button edition-button-secondary edition-magnetic"
+                    onMouseEnter={prefetchSubmissionPage}
+                    onFocus={prefetchSubmissionPage}
+                    onTouchStart={prefetchSubmissionPage}
+                    onClick={navigateToSubmission}
+                  >
                     Submit Your Work <ArrowRight size={15} />
                   </button>
                 </>
@@ -934,21 +765,17 @@ export default function EditionsPage() {
             id="edition-poster"
             ref={posterRef}
           >
-            <button
-              type="button"
-              className="edition-poster-trigger"
-              onClick={() => { setPosterZoom(1); setPosterLightboxOpen(true); }}
-              onPointerMove={handlePosterPointerMove}
-              onPointerLeave={resetPosterPointer}
-              aria-label="Open The Zero poster in the lightbox"
-            >
+            <div className="edition-poster-artwork">
               <img
                 className="edition-poster-image"
                 src={posterSrc}
                 alt="The Zero Volume 01 edition poster"
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
               />
               <span className="edition-poster-sheen" aria-hidden="true" />
-            </button>
+            </div>
           </figure>
         </section>
 
@@ -969,7 +796,7 @@ export default function EditionsPage() {
             <div className="edition-seal-column edition-scroll-reveal">
               <button
                 type="button"
-                className={`edition-press-seal edition-magnetic ${isHoldingSeal ? 'is-holding' : ''}`}
+                className={`edition-press-seal ${isHoldingSeal ? 'is-holding' : ''}`}
                 onPointerDown={(event) => {
                   event.preventDefault();
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -985,38 +812,47 @@ export default function EditionsPage() {
                 aria-keyshortcuts="Space Enter"
                 title="Hold to read the manifesto"
               >
-                <svg className="edition-seal-svg" viewBox="0 0 300 300" aria-hidden="true">
-                  <defs>
-                    <path id="edition-seal-type-path" d="M150,150 m-116,0 a116,116 0 1,1 232,0 a116,116 0 1,1 -232,0" />
-                    <linearGradient id="edition-seal-progress-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="var(--edition-accent)" />
-                      <stop offset="100%" stopColor="var(--edition-secondary)" />
-                    </linearGradient>
-                  </defs>
-                  <g ref={outerSealRef} className="edition-seal-outer">
-                    <circle cx="150" cy="150" r="137" />
-                    <circle cx="150" cy="150" r="126" />
+                <div className="seal-layer-outer">
+                  <svg className="edition-seal-svg" viewBox="0 0 240 240" width="100%" height="100%" aria-hidden="true">
+                    <defs>
+                      <path id="edition-seal-type-path" d="M120,120 m-110,0 a110,110 0 1,1 220,0 a110,110 0 1,1 -220,0" />
+                    </defs>
+                    <circle cx="120" cy="120" r="117" />
+                    <circle cx="120" cy="120" r="112" />
                     <text>
                       <textPath href="#edition-seal-type-path" startOffset="50%" textAnchor="middle">
                         SANRACHNA • VOLUME ONE • THE ZERO • MMXXVI •
                       </textPath>
                     </text>
-                  </g>
-                  <g ref={innerSealRef} className="edition-seal-inner">
-                    <circle cx="150" cy="150" r="87" />
-                    <circle cx="150" cy="150" r="76" />
-                  </g>
-                  <circle
-                    ref={sealProgressRef}
-                    className="edition-seal-progress"
-                    cx="150"
-                    cy="150"
-                    r="94"
-                    transform="rotate(-90 150 150)"
-                  />
-                </svg>
-                <span className="edition-seal-logo"><img src={LOGO_SRC} alt="" /></span>
-                {isHoldingSeal && <span className="edition-seal-unlocking" aria-live="polite">UNLOCKING PRESSROOM...</span>}
+                  </svg>
+                </div>
+                <div className="seal-layer-inner">
+                  <svg className="edition-seal-svg" viewBox="0 0 240 240" width="100%" height="100%" aria-hidden="true">
+                    <circle cx="120" cy="120" r="79" />
+                    <circle cx="120" cy="120" r="70" />
+                  </svg>
+                </div>
+                <div className="seal-layer-progress">
+                  <svg className="edition-seal-svg" viewBox="0 0 240 240" width="100%" height="100%" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="edition-seal-progress-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="var(--edition-accent)" />
+                        <stop offset="100%" stopColor="var(--edition-secondary)" />
+                      </linearGradient>
+                    </defs>
+                    <circle
+                      className="edition-seal-progress"
+                      cx="120"
+                      cy="120"
+                      r="108"
+                      strokeDasharray={SEAL_CIRCUMFERENCE}
+                      style={{ strokeDashoffset: isHoldingSeal ? 0 : SEAL_CIRCUMFERENCE }}
+                    />
+                  </svg>
+                </div>
+                <div className="seal-layer-logo">
+                  <span className="edition-seal-logo"><img src={LOGO_SRC} alt="" /></span>
+                </div>
               </button>
               <p className="edition-press-hold-cue">Hold seal to read the manifesto</p>
             </div>
@@ -1116,36 +952,6 @@ export default function EditionsPage() {
               Notify Me on Release <ArrowRight size={14} />
             </button>
           </section>
-        </div>
-      )}
-
-      {posterLightboxOpen && (
-        <div className="edition-lightbox" onClick={() => setPosterLightboxOpen(false)}>
-          <button type="button" className="edition-modal-close" onClick={() => setPosterLightboxOpen(false)} aria-label="Close poster lightbox"><X size={19} /></button>
-          <div
-            className="edition-lightbox-stage"
-            onClick={(event) => event.stopPropagation()}
-            onPointerDown={posterPointerDown}
-            onPointerMove={posterPointerMove}
-            onPointerUp={posterPointerUp}
-            onPointerCancel={posterPointerUp}
-            onLostPointerCapture={posterPointerUp}
-            onDoubleClick={togglePosterZoom}
-          >
-            <img
-              src={posterSrc}
-              alt="The Zero Volume 01 edition poster"
-              className="edition-lightbox-image"
-              style={{ transform: `scale(${posterZoom})` }}
-              onClick={togglePosterZoom}
-              draggable={false}
-            />
-          </div>
-          <div className="edition-lightbox-controls" onClick={(event) => event.stopPropagation()}>
-            <button type="button" onClick={() => setPosterZoom((zoom) => Math.max(1, zoom - 0.25))} aria-label="Zoom out poster"><ZoomOut size={17} /></button>
-            <span>{Math.round(posterZoom * 100)}%</span>
-            <button type="button" onClick={() => setPosterZoom((zoom) => Math.min(2.5, zoom + 0.25))} aria-label="Zoom in poster"><ZoomIn size={17} /></button>
-          </div>
         </div>
       )}
 

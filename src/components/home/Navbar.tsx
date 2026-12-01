@@ -1,5 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  prefetchEditionsPage,
+  prefetchGuidelinesPage,
+  prefetchSubmissionPage,
+} from '../../lib/routePrefetch';
 
 interface NavbarProps {
   isDarkMode: boolean;
@@ -99,7 +104,22 @@ export default function Navbar({
           <button aria-label="Close Sidebar" onClick={() => setMenuOpen(false)} className="animated-close-btn">✕</button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div className="sidebar-item" onClick={() => { navigateToGuidelines(); setMenuOpen(false); }}>
+          <div
+            className="sidebar-item"
+            role="button"
+            tabIndex={0}
+            onMouseEnter={prefetchGuidelinesPage}
+            onFocus={prefetchGuidelinesPage}
+            onTouchStart={prefetchGuidelinesPage}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                navigateToGuidelines();
+                setMenuOpen(false);
+              }
+            }}
+            onClick={() => { navigateToGuidelines(); setMenuOpen(false); }}
+          >
             <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Guidelines & Rules</h4>
             <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Review submission criteria, fonts, and ethics.</p>
           </div>
@@ -107,11 +127,41 @@ export default function Navbar({
             <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Editorial Board</h4>
             <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Meet the faculty and student team.</p>
           </div>
-          <div className="sidebar-item" onClick={() => { setOpenSubmissionPortal(true); setMenuOpen(false); }}>
+          <div
+            className="sidebar-item"
+            role="button"
+            tabIndex={0}
+            onMouseEnter={prefetchSubmissionPage}
+            onFocus={prefetchSubmissionPage}
+            onTouchStart={prefetchSubmissionPage}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                setOpenSubmissionPortal(true);
+                setMenuOpen(false);
+              }
+            }}
+            onClick={() => { setOpenSubmissionPortal(true); setMenuOpen(false); }}
+          >
             <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: themeText, fontFamily: "'Playfair Display', serif" }}>Submit Contribution</h4>
             <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Send your entries through the editorial portal.</p>
           </div>
-          <div className="sidebar-item" onClick={() => { setMenuOpen(false); navigate('/editions'); }}>
+          <div
+            className="sidebar-item"
+            role="button"
+            tabIndex={0}
+            onMouseEnter={prefetchEditionsPage}
+            onFocus={prefetchEditionsPage}
+            onTouchStart={prefetchEditionsPage}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                setMenuOpen(false);
+                navigate('/editions');
+              }
+            }}
+            onClick={() => { setMenuOpen(false); navigate('/editions'); }}
+          >
             <h4 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: 700, color: isDarkMode ? '#D6C28F' : '#8B1E24', fontFamily: "'Playfair Display', serif" }}>Download Digital Editions</h4>
             <p style={{ margin: 0, fontSize: '13px', color: themeSubText }}>Browse the college magazine archive.</p>
           </div>

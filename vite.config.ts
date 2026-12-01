@@ -10,6 +10,15 @@ export default defineConfig({
           if (id.includes('lucide-react')) {
             return 'icons';
           }
+          if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+            return 'react-vendor';
+          }
+          if (/node_modules[\\/](react-router|react-router-dom|@remix-run[\\/]router)[\\/]/.test(id)) {
+            return 'router-vendor';
+          }
+          if (/node_modules[\\/]@supabase[\\/]/.test(id)) {
+            return 'supabase-vendor';
+          }
           if (id.includes('node_modules')) {
             return 'vendor';
           }

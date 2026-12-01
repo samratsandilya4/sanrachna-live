@@ -23,8 +23,18 @@
       name="description"
       content="Official annual college magazine of GEC Godda. Submit your articles, poems, stories, artwork & photography to Sanrachna and track live editorial status."
     />
-    <meta name="theme-color" content="#152238" />
+    <meta name="theme-color" content="#FAF9F5" />
     <link rel="canonical" href="https://sanrachna-live.vercel.app/" />
+    <script>
+      try {
+        const theme = localStorage.getItem('sanrachna_theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      } catch {
+        document.documentElement.dataset.theme = 'light';
+        document.documentElement.style.colorScheme = 'light';
+      }
+    </script>
 
     <!-- Google Site Name & Alternate Spellings Schema -->
     <script type="application/ld+json">
