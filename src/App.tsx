@@ -36,6 +36,7 @@ interface Particle {
   size: number;
   angularSpeed: number;
   opacity: number;
+  colorIndex: number;
   screenX: number;
   screenY: number;
   projectedScale: number;
@@ -44,6 +45,7 @@ interface Particle {
 export interface Floating3DParticlesProps extends Omit<React.CanvasHTMLAttributes<HTMLCanvasElement>, "width" | "height"> {
   quantity?: number;
   color?: string;
+  colors?: string[];
   size?: number;
   opacity?: number;
   drift?: number;
@@ -62,16 +64,17 @@ function deriveProjection(depth: number) {
   return { fov, perspectiveDistance, depthRange };
 }
 
-function spawnParticle(width: number, height: number, size: number, opacity: number): Particle {
+function spawnParticle(width: number, height: number, size: number, opacity: number, colors: string[]): Particle {
   const sizeVariance = size * 0.4;
-  const opacityVariance = 0.2;
+  const opacityVariance = 0.07;
   return {
     angle: Math.random() * Math.PI * 2,
     radius: Math.random() * Math.max(width, height) * SPREAD_FACTOR,
     y: (Math.random() - 0.5) * height * 2,
     size: Math.max(0.5, size - sizeVariance + Math.random() * sizeVariance * 2),
-    angularSpeed: 0.0015 + Math.random() * 0.001,
+    angularSpeed: 0.00025 + Math.random() * 0.00018,
     opacity: Math.min(1, Math.max(0, opacity - opacityVariance + Math.random() * opacityVariance * 2)),
+    colorIndex: Math.floor(Math.random() * Math.max(1, colors.length)),
     screenX: 0,
     screenY: 0,
     projectedScale: 1,
@@ -81,6 +84,7 @@ function spawnParticle(width: number, height: number, size: number, opacity: num
 function Floating3DParticles({
   quantity = 400,
   color = "#8B5CF6",
+  colors = [color],
   size = 5,
   opacity = 0.3,
   drift = 0.8,
@@ -92,8 +96,8 @@ function Floating3DParticles({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ioRef = useRef<IntersectionObserver | null>(null);
   const stateRef = useRef({ mounted: false, paused: false, reducedMotion: false, rafId: null as number | null });
-  const colorRef = useRef(color);
-  colorRef.current = color;
+  const colorsRef = useRef(colors);
+  colorsRef.current = colors;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -116,11 +120,11 @@ function Floating3DParticles({
     syncReducedMotion();
 
     const draw = (p: Particle) => {
-      const r = Math.max(0, p.size * p.projectedScale);
+      const r = Math.min(2, Math.max(1, p.size * p.projectedScale));
       if (r <= 0) return;
       ctx.beginPath();
       ctx.globalAlpha = p.opacity;
-      ctx.fillStyle = colorRef.current;
+      ctx.fillStyle = colorsRef.current[p.colorIndex] ?? color;
       ctx.arc(p.screenX, p.screenY, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
@@ -183,8 +187,8 @@ function Floating3DParticles({
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-      const count = isMobile ? Math.round(quantity * 0.7) : quantity;
-      particles = Array.from({ length: Math.max(0, count) }, () => spawnParticle(width, height, size, opacity));
+      const count = isMobile ? Math.round(quantity * 0.67) : quantity;
+      particles = Array.from({ length: Math.max(0, count) }, () => spawnParticle(width, height, size, opacity, colorsRef.current));
       staticDirty = true;
     };
 
@@ -2123,11 +2127,13 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           <div className="app-background-layers" aria-hidden="true">
             {hasEntered && (
               <Floating3DParticles
-                color={isDarkMode ? '#8B1E24' : '#8B5A18'}
-                quantity={220}
-                size={4.5}
-                opacity={0.38}
-                drift={0.6}
+                colors={isDarkMode
+                  ? ['#D4AF37', '#C46A72', '#D3A050', '#E9E0CC']
+                  : ['#B08A3E', '#8B3A3A', '#A66A20', '#233862']}
+                quantity={9}
+                size={1.4}
+                opacity={0.21}
+                drift={0.12}
                 depth={0.7}
                 style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', zIndex: 0 }}
               />

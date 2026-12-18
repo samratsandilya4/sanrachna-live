@@ -162,8 +162,7 @@ const PortalEmbers = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
-    if (mq.matches || coarsePointer || window.innerWidth < 768) return;
+    if (mq.matches) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -180,10 +179,11 @@ const PortalEmbers = () => {
       vx: number;
       alpha: number;
       phase: number;
-      gold: boolean;
+      tone: number;
     }
 
     let embers: Ember[] = [];
+    const palette = ['#D4AF37', '#B75C64', '#C4934B', '#E9E0CC'];
 
     const init = () => {
       width = window.innerWidth;
@@ -193,16 +193,16 @@ const PortalEmbers = () => {
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = width < 768 ? 28 : 55;
+      const count = width < 768 ? 6 : 9;
       embers = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        r: 1 + Math.random() * 2.2,
-        vy: 0.18 + Math.random() * 0.42,
-        vx: (Math.random() - 0.5) * 0.25,
-        alpha: 0.15 + Math.random() * 0.45,
+        r: 1 + Math.random(),
+        vy: 0.015 + Math.random() * 0.035,
+        vx: (Math.random() - 0.5) * 0.04,
+        alpha: 0.14 + Math.random() * 0.14,
         phase: Math.random() * Math.PI * 2,
-        gold: Math.random() > 0.28,
+        tone: Math.floor(Math.random() * palette.length),
       }));
     };
 
@@ -214,9 +214,9 @@ const PortalEmbers = () => {
       ctx.clearRect(0, 0, width, height);
 
       for (const p of embers) {
-        p.phase += 0.018;
+        p.phase += 0.004;
         p.y -= p.vy;
-        p.x += p.vx + Math.sin(p.phase) * 0.22;
+        p.x += p.vx + Math.sin(p.phase) * 0.03;
 
         if (p.y < -10) {
           p.y = height + 10;
@@ -225,14 +225,13 @@ const PortalEmbers = () => {
         if (p.x < -10) p.x = width + 10;
         if (p.x > width + 10) p.x = -10;
 
-        const twinkle = p.alpha * (0.65 + 0.35 * Math.sin(p.phase * 1.4));
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.gold
-          ? `rgba(229, 193, 88, ${twinkle})`
-          : `rgba(250, 244, 235, ${twinkle * 0.7})`;
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = palette[p.tone];
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
 
       rafId = requestAnimationFrame(tick);
     };

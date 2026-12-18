@@ -52,7 +52,7 @@ interface BubbleParticle {
   screenX: number;
   screenY: number;
   projectedScale: number;
-  tone: 'gold' | 'crimson' | 'navy';
+  tone: number;
 }
 
 function Floating3DBubbles({ isDarkMode }: { isDarkMode: boolean }) {
@@ -73,20 +73,22 @@ function Floating3DBubbles({ isDarkMode }: { isDarkMode: boolean }) {
     const fov = 440;
     const perspectiveDistance = 520;
     const depthRange = 280;
+    const palette = isDarkMode
+      ? ['#D4AF37', '#C46A72', '#D3A050', '#E9E0CC']
+      : ['#B08A3E', '#8B3A3A', '#A66A20', '#233862'];
 
     const spawn = (w: number, h: number): BubbleParticle => {
-      const r = Math.random();
       return {
         angle: Math.random() * Math.PI * 2,
         radius: Math.random() * Math.max(w, h) * 1.18,
         y: (Math.random() - 0.5) * h * 2,
-        size: 1.8 + Math.random() * 4.6,
-        angularSpeed: 0.0012 + Math.random() * 0.0011,
-        opacity: 0.16 + Math.random() * 0.28,
+        size: 1.2 + Math.random() * 1.6,
+        angularSpeed: 0.0003 + Math.random() * 0.0002,
+        opacity: 0.14 + Math.random() * 0.14,
         screenX: 0,
         screenY: 0,
         projectedScale: 1,
-        tone: r > 0.54 ? 'gold' : r > 0.18 ? 'crimson' : 'navy',
+        tone: Math.floor(Math.random() * palette.length),
       };
     };
 
@@ -98,7 +100,7 @@ function Floating3DBubbles({ isDarkMode }: { isDarkMode: boolean }) {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = window.innerWidth < 768 ? 34 : 115;
+      const count = window.innerWidth < 768 ? 6 : 9;
       particles = Array.from({ length: count }, () => spawn(width, height));
     };
 
@@ -114,7 +116,7 @@ function Floating3DBubbles({ isDarkMode }: { isDarkMode: boolean }) {
 
       for (const p of particles) {
         p.angle += p.angularSpeed;
-        p.y -= 0.5;
+        p.y -= 0.12;
         if (p.y < -height) {
           p.y = height;
           p.radius = Math.random() * Math.max(width, height) * 1.18;
@@ -129,15 +131,14 @@ function Floating3DBubbles({ isDarkMode }: { isDarkMode: boolean }) {
       particles.sort((a, b) => a.projectedScale - b.projectedScale);
 
       for (const p of particles) {
-        const radius = Math.max(0.6, p.size * p.projectedScale);
-        const alpha = Math.min(0.62, isDarkMode ? p.opacity * 1.15 : p.opacity * 0.82);
+        const radius = Math.min(2, Math.max(1, p.size * p.projectedScale));
         ctx.beginPath();
-        if (p.tone === 'gold') ctx.fillStyle = `rgba(212, 175, 55, ${alpha})`;
-        else if (p.tone === 'crimson') ctx.fillStyle = `rgba(139, 30, 36, ${alpha})`;
-        else ctx.fillStyle = `rgba(43, 76, 126, ${alpha})`;
+        ctx.globalAlpha = p.opacity;
+        ctx.fillStyle = palette[p.tone];
         ctx.arc(p.screenX, p.screenY, radius, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
 
       rafId = requestAnimationFrame(tick);
     };

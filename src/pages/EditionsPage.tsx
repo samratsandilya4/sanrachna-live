@@ -171,15 +171,15 @@ function AmbientInkCanvas({ isDarkMode, paused }: { isDarkMode: boolean; paused:
     let width = 1;
     let height = 1;
     let frameId = 0;
-    let particles: Array<{ x: number; y: number; vx: number; vy: number; radius: number; tone: number }> = [];
+    let particles: Array<{ x: number; y: number; vx: number; vy: number; radius: number; opacity: number; tone: number }> = [];
     const tones = isDarkMode
-      ? ['rgba(107, 15, 26, ', 'rgba(58, 8, 16, ']
-      : ['rgba(122, 19, 24, ', 'rgba(21, 34, 56, '];
+      ? ['#D4AF37', '#C46A72', '#D3A050', '#E9E0CC']
+      : ['#B08A3E', '#8B3A3A', '#A66A20', '#233862'];
 
     const paint = (time: number) => {
       context.clearRect(0, 0, width, height);
-      const pointerX = pointer.active ? (pointer.x - 0.5) * width * 0.12 : 0;
-      const pointerY = pointer.active ? (pointer.y - 0.5) * height * 0.12 : 0;
+      const pointerX = pointer.active ? (pointer.x - 0.5) * width * 0.02 : 0;
+      const pointerY = pointer.active ? (pointer.y - 0.5) * height * 0.02 : 0;
       particles.forEach((particle) => {
         if (!reducedMotion) {
           particle.x += particle.vx;
@@ -189,18 +189,16 @@ function AmbientInkCanvas({ isDarkMode, paused }: { isDarkMode: boolean; paused:
           if (particle.y < -particle.radius) particle.y = height + particle.radius;
           if (particle.y > height + particle.radius) particle.y = -particle.radius;
         }
-        const drift = Math.sin(time * 0.00012 + particle.tone) * 8;
-        const x = particle.x + pointerX + tilt.x * 16;
-        const y = particle.y + pointerY + tilt.y * 16 + drift;
-        const gradient = context.createRadialGradient(x, y, 0, x, y, particle.radius);
-        const alpha = isDarkMode ? '0.14' : particle.tone === 0 ? '0.08' : '0.07';
-        gradient.addColorStop(0, `${tones[particle.tone]}${alpha})`);
-        gradient.addColorStop(1, `${tones[particle.tone]}0)`);
-        context.fillStyle = gradient;
+        const drift = Math.sin(time * 0.00006 + particle.tone) * 1.5;
+        const x = particle.x + pointerX + tilt.x * 3;
+        const y = particle.y + pointerY + tilt.y * 3 + drift;
+        context.globalAlpha = particle.opacity;
+        context.fillStyle = tones[particle.tone];
         context.beginPath();
         context.arc(x, y, particle.radius, 0, Math.PI * 2);
         context.fill();
       });
+      context.globalAlpha = 1;
       if (!reducedMotion && !document.hidden) frameId = window.requestAnimationFrame(paint);
     };
 
@@ -212,14 +210,15 @@ function AmbientInkCanvas({ isDarkMode, paused }: { isDarkMode: boolean; paused:
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = window.matchMedia('(max-width: 767px)').matches ? 24 : 46;
-      particles = Array.from({ length: count }, (_, index) => ({
+      const count = window.matchMedia('(max-width: 767px)').matches ? 6 : 9;
+      particles = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.14,
-        vy: (Math.random() - 0.5) * 0.1,
-        radius: 24 + Math.random() * 72,
-        tone: index % tones.length,
+        vx: (Math.random() - 0.5) * 0.04,
+        vy: (Math.random() - 0.5) * 0.03,
+        radius: 1 + Math.random(),
+        opacity: 0.14 + Math.random() * 0.14,
+        tone: Math.floor(Math.random() * tones.length),
       }));
       paint(0);
     };
