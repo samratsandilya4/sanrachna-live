@@ -37,139 +37,7 @@ interface ReviewDashboardProps {
 }
 
 // ===========================================================================
-// 1. FLOATING 3D BUBBLES CANVAS ENGINE
-// ===========================================================================
-interface BubbleParticle {
-  angle: number;
-  radius: number;
-  y: number;
-  size: number;
-  angularSpeed: number;
-  opacity: number;
-  screenX: number;
-  screenY: number;
-  projectedScale: number;
-  tone: number;
-}
-
-function StudioFloatingBubbles({ isDarkMode }: { isDarkMode: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: true });
-    if (!ctx) return;
-
-    let mounted = true;
-    let rafId: number | null = null;
-    let width = 0;
-    let height = 0;
-    let particles: BubbleParticle[] = [];
-
-    const fov = 440;
-    const perspectiveDistance = 520;
-    const depthRange = 280;
-    const palette = isDarkMode
-      ? ['#D4AF37', '#C46A72', '#D3A050', '#E9E0CC']
-      : ['#B08A3E', '#8B3A3A', '#A66A20', '#233862'];
-
-    const spawn = (w: number, h: number): BubbleParticle => {
-      return {
-        angle: Math.random() * Math.PI * 2,
-        radius: Math.random() * Math.max(w, h) * 1.18,
-        y: (Math.random() - 0.5) * h * 2,
-        size: 1.2 + Math.random() * 1.6,
-        angularSpeed: 0.0003 + Math.random() * 0.0002,
-        opacity: 0.14 + Math.random() * 0.14,
-        screenX: 0,
-        screenY: 0,
-        projectedScale: 1,
-        tone: Math.floor(Math.random() * palette.length),
-      };
-    };
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      width = Math.max(1, Math.round(rect.width));
-      height = Math.max(1, Math.round(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = window.innerWidth < 768 ? 6 : 9;
-      particles = Array.from({ length: count }, () => spawn(width, height));
-    };
-
-    const tick = () => {
-      if (!mounted) return;
-      if (document.hidden) {
-        rafId = requestAnimationFrame(tick);
-        return;
-      }
-      ctx.clearRect(0, 0, width, height);
-      const cx = width / 2;
-      const cy = height / 2;
-
-      for (const p of particles) {
-        p.angle += p.angularSpeed;
-        p.y -= 0.12;
-        if (p.y < -height) {
-          p.y = height;
-          p.radius = Math.random() * Math.max(width, height) * 1.18;
-        }
-        const denom = Math.max(1, fov + perspectiveDistance + Math.sin(p.angle) * depthRange);
-        const scale = fov / denom;
-        p.screenX = cx + Math.cos(p.angle) * p.radius * scale;
-        p.screenY = cy + p.y * scale;
-        p.projectedScale = scale;
-      }
-
-      particles.sort((a, b) => a.projectedScale - b.projectedScale);
-
-      for (const p of particles) {
-        const radius = Math.min(2, Math.max(1, p.size * p.projectedScale));
-        ctx.beginPath();
-        ctx.globalAlpha = p.opacity;
-        ctx.fillStyle = palette[p.tone];
-        ctx.arc(p.screenX, p.screenY, radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    resize();
-    window.addEventListener('resize', resize);
-    rafId = requestAnimationFrame(tick);
-
-    return () => {
-      mounted = false;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-    };
-  }, [isDarkMode]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="no-print"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        pointerEvents: 'none',
-        zIndex: 1,
-      }}
-    />
-  );
-}
-
-// ===========================================================================
-// 2. MORPHING 2D SUN ↔ MOON ANIMATED THEME ICON
+// 1. MORPHING 2D SUN ↔ MOON ANIMATED THEME ICON
 // ===========================================================================
 function StudioThemeIcon({ isDark, maskId }: { isDark: boolean; maskId: string }) {
   return (
@@ -960,16 +828,21 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           z-index: 9999 !important;
           display: block !important;
           width: 100vw !important;
-          height: 100vh !important;
-          height: 100dvh !important;
           overflow-y: auto !important;
           overflow-x: hidden !important;
+          scrollbar-width: none !important;
+          -ms-overflow-style: none !important;
           margin: 0 !important;
           padding: 0 !important;
           background: ${bg} !important;
           color: ${textMain} !important;
           font-family: 'Plus Jakarta Sans', -apple-system, sans-serif !important;
           transition: background-color 0.65s cubic-bezier(0.16, 1, 0.3, 1), color 0.5s ease;
+        }
+        .sx2-root.st-awwwards::-webkit-scrollbar {
+          display: none;
+          width: 0;
+          height: 0;
         }
         .sx2-root.st-awwwards.sx2-center {
           display: flex !important;
@@ -1173,8 +1046,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           max-width: 100%;
           overflow-x: auto;
           overflow-y: hidden;
-          -webkit-overflow-scrolling: touch;
           scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
           padding-bottom: 2px;
         }
         .st-tabs-scroll-outer::-webkit-scrollbar {
@@ -1634,9 +1507,6 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           transition: 'width 0.1s linear',
         }}
       />
-
-      {/* Guidelines-Grade 3D Floating Bubbles */}
-      <StudioFloatingBubbles isDarkMode={isDarkMode} />
 
       {/* Subtle Ambient Royal Auroras */}
       <div

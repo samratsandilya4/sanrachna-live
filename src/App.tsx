@@ -8,8 +8,11 @@ import AboutSection from './components/home/AboutSection';
 import TeamSpotlightSection from './components/home/TeamSpotlightSection';
 import Footer from './components/home/Footer';
 import ScrollInkThread from './components/home/ScrollInkThread';
+import EditorialAtmosphere, { EditorialHairline } from './components/EditorialAtmosphere';
+import SeasonalAmbience from './components/SeasonalAmbience';
 import NotFoundPage from './components/NotFoundPage';
 import useSmoothScroll, { lockSmoothScroll, unlockSmoothScroll } from './hooks/useSmoothScroll';
+import useSeasonalAmbiencePreference from './hooks/useSeasonalAmbiencePreference';
 import {
   loadEditionsPage,
   loadGuidelinesPage,
@@ -24,215 +27,14 @@ const ReviewDashboard = lazy(() => import('./components/ReviewDashboard'));
 const GuidelinesPage = lazy(loadGuidelinesPage);
 const EditionsPage = lazy(loadEditionsPage);
 const CreatorPassModal = lazy(() => import('./components/CreatorPassModal'));
-
-// ===========================================================================
-// 1. FLOATING 3D PARTICLES ENGINE
-// ===========================================================================
-
-interface Particle {
-  angle: number;
-  radius: number;
-  y: number;
-  size: number;
-  angularSpeed: number;
-  opacity: number;
-  colorIndex: number;
-  screenX: number;
-  screenY: number;
-  projectedScale: number;
-}
-
-export interface Floating3DParticlesProps extends Omit<React.CanvasHTMLAttributes<HTMLCanvasElement>, "width" | "height"> {
-  quantity?: number;
-  color?: string;
-  colors?: string[];
-  size?: number;
-  opacity?: number;
-  drift?: number;
-  depth?: number;
-}
-
-const MOBILE_BREAKPOINT = 768;
-const SPREAD_FACTOR = 1.2;
-const MAX_DPR = 2;
-
-function deriveProjection(depth: number) {
-  const t = Math.max(0, Math.min(1, depth));
-  const fov = 800 - t * 600;
-  const perspectiveDistance = 100 + t * 700;
-  const depthRange = t * Math.min(400, fov + perspectiveDistance - 1);
-  return { fov, perspectiveDistance, depthRange };
-}
-
-function spawnParticle(width: number, height: number, size: number, opacity: number, colors: string[]): Particle {
-  const sizeVariance = size * 0.4;
-  const opacityVariance = 0.07;
-  return {
-    angle: Math.random() * Math.PI * 2,
-    radius: Math.random() * Math.max(width, height) * SPREAD_FACTOR,
-    y: (Math.random() - 0.5) * height * 2,
-    size: Math.max(0.5, size - sizeVariance + Math.random() * sizeVariance * 2),
-    angularSpeed: 0.00025 + Math.random() * 0.00018,
-    opacity: Math.min(1, Math.max(0, opacity - opacityVariance + Math.random() * opacityVariance * 2)),
-    colorIndex: Math.floor(Math.random() * Math.max(1, colors.length)),
-    screenX: 0,
-    screenY: 0,
-    projectedScale: 1,
-  };
-}
-
-function Floating3DParticles({
-  quantity = 400,
-  color = "#8B5CF6",
-  colors = [color],
-  size = 5,
-  opacity = 0.3,
-  drift = 0.8,
-  depth = 0.5,
-  className,
-  style,
-  ...canvasProps
-}: Floating3DParticlesProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const ioRef = useRef<IntersectionObserver | null>(null);
-  const stateRef = useRef({ mounted: false, paused: false, reducedMotion: false, rafId: null as number | null });
-  const colorsRef = useRef(colors);
-  colorsRef.current = colors;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d", { alpha: true });
-    if (!ctx) return;
-
-    const s = stateRef.current;
-    s.mounted = true;
-    s.paused = false;
-
-    let width = 0;
-    let height = 0;
-    let particles: Particle[] = [];
-    let staticDirty = true;
-
-    const { fov, perspectiveDistance, depthRange } = deriveProjection(depth);
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const syncReducedMotion = () => { s.reducedMotion = mq.matches; };
-    syncReducedMotion();
-
-    const draw = (p: Particle) => {
-      const r = Math.min(2, Math.max(1, p.size * p.projectedScale));
-      if (r <= 0) return;
-      ctx.beginPath();
-      ctx.globalAlpha = p.opacity;
-      ctx.fillStyle = colorsRef.current[p.colorIndex] ?? color;
-      ctx.arc(p.screenX, p.screenY, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    };
-
-    const staticFrame = () => {
-      ctx.clearRect(0, 0, width, height);
-      const cx = width / 2;
-      const cy = height / 2;
-      for (const p of particles) {
-        const denom = Math.max(1, fov + perspectiveDistance);
-        const scale = fov / denom;
-        p.screenX = cx + Math.cos(p.angle) * p.radius * scale;
-        p.screenY = cy + p.y * scale;
-        p.projectedScale = scale;
-        draw(p);
-      }
-    };
-
-    const tick = () => {
-      if (!s.mounted) return;
-      if (s.paused) { s.rafId = requestAnimationFrame(tick); return; }
-      if (s.reducedMotion) {
-        if (staticDirty) { staticDirty = false; staticFrame(); }
-        s.rafId = requestAnimationFrame(tick);
-        return;
-      }
-      staticDirty = true;
-      ctx.clearRect(0, 0, width, height);
-      const cx = width / 2;
-      const cy = height / 2;
-
-      for (const p of particles) {
-        p.angle += p.angularSpeed;
-        p.y -= drift;
-        if (p.y < -height) {
-          p.y = height;
-          p.radius = Math.random() * Math.max(width, height) * SPREAD_FACTOR;
-        } else if (p.y > height) {
-          p.y = -height;
-          p.radius = Math.random() * Math.max(width, height) * SPREAD_FACTOR;
-        }
-        const denom = Math.max(1, fov + perspectiveDistance + Math.sin(p.angle) * depthRange);
-        const scale = fov / denom;
-        p.screenX = cx + Math.cos(p.angle) * p.radius * scale;
-        p.screenY = cy + p.y * scale;
-        p.projectedScale = scale;
-      }
-
-      for (const p of particles) draw(p);
-      s.rafId = requestAnimationFrame(tick);
-    };
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      width = Math.max(1, Math.round(rect.width));
-      height = Math.max(1, Math.round(rect.height));
-      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, MAX_DPR));
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-      const count = isMobile ? Math.round(quantity * 0.67) : quantity;
-      particles = Array.from({ length: Math.max(0, count) }, () => spawnParticle(width, height, size, opacity, colorsRef.current));
-      staticDirty = true;
-    };
-
-    const onVisibilityChange = () => { s.paused = document.hidden; };
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
-    if (ro) ro.observe(canvas);
-    else window.addEventListener("resize", resize);
-
-    if (typeof IntersectionObserver !== "undefined") {
-      ioRef.current = new IntersectionObserver(([entry]) => { if (entry) s.paused = document.hidden || !entry.isIntersecting; }, { threshold: 0 });
-      ioRef.current.observe(canvas);
-    }
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    mq.addEventListener("change", syncReducedMotion);
-
-    resize();
-    s.rafId = requestAnimationFrame(tick);
-
-    return () => {
-      s.mounted = false;
-      if (s.rafId !== null) { cancelAnimationFrame(s.rafId); s.rafId = null; }
-      ro?.disconnect();
-      if (!ro) window.removeEventListener("resize", resize);
-      ioRef.current?.disconnect();
-      ioRef.current = null;
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      mq.removeEventListener("change", syncReducedMotion);
-    };
-  }, [quantity, size, opacity, drift, depth]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 h-full w-full ${className || ''}`}
-      style={style}
-      {...canvasProps}
-    />
-  );
-}
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
 
 export default function App() {
   const lenis = useSmoothScroll();
+  const location = useLocation();
+  const excludeAtmosphere =
+    location.pathname.startsWith('/review') || location.pathname.startsWith('/studio');
 
   useEffect(() => {
     const prefetchRoutes = () => {
@@ -256,22 +58,46 @@ export default function App() {
   }, []);
 
   return (
-    <Routes>
-      <Route path="/" element={<AppView route="home" />} />
-      <Route path="/guidelines" element={<AppView route="guidelines" />} />
-      <Route path="/review" element={<AppView route="review" />} />
-      <Route
-        path="/editions"
-        element={
-          <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
-            <EditionsPage lenis={lenis} />
-          </Suspense>
-        }
-      />
-      <Route path="/studio" element={<Navigate to="/review" replace />} />
-      <Route path="/studio/" element={<Navigate to="/review" replace />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <>
+      {!excludeAtmosphere && (
+        <>
+          <EditorialAtmosphere />
+          {location.pathname !== '/' && <SeasonalAmbience />}
+        </>
+      )}
+      <Routes>
+        <Route path="/" element={<AppView route="home" />} />
+        <Route path="/guidelines" element={<AppView route="guidelines" />} />
+        <Route path="/review" element={<AppView route="review" />} />
+        <Route
+          path="/editions"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+              <EditionsPage lenis={lenis} />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/privacy"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+              <PrivacyPolicyPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/terms"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+              <TermsPage />
+            </Suspense>
+          }
+        />
+        <Route path="/studio" element={<Navigate to="/review" replace />} />
+        <Route path="/studio/" element={<Navigate to="/review" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   );
 }
 
@@ -1167,6 +993,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const [openSubmissionPortal, setOpenSubmissionPortal] = useState(shouldOpenSubmissionOnMount);
   const [creatorPassOpen, setCreatorPassOpen] = useState(false);
   const [creatorChargeRatio, setCreatorChargeRatio] = useState(0);
+  const { enabled: ambienceEnabled, toggle: toggleAmbience } = useSeasonalAmbiencePreference();
   const creatorHoldTimerRef = useRef<number | null>(null);
   const creatorHoldFrameRef = useRef<number | null>(null);
   const isOverlayOpen = menuOpen || announcementsOpen || teamOpen || openSubmissionPortal || creatorPassOpen;
@@ -1475,6 +1302,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
 
   return (
     <>
+      <SeasonalAmbience introActive={!hasEntered} />
       <div
         style={{
           margin: 0,
@@ -1488,24 +1316,40 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           position: 'relative',
           overflowX: 'clip',
           isolation: 'isolate',
+          maxWidth: '100%',
+          minWidth: 0,
           transition: 'background-color 0.4s ease, color 0.4s ease',
           display: openSubmissionPortal ? 'none' : 'flex'
         }}
       >
         <style>{`
           * { box-sizing: border-box; }
-          html, body {
+          html {
             margin: 0 !important; 
             padding: 0 !important; 
             width: 100% !important; 
             max-width: none !important; 
-            overflow-x: clip !important; 
+            overflow-x: clip;
+            overflow-y: auto;
             height: auto !important;
             min-height: 100% !important;
             overscroll-behavior-y: none;
             background: ${isDarkMode ? '#070B19' : '#FAF9F5'} !important;
           }
+          body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            overflow: visible;
+            height: auto !important;
+            min-height: 100% !important;
+            background: ${isDarkMode ? '#070B19' : '#FAF9F5'} !important;
+          }
           #root {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
             min-height: 100vh;
             min-height: 100svh;
             background: ${isDarkMode ? '#070B19' : '#FAF9F5'} !important;
@@ -1711,7 +1555,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
 
           .glass-icon-btn {
             background: ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.7)'}; backdrop-filter: blur(12px); border: 1.5px solid rgba(212, 175, 55, 0.45);
-            cursor: pointer; width: 44px; height: 44px; display: flex; flex-direction: column; justify-content: center;
+            cursor: pointer; width: 38px; height: 38px; display: flex; flex-direction: column; justify-content: center;
             align-items: center; gap: 5px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05), inset 0 2px 4px rgba(255,255,255,0.9);
             transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1); outline: none; flex-shrink: 0;
           }
@@ -1727,14 +1571,17 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           .hamburger-line:nth-child(2) { animation-delay: 0.4s; }
           .hamburger-line:nth-child(3) { animation-delay: 0.8s; }
 
-          .announcements-btn, .theme-toggle-btn {
+          .announcements-btn, .theme-toggle-btn, .ambience-toggle-btn {
             background: ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.7)'}; border: 1.5px solid rgba(212, 175, 55, 0.45); cursor: pointer; color: ${isDarkMode ? '#D4AF37' : '#1E3A5F'}; 
             transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1); display: flex; align-items: center; justify-content: center;
-            width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            width: 38px; height: 38px; padding: 0; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); flex-shrink: 0;
           }
-          .announcements-btn:hover, .theme-toggle-btn:hover { 
+          .announcements-btn:hover, .theme-toggle-btn:hover, .ambience-toggle-btn:hover {
             background: rgba(139,30,36,0.1); border-color: #8B1E24; color: #8B1E24; transform: translateY(-3px) scale(1.05);
           }
+          .ambience-toggle-btn { position: relative; }
+          .ambience-toggle-btn.ambience-toggle-off { color: ${isDarkMode ? '#8B8D96' : '#78859A'}; opacity: 0.78; }
+          .ambience-toggle-slash { position: absolute; width: 20px; height: 1.5px; border-radius: 999px; background: currentColor; transform: rotate(-45deg); }
 
           .floating-action-dock {
             position: fixed;
@@ -1861,8 +1708,8 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
             .header-separator { height: 26px; margin: 0 4px; }
             .sanrachna-logo-wrapper { height: 32px; width: 42px; }
             
-            .nav-container { gap: 8px; flex-shrink: 0; }
-            .glass-icon-btn, .announcements-btn, .theme-toggle-btn { width: 34px; height: 34px; }
+            .nav-container { gap: 6px; flex-shrink: 0; }
+            .glass-icon-btn, .announcements-btn, .theme-toggle-btn, .ambience-toggle-btn { width: 32px; height: 32px; }
             .floating-action-dock { top: 16px; right: 16px; padding: 6px 10px; gap: 8px; }
             
             .page-section { padding: 52px 20px; }
@@ -2125,19 +1972,6 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
         <div style={{ opacity: contentOpacity, position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', width: '100%', backgroundColor: themeBg }}>
           
           <div className="app-background-layers" aria-hidden="true">
-            {hasEntered && (
-              <Floating3DParticles
-                colors={isDarkMode
-                  ? ['#D4AF37', '#C46A72', '#D3A050', '#E9E0CC']
-                  : ['#B08A3E', '#8B3A3A', '#A66A20', '#233862']}
-                quantity={9}
-                size={1.4}
-                opacity={0.21}
-                drift={0.12}
-                depth={0.7}
-                style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', zIndex: 0 }}
-              />
-            )}
             {hasEntered && !openSubmissionPortal && <ScrollInkThread active={true} />}
           </div>
 
@@ -2148,6 +1982,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
             reveal={(children) => children}
             liveTickerText={liveTickerText}
             setAnnouncementsOpen={setAnnouncementsOpen}
+            isDarkMode={isDarkMode}
           />
           <Navbar
             isDarkMode={isDarkMode}
@@ -2167,6 +2002,8 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
             themeText={themeText}
             themeSubText={themeSubText}
             showSidebar={false}
+            ambienceEnabled={ambienceEnabled}
+            toggleAmbience={toggleAmbience}
           />
 
           <main style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', boxSizing: 'border-box', position: 'relative', zIndex: 10 }}>
@@ -2178,6 +2015,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
               reveal={(children, delay = 0) => <Reveal delay={delay} margin="0px 0px -40px 0px">{children}</Reveal>}
               liveTickerText={liveTickerText}
               setAnnouncementsOpen={setAnnouncementsOpen}
+              isDarkMode={isDarkMode}
             />
 
             <AboutSection
@@ -2187,6 +2025,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
               objectivesCarousel={<Objectives3DCarousel items={objectivesList} />}
             />
 
+            <EditorialHairline />
             <section id="submissions" className="page-section">
               <SectionHeading kicker="Publication Standards" title="Guidelines & Ethics" align="left" isDark={isDarkMode} />
               <Reveal>
@@ -2301,6 +2140,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
               </div>
             </section>
 
+            <EditorialHairline />
             <section id="submission-portal" className="page-section portal-section-wrap">
               <SectionHeading kicker="Send Your Work" title="Submission Portal" align="right" isDark={isDarkMode} />
               <Reveal delay={100}>
@@ -2325,11 +2165,13 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
               </Reveal>
             </section>
 
+            <EditorialHairline />
             <section id="faq" className="page-section">
               <SectionHeading kicker="Common Queries" title="Frequently Asked Questions" align="left" isDark={isDarkMode} />
               <FAQAccordion faqs={faqs} />
             </section>
 
+            <EditorialHairline />
             <section id="contact" className="page-section" style={{ paddingBottom: '56px' }}>
               <SectionHeading kicker="Connect & Collaborate" title="Get in Touch with Us!" align="right" isDark={isDarkMode} />
               <Reveal delay={120}>
@@ -2374,6 +2216,8 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           themeText={themeText}
           themeSubText={themeSubText}
           showHeader={false}
+          ambienceEnabled={ambienceEnabled}
+          toggleAmbience={toggleAmbience}
         />
 
         <TeamSpotlightSection

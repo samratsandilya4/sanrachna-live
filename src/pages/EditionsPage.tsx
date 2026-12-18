@@ -27,11 +27,12 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { lockSmoothScroll, unlockSmoothScroll } from '../hooks/useSmoothScroll';
 import { prefetchGuidelinesPage, prefetchSubmissionPage } from '../lib/routePrefetch';
 import { isSafeExternalResourceUrl } from '../lib/utils';
+import { EditorialHairline } from '../components/EditorialAtmosphere';
 import './EditionsPage.css';
 
 interface EditionPublication {
@@ -155,108 +156,6 @@ function readReaderResume(): ReaderResume | null {
 function getThemeFromEvent(event: Event): boolean | null {
   const detail = (event as CustomEvent<{ isDarkMode?: unknown }>).detail;
   return typeof detail?.isDarkMode === 'boolean' ? detail.isDarkMode : null;
-}
-
-function AmbientInkCanvas({ isDarkMode, paused }: { isDarkMode: boolean; paused: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext('2d', { alpha: true });
-    if (!canvas || !context || paused) return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const pointer = { x: 0.5, y: 0.5, active: false };
-    const tilt = { x: 0, y: 0 };
-    let width = 1;
-    let height = 1;
-    let frameId = 0;
-    let particles: Array<{ x: number; y: number; vx: number; vy: number; radius: number; opacity: number; tone: number }> = [];
-    const tones = isDarkMode
-      ? ['#D4AF37', '#C46A72', '#D3A050', '#E9E0CC']
-      : ['#B08A3E', '#8B3A3A', '#A66A20', '#233862'];
-
-    const paint = (time: number) => {
-      context.clearRect(0, 0, width, height);
-      const pointerX = pointer.active ? (pointer.x - 0.5) * width * 0.02 : 0;
-      const pointerY = pointer.active ? (pointer.y - 0.5) * height * 0.02 : 0;
-      particles.forEach((particle) => {
-        if (!reducedMotion) {
-          particle.x += particle.vx;
-          particle.y += particle.vy;
-          if (particle.x < -particle.radius) particle.x = width + particle.radius;
-          if (particle.x > width + particle.radius) particle.x = -particle.radius;
-          if (particle.y < -particle.radius) particle.y = height + particle.radius;
-          if (particle.y > height + particle.radius) particle.y = -particle.radius;
-        }
-        const drift = Math.sin(time * 0.00006 + particle.tone) * 1.5;
-        const x = particle.x + pointerX + tilt.x * 3;
-        const y = particle.y + pointerY + tilt.y * 3 + drift;
-        context.globalAlpha = particle.opacity;
-        context.fillStyle = tones[particle.tone];
-        context.beginPath();
-        context.arc(x, y, particle.radius, 0, Math.PI * 2);
-        context.fill();
-      });
-      context.globalAlpha = 1;
-      if (!reducedMotion && !document.hidden) frameId = window.requestAnimationFrame(paint);
-    };
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      width = Math.max(1, rect.width);
-      height = Math.max(1, rect.height);
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = window.matchMedia('(max-width: 767px)').matches ? 6 : 9;
-      particles = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.04,
-        vy: (Math.random() - 0.5) * 0.03,
-        radius: 1 + Math.random(),
-        opacity: 0.14 + Math.random() * 0.14,
-        tone: Math.floor(Math.random() * tones.length),
-      }));
-      paint(0);
-    };
-
-    const handlePointerMove = (event: globalThis.PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      pointer.x = (event.clientX - rect.left) / Math.max(1, rect.width);
-      pointer.y = (event.clientY - rect.top) / Math.max(1, rect.height);
-      pointer.active = true;
-      if (reducedMotion) paint(0);
-    };
-    const handlePointerLeave = () => { pointer.active = false; };
-    const handleOrientation = (event: DeviceOrientationEvent) => {
-      tilt.x = Math.max(-1, Math.min(1, (event.gamma ?? 0) / 45));
-      tilt.y = Math.max(-1, Math.min(1, (event.beta ?? 0) / 60));
-    };
-    const handleVisibility = () => {
-      if (document.hidden) window.cancelAnimationFrame(frameId);
-      else if (!reducedMotion) frameId = window.requestAnimationFrame(paint);
-    };
-
-    resize();
-    window.addEventListener('resize', resize);
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    window.addEventListener('pointerleave', handlePointerLeave);
-    window.addEventListener('deviceorientation', handleOrientation, { passive: true });
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerleave', handlePointerLeave);
-      window.removeEventListener('deviceorientation', handleOrientation);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [isDarkMode, paused]);
-
-  return <canvas ref={canvasRef} className="edition-ink-canvas" aria-hidden="true" />;
 }
 
 export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
@@ -717,16 +616,6 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
       onPointerMove={handleMagneticMove}
       onPointerOut={handleMagneticLeave}
     >
-      <div className="edition-background-layers" aria-hidden="true">
-        <AmbientInkCanvas isDarkMode={isDarkMode} paused={readerOpen} />
-        <svg className="edition-film-grain">
-          <filter id="edition-grain-filter">
-            <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
-          </filter>
-          <rect width="100%" height="100%" filter="url(#edition-grain-filter)" />
-        </svg>
-      </div>
-
       <nav
         className={`edition-top-pill ${dockVisible && !isMobile ? 'is-docked' : ''} ${dockVisible && isMobile ? 'is-mobile-hidden' : ''}`}
         aria-label="Edition navigation"
@@ -816,6 +705,7 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
           </figure>
         </section>
 
+        <EditorialHairline />
         <section className="edition-press-band" aria-labelledby="press-band-title">
           <div className="edition-press-inner">
             <div className="edition-press-note">
@@ -896,6 +786,7 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
           </div>
         </section>
 
+        <EditorialHairline />
         <section className="edition-chapters-section" id="edition-chapters" ref={chapterRef} aria-labelledby="chapters-title">
           <div className="edition-chapters-inner">
             <div className="edition-chapters-heading" data-reveal="">
@@ -986,6 +877,10 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
           </div>
           <div className="edition-footer-bottom">
             <span>© 2026 SANRACHNA. ALL RIGHTS RESERVED.</span>
+            <nav className="edition-footer-legal" aria-label="Legal links">
+              <Link to="/privacy">Privacy Policy</Link>
+              <Link to="/terms">Terms &amp; Conditions</Link>
+            </nav>
             <span className="edition-footer-wordmark" aria-label="Sanrachna">संRACHNA</span>
           </div>
         </div>

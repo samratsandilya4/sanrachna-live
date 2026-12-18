@@ -3,16 +3,32 @@
   scroll-margin-top: 24px;
 }
 
-html,
-body {
+html {
+  width: 100%;
+  max-width: 100%;
   height: auto;
   min-height: 100%;
+  min-width: 0;
   overflow-x: clip;
+  overflow-y: auto;
   overscroll-behavior-y: none;
   background: #FAF9F5;
 }
 
+body {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  min-height: 100%;
+  min-width: 0;
+  overflow: visible;
+  background: #FAF9F5;
+}
+
 #root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 100vh;
   min-height: 100svh;
   background: #FAF9F5;
@@ -63,6 +79,52 @@ body {
 .page-section h3,
 .page-section p {
   text-wrap: pretty;
+}
+
+.hero-editorial-section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+}
+
+.hero-editorial-content {
+  position: relative;
+  z-index: 1;
+}
+
+.editorial-board-backdrop {
+  padding: 12px;
+}
+
+.editorial-board-modal {
+  height: 92dvh;
+  max-height: 92dvh;
+}
+
+.editorial-board-scroll,
+.editorial-board-filters {
+  scrollbar-width: thin;
+}
+
+.editorial-board-filters::-webkit-scrollbar {
+  height: 4px;
+}
+
+.editorial-board-filters::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(139, 30, 36, 0.3);
+}
+
+@media (max-width: 767px) {
+  .editorial-board-backdrop {
+    padding: 8px;
+  }
+
+  .editorial-board-modal {
+    height: 94dvh;
+    max-height: 94dvh;
+  }
 }
 
 #about,

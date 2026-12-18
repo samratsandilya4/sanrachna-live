@@ -1,4 +1,5 @@
 import { prefetchSubmissionPage } from '../../lib/routePrefetch';
+import { Link } from 'react-router-dom';
 
 interface FooterProps {
   isDarkMode: boolean;
@@ -37,6 +38,9 @@ export default function Footer({
         .theme-footer-right { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 8px; }
         .theme-footer-link { background: transparent; border: none; padding: 4px 0; font-size: 15px; font-weight: 600; color: ${isDarkMode ? '#D4D4D8' : '#3F3F46'}; cursor: pointer; transition: all 0.25s ease; font-family: 'Plus Jakarta Sans', sans-serif; text-decoration: none; }
         .theme-footer-link:hover { color: #D4AF37; transform: translateX(-4px); }
+        .theme-footer-legal { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+        .theme-footer-legal a { color: ${isDarkMode ? '#D4AF37' : '#7A5A18'}; font-size: 12px; font-weight: 600; text-decoration: none; text-underline-offset: 4px; }
+        .theme-footer-legal a:hover { text-decoration: underline; }
         @keyframes pulseCta { 0%, 100% { transform: translateY(0); box-shadow: 0 8px 25px rgba(212, 175, 55, 0.2); } 50% { transform: translateY(-4px); box-shadow: 0 16px 35px rgba(212, 175, 55, 0.4); } }
         .footer-cta-pulse { animation: pulseCta 4s ease-in-out infinite; }
         @media (max-width: 768px) {
@@ -106,6 +110,10 @@ export default function Footer({
       <div style={{ position: 'relative', background: isDarkMode ? '#03050B' : 'rgba(235, 224, 208, 0.95)', borderTop: '1px solid rgba(212, 175, 55, 0.25)', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', fontSize: '13px', fontWeight: 600, color: isDarkMode ? '#A1A1AA' : '#1E3A5F' }}>
         <div style={{ position: 'relative', zIndex: 3, maxWidth: '1280px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div>© 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong>, Government Engineering College, Godda.</div>
+          <nav className="theme-footer-legal" aria-label="Legal links">
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/terms">Terms &amp; Conditions</Link>
+          </nav>
           <button aria-label="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="liquid-glass-btn" style={{ padding: '8px 22px', fontSize: '12px', background: isDarkMode ? 'rgba(255,255,255,0.1)' : '#FAF9F5', borderColor: '#D4AF37', color: isDarkMode ? '#FAF9F5' : '#1E3A5F' }}>Back to Top ↑</button>
         </div>
       </div>

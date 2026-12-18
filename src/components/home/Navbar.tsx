@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import {
   prefetchEditionsPage,
   prefetchGuidelinesPage,
@@ -25,6 +26,8 @@ interface NavbarProps {
   themeSubText: string;
   showHeader?: boolean;
   showSidebar?: boolean;
+  ambienceEnabled: boolean;
+  toggleAmbience: () => void;
 }
 
 export default function Navbar({
@@ -46,6 +49,8 @@ export default function Navbar({
   themeSubText,
   showHeader = true,
   showSidebar = true,
+  ambienceEnabled,
+  toggleAmbience,
 }: NavbarProps) {
   const navigate = useNavigate();
 
@@ -75,6 +80,17 @@ export default function Navbar({
           </div>
         </div>
         <div className="nav-container">
+          <button
+            type="button"
+            aria-label="Toggle seasonal ambience"
+            aria-pressed={ambienceEnabled}
+            onClick={toggleAmbience}
+            className={`ambience-toggle-btn${ambienceEnabled ? '' : ' ambience-toggle-off'}`}
+            title={ambienceEnabled ? 'Turn seasonal ambience off' : 'Turn seasonal ambience on'}
+          >
+            <Sparkles size={18} strokeWidth={1.8} aria-hidden="true" />
+            {!ambienceEnabled && <span className="ambience-toggle-slash" aria-hidden="true" />}
+          </button>
           <button aria-label={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'} onClick={toggleTheme} className="theme-toggle-btn" title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}>{themeIcon}</button>
           <button aria-label="Open Announcements" onClick={() => setAnnouncementsOpen(true)} className="announcements-btn" title="Announcements">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ overflow: 'visible' }}>

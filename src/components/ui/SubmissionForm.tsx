@@ -152,109 +152,6 @@ const copyTextReliable = async (text: string): Promise<boolean> => {
   }
 };
 
-// ===========================================================================
-// LIVE AMBIENT GOLDEN EMBERS CANVAS
-// ===========================================================================
-const PortalEmbers = () => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (mq.matches) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let rafId = 0;
-    let width = 0;
-    let height = 0;
-
-    interface Ember {
-      x: number;
-      y: number;
-      r: number;
-      vy: number;
-      vx: number;
-      alpha: number;
-      phase: number;
-      tone: number;
-    }
-
-    let embers: Ember[] = [];
-    const palette = ['#D4AF37', '#B75C64', '#C4934B', '#E9E0CC'];
-
-    const init = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const count = width < 768 ? 6 : 9;
-      embers = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: 1 + Math.random(),
-        vy: 0.015 + Math.random() * 0.035,
-        vx: (Math.random() - 0.5) * 0.04,
-        alpha: 0.14 + Math.random() * 0.14,
-        phase: Math.random() * Math.PI * 2,
-        tone: Math.floor(Math.random() * palette.length),
-      }));
-    };
-
-    const tick = () => {
-      if (document.hidden) {
-        rafId = requestAnimationFrame(tick);
-        return;
-      }
-      ctx.clearRect(0, 0, width, height);
-
-      for (const p of embers) {
-        p.phase += 0.004;
-        p.y -= p.vy;
-        p.x += p.vx + Math.sin(p.phase) * 0.03;
-
-        if (p.y < -10) {
-          p.y = height + 10;
-          p.x = Math.random() * width;
-        }
-        if (p.x < -10) p.x = width + 10;
-        if (p.x > width + 10) p.x = -10;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = palette[p.tone];
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    init();
-    window.addEventListener('resize', init);
-    rafId = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', init);
-    };
-  }, []);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="sn-embers-canvas no-print"
-    />
-  );
-};
-
 export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   // Submissions Closed State (synced via localStorage + optional portal_settings)
   const [submissionsClosed, setSubmissionsClosed] = useState<boolean>(() => {
@@ -830,8 +727,6 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     <div className="sn-portal-shell">
       {/* LIVE ANIMATED ATMOSPHERE */}
       <div className="sn-aurora-bg no-print" aria-hidden="true" />
-      <PortalEmbers />
-      <div className="sn-grain-overlay no-print" aria-hidden="true" />
 
       {/* ================================================================= */}
       {/* CLOSED PORTAL LUXURY NOTICE (WHEN TOGGLED CLOSED IN STUDIO)       */}
@@ -2110,24 +2005,6 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
         @keyframes snAuroraDrift {
           0% { transform: translate3d(0%, 0%, 0) scale(1); }
           100% { transform: translate3d(-2.5%, 2%, 0) scale(1.06); }
-        }
-
-        .sn-embers-canvas {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          z-index: 1;
-          pointer-events: none;
-        }
-
-        .sn-grain-overlay {
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-          z-index: 1;
-          opacity: 0.04;
-          background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
 
         /* CLOSED NOTICE CARD */
@@ -3764,9 +3641,6 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
         }
 
         @media (max-width: 767px), (pointer: coarse) {
-          .sn-grain-overlay {
-            display: none;
-          }
           .sn-aurora-bg {
             animation: none;
           }
