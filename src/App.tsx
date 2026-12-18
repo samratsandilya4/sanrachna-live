@@ -9,7 +9,7 @@ import TeamSpotlightSection from './components/home/TeamSpotlightSection';
 import Footer from './components/home/Footer';
 import ScrollInkThread from './components/home/ScrollInkThread';
 import NotFoundPage from './components/NotFoundPage';
-import useSmoothScroll from './hooks/useSmoothScroll';
+import useSmoothScroll, { dispatchScrollLock } from './hooks/useSmoothScroll';
 import {
   loadEditionsPage,
   loadGuidelinesPage,
@@ -1172,6 +1172,12 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const [creatorChargeRatio, setCreatorChargeRatio] = useState(0);
   const creatorHoldTimerRef = useRef<number | null>(null);
   const creatorHoldFrameRef = useRef<number | null>(null);
+  const isOverlayOpen = menuOpen || announcementsOpen || teamOpen || creatorPassOpen;
+
+  useEffect(() => {
+    dispatchScrollLock(isOverlayOpen);
+    return () => dispatchScrollLock(false);
+  }, [isOverlayOpen]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
@@ -2383,12 +2389,12 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
 
         {/* ANNOUNCEMENTS MODAL */}
         {announcementsOpen && (
-          <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(8px)', zIndex: 150, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', boxSizing: 'border-box' }} onClick={() => setAnnouncementsOpen(false)}>
-            <div className="glass-modal" style={{ width: '100%', maxWidth: '800px', maxHeight: '85vh', padding: 'clamp(28px, 4vw, 48px)', boxSizing: 'border-box', overflowY: 'auto', position: 'relative', background: isDarkMode ? '#0F172A' : '#FAF9F5', borderColor: isDarkMode ? 'rgba(250, 249, 245, 0.16)' : 'rgba(21, 34, 56, 0.14)', color: themeText, boxShadow: isDarkMode ? '0 18px 48px rgba(0, 0, 0, 0.4)' : '0 18px 48px rgba(21, 34, 56, 0.12)' }} onClick={(e) => e.stopPropagation()}>
+          <div data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch style={{ position: 'fixed', inset: 0, width: '100%', height: '100dvh', backgroundColor: 'rgba(17, 24, 39, 0.5)', backdropFilter: 'blur(8px)', zIndex: 150, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', boxSizing: 'border-box', overscrollBehavior: 'contain' }} onClick={() => setAnnouncementsOpen(false)}>
+            <div className="glass-modal" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch style={{ width: '100%', maxWidth: '800px', maxHeight: '88dvh', padding: 'clamp(28px, 4vw, 48px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', background: isDarkMode ? '#0F172A' : '#FAF9F5', borderColor: isDarkMode ? 'rgba(250, 249, 245, 0.16)' : 'rgba(21, 34, 56, 0.14)', color: themeText, boxShadow: isDarkMode ? '0 18px 48px rgba(0, 0, 0, 0.4)' : '0 18px 48px rgba(21, 34, 56, 0.12)' }} onClick={(e) => e.stopPropagation()}>
               <button aria-label="Close Announcements Modal" onClick={() => setAnnouncementsOpen(false)} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
               <div style={{ fontSize: '11px', fontWeight: 700, color: isDarkMode ? '#D4AF37' : '#8B1E24', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '8px' }}>Official Notice Board</div>
               <h2 className="elegant-heading" style={{ fontSize: '28px', margin: '0 0 24px 0', color: themeText }}>Announcements & Updates</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', fontSize: '15px', color: themeSubText, lineHeight: 1.7 }}>
+              <div data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column', gap: '20px', fontSize: '15px', color: themeSubText, lineHeight: 1.7 }}>
                 {liveBoardNotices.length > 0 ? (
                   liveBoardNotices.map((item) => (
                     <div

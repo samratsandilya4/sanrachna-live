@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
+import { dispatchScrollLock } from '../../hooks/useSmoothScroll';
 
 const SubmissionFilesPreview = React.lazy(() =>
   import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
@@ -283,6 +284,11 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   const [recoverEmail, setRecoverEmail] = useState('');
   const [recoverPhone, setRecoverPhone] = useState('');
   const [recoveredList, setRecoveredList] = useState<TrackedEntry[]>([]);
+
+  useEffect(() => {
+    dispatchScrollLock(showTrackModal);
+    return () => dispatchScrollLock(false);
+  }, [showTrackModal]);
 
   // Recent IDs saved locally on this device
   const [recentRefs, setRecentRefs] = useState<RecentRef[]>(() => {
@@ -1796,8 +1802,8 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
       {/* TRACK STATUS + FORGOT ID MODAL WITH LIVE MULTI-STAGE TIMELINE     */}
       {/* ================================================================= */}
       {showTrackModal && (
-        <div className="sn-track-overlay no-print" onClick={() => setShowTrackModal(false)}>
-          <div className="sn-track-sheet sn-fade-in" onClick={(e) => e.stopPropagation()}>
+        <div className="sn-track-overlay no-print" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch onClick={() => setShowTrackModal(false)}>
+          <div className="sn-track-sheet sn-fade-in" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch onClick={(e) => e.stopPropagation()}>
             <div className="sn-panel-rim" />
             <div className="sn-track-top">
               <div className="sn-edition-pill">EDITORIAL TRACKER</div>

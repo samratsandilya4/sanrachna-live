@@ -917,6 +917,7 @@
   backdrop-filter: blur(15px);
   -webkit-backdrop-filter: blur(15px);
   animation: edition-modal-in 350ms ease both;
+  overscroll-behavior: contain;
 }
 
 .edition-manifesto-sheet,
@@ -931,6 +932,11 @@
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   animation: edition-sheet-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .edition-manifesto-sheet h2,

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { prefetchSubmissionPage } from './lib/routePrefetch';
+import { dispatchScrollLock } from './hooks/useSmoothScroll';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1966,6 +1967,12 @@ export default function GuidelinesPage({
   const [themePulseTarget, setThemePulseTarget] = useState<'dark' | 'light'>(
     isDarkMode ? 'dark' : 'light'
   );
+
+  useEffect(() => {
+    const locked = activeModalCatId !== null;
+    dispatchScrollLock(locked);
+    return () => dispatchScrollLock(false);
+  }, [activeModalCatId]);
 
   const handleAnimatedThemeSwitch = () => {
     setThemePulseTarget(!isDarkMode ? 'dark' : 'light');
@@ -4080,6 +4087,9 @@ export default function GuidelinesPage({
         return (
           <div
             className="gp-modal-backdrop"
+            data-lenis-prevent
+            data-lenis-prevent-wheel
+            data-lenis-prevent-touch
             onClick={() => {
               setActiveModalCatId(null);
               setShowLockHint(false);
@@ -4093,16 +4103,22 @@ export default function GuidelinesPage({
               alignItems: 'center',
               justifyContent: 'center',
               padding: '16px',
+              overscrollBehavior: 'contain',
             }}
           >
             <div
               className="gp-modal-sheet"
+              data-lenis-prevent
+              data-lenis-prevent-wheel
+              data-lenis-prevent-touch
               onClick={(e) => e.stopPropagation()}
               style={{
                 width: '100%',
                 maxWidth: '940px',
-                maxHeight: '90vh',
+                maxHeight: '88dvh',
                 overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                WebkitOverflowScrolling: 'touch',
                 borderRadius: '30px',
                 padding: 'clamp(20px, 4vw, 38px)',
                 background: isDarkMode

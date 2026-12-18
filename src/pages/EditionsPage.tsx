@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { dispatchScrollLock } from '../hooks/useSmoothScroll';
 import { prefetchGuidelinesPage, prefetchSubmissionPage } from '../lib/routePrefetch';
 import { isSafeExternalResourceUrl } from '../lib/utils';
 import './EditionsPage.css';
@@ -297,6 +298,7 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   const editionCoverUrl = isSafeExternalResourceUrl(publication.coverUrl) ? publication.coverUrl.trim() : '';
   const posterSrc = editionCoverUrl || DEFAULT_POSTER_SRC;
   const isPublished = publication.published && Boolean(readerUrl && downloadUrl);
+  const isOverlayOpen = waitlistOpen || readerOpen || manifestoOpen;
 
   const updatePublication = useCallback((data: Record<string, unknown> | null) => {
     if (!data) {
@@ -481,12 +483,9 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   }, []);
 
   useEffect(() => {
-    if (!waitlistOpen && !readerOpen && !manifestoOpen) {
-      lenis?.start();
-      return;
-    }
-    lenis?.stop();
-  }, [lenis, waitlistOpen, readerOpen, manifestoOpen]);
+    dispatchScrollLock(isOverlayOpen);
+    return () => dispatchScrollLock(false);
+  }, [isOverlayOpen]);
 
   useEffect(() => {
     if (!readerOpen) return;
@@ -985,8 +984,8 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
       </footer>
 
       {manifestoOpen && (
-        <div className="edition-modal-scrim" onClick={() => setManifestoOpen(false)}>
-          <section className="edition-manifesto-sheet" role="dialog" aria-modal="true" aria-labelledby="manifesto-title" onClick={(event) => event.stopPropagation()}>
+        <div className="edition-modal-scrim" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch onClick={() => setManifestoOpen(false)}>
+          <section className="edition-manifesto-sheet" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch role="dialog" aria-modal="true" aria-labelledby="manifesto-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="edition-modal-close" onClick={() => setManifestoOpen(false)} aria-label="Close pressroom manifesto"><X size={18} /></button>
             <p className="edition-kicker">THE PRESSROOM OPENS <span>•</span> VOLUME 01</p>
             <h2 id="manifesto-title">Before Anything Else,<br /><em>The Zero.</em></h2>
@@ -1003,8 +1002,8 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
       )}
 
       {waitlistOpen && (
-        <div className="edition-modal-scrim" onClick={() => setWaitlistOpen(false)}>
-          <section className="edition-waitlist-sheet" role="dialog" aria-modal="true" aria-labelledby="waitlist-title" onClick={(event) => event.stopPropagation()}>
+        <div className="edition-modal-scrim" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch onClick={() => setWaitlistOpen(false)}>
+          <section className="edition-waitlist-sheet" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch role="dialog" aria-modal="true" aria-labelledby="waitlist-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="edition-modal-close" onClick={() => setWaitlistOpen(false)} aria-label="Close waitlist"><X size={18} /></button>
             {waitlistSuccess ? (
               <div className="edition-success-stamp" role="status">
@@ -1034,9 +1033,12 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
       )}
 
       {readerOpen && readerUrl && (
-        <div className={`edition-reader-overlay ${focusDimmer ? 'is-dimmed' : ''}`} onClick={() => setReaderOpen(false)}>
+        <div className={`edition-reader-overlay ${focusDimmer ? 'is-dimmed' : ''}`} data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch onClick={() => setReaderOpen(false)}>
           <section
             className={`edition-reader edition-reader-${readerTone}`}
+            data-lenis-prevent
+            data-lenis-prevent-wheel
+            data-lenis-prevent-touch
             ref={readerRef}
             role="dialog"
             aria-modal="true"
