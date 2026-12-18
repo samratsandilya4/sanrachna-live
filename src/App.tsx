@@ -54,14 +54,6 @@ const MOBILE_BREAKPOINT = 768;
 const SPREAD_FACTOR = 1.2;
 const MAX_DPR = 2;
 
-function hexToRgba(hex: string, alpha: number) {
-  const clean = hex.replace("#", "").trim();
-  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
-  if (!/^[0-9a-f]{6}$/i.test(full)) return `rgba(139,92,246,${alpha})`;
-  const n = Number.parseInt(full, 16);
-  return `rgba(${(n >> 16) & 0xff},${(n >> 8) & 0xff},${n & 0xff},${alpha})`;
-}
-
 function deriveProjection(depth: number) {
   const t = Math.max(0, Math.min(1, depth));
   const fov = 800 - t * 600;
@@ -127,9 +119,11 @@ function Floating3DParticles({
       const r = Math.max(0, p.size * p.projectedScale);
       if (r <= 0) return;
       ctx.beginPath();
-      ctx.fillStyle = hexToRgba(colorRef.current, p.opacity);
+      ctx.globalAlpha = p.opacity;
+      ctx.fillStyle = colorRef.current;
       ctx.arc(p.screenX, p.screenY, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
     };
 
     const staticFrame = () => {
@@ -176,7 +170,6 @@ function Floating3DParticles({
         p.projectedScale = scale;
       }
 
-      particles.sort((a, b) => a.projectedScale - b.projectedScale);
       for (const p of particles) draw(p);
       s.rafId = requestAnimationFrame(tick);
     };
@@ -190,7 +183,7 @@ function Floating3DParticles({
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-      const count = isMobile ? Math.round(quantity * 0.2) : quantity;
+      const count = isMobile ? Math.round(quantity * 0.7) : quantity;
       particles = Array.from({ length: Math.max(0, count) }, () => spawnParticle(width, height, size, opacity));
       staticDirty = true;
     };
@@ -2130,13 +2123,13 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           <div className="app-background-layers" aria-hidden="true">
             {hasEntered && (
               <Floating3DParticles
-                color="#8B1E24"
-                quantity={150}
-                size={4}
-                opacity={0.3}
+                color={isDarkMode ? '#8B1E24' : '#8B5A18'}
+                quantity={220}
+                size={4.5}
+                opacity={0.38}
                 drift={0.6}
                 depth={0.7}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 0 }}
+                style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', zIndex: 0 }}
               />
             )}
             {hasEntered && !openSubmissionPortal && <ScrollInkThread active={true} />}
