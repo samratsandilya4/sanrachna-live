@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { prefetchSubmissionPage } from './lib/routePrefetch';
-import { dispatchScrollLock } from './hooks/useSmoothScroll';
+import { lockSmoothScroll, unlockSmoothScroll } from './hooks/useSmoothScroll';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1969,9 +1969,9 @@ export default function GuidelinesPage({
   );
 
   useEffect(() => {
-    const locked = activeModalCatId !== null;
-    dispatchScrollLock(locked);
-    return () => dispatchScrollLock(false);
+    if (activeModalCatId === null) return;
+    lockSmoothScroll();
+    return unlockSmoothScroll;
   }, [activeModalCatId]);
 
   const handleAnimatedThemeSwitch = () => {

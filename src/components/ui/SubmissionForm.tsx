@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
-import { dispatchScrollLock } from '../../hooks/useSmoothScroll';
+import { lockSmoothScroll, unlockSmoothScroll } from '../../hooks/useSmoothScroll';
 
 const SubmissionFilesPreview = React.lazy(() =>
   import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
@@ -286,8 +286,9 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   const [recoveredList, setRecoveredList] = useState<TrackedEntry[]>([]);
 
   useEffect(() => {
-    dispatchScrollLock(showTrackModal);
-    return () => dispatchScrollLock(false);
+    if (!showTrackModal) return;
+    lockSmoothScroll();
+    return unlockSmoothScroll;
   }, [showTrackModal]);
 
   // Recent IDs saved locally on this device

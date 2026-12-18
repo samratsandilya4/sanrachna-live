@@ -9,7 +9,7 @@ import TeamSpotlightSection from './components/home/TeamSpotlightSection';
 import Footer from './components/home/Footer';
 import ScrollInkThread from './components/home/ScrollInkThread';
 import NotFoundPage from './components/NotFoundPage';
-import useSmoothScroll, { dispatchScrollLock } from './hooks/useSmoothScroll';
+import useSmoothScroll, { lockSmoothScroll, unlockSmoothScroll } from './hooks/useSmoothScroll';
 import {
   loadEditionsPage,
   loadGuidelinesPage,
@@ -1172,11 +1172,12 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const [creatorChargeRatio, setCreatorChargeRatio] = useState(0);
   const creatorHoldTimerRef = useRef<number | null>(null);
   const creatorHoldFrameRef = useRef<number | null>(null);
-  const isOverlayOpen = menuOpen || announcementsOpen || teamOpen || creatorPassOpen;
+  const isOverlayOpen = menuOpen || announcementsOpen || teamOpen || openSubmissionPortal || creatorPassOpen;
 
   useEffect(() => {
-    dispatchScrollLock(isOverlayOpen);
-    return () => dispatchScrollLock(false);
+    if (!isOverlayOpen) return;
+    lockSmoothScroll();
+    return unlockSmoothScroll;
   }, [isOverlayOpen]);
 
   useEffect(() => {

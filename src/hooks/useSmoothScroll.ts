@@ -6,10 +6,34 @@ import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export const SCROLL_LOCK_EVENT = 'sanrachna:scroll-lock';
+let activeLenis: Lenis | null = null;
+let scrollLockCount = 0;
+let originalBodyPaddingRight = '';
 
-export function dispatchScrollLock(locked: boolean) {
-  window.dispatchEvent(new CustomEvent(SCROLL_LOCK_EVENT, { detail: { locked } }));
+export function lockSmoothScroll() {
+  scrollLockCount += 1;
+  if (scrollLockCount > 1) return;
+
+  const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+  const bodyPaddingRight = Number.parseFloat(getComputedStyle(document.body).paddingRight) || 0;
+  originalBodyPaddingRight = document.body.style.paddingRight;
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+  if (scrollbarWidth > 0) {
+    document.body.style.paddingRight = `${bodyPaddingRight + scrollbarWidth}px`;
+  }
+  activeLenis?.stop();
+}
+
+export function unlockSmoothScroll() {
+  if (scrollLockCount === 0) return;
+  scrollLockCount -= 1;
+  if (scrollLockCount > 0) return;
+
+  document.documentElement.style.overflow = '';
+  document.body.style.overflow = '';
+  document.body.style.paddingRight = originalBodyPaddingRight;
+  activeLenis?.start();
 }
 
 export default function useSmoothScroll(): Lenis | null {
@@ -21,51 +45,10 @@ export default function useSmoothScroll(): Lenis | null {
   useLayoutEffect(() => {
     const finePointer = window.matchMedia('(pointer: fine)');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let activeLenis: Lenis | null = null;
+    let ownedLenis: Lenis | null = null;
     let tickerCallback: ((time: number) => void) | null = null;
     let onLenisScroll: (() => void) | null = null;
     let previousScrollBehavior = '';
-    let scrollLocked = false;
-    let originalScrollStyles: {
-      htmlOverflow: string;
-      bodyOverflow: string;
-      bodyPaddingRight: string;
-    } | null = null;
-
-    const setScrollLocked = (locked: boolean) => {
-      if (scrollLocked === locked) return;
-      scrollLocked = locked;
-
-      if (locked) {
-        originalScrollStyles = {
-          htmlOverflow: document.documentElement.style.overflow,
-          bodyOverflow: document.body.style.overflow,
-          bodyPaddingRight: document.body.style.paddingRight,
-        };
-        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-        const bodyPaddingRight = Number.parseFloat(getComputedStyle(document.body).paddingRight) || 0;
-        document.documentElement.style.overflow = 'hidden';
-        document.body.style.overflow = 'hidden';
-        if (scrollbarWidth > 0) {
-          document.body.style.paddingRight = `${bodyPaddingRight + scrollbarWidth}px`;
-        }
-        activeLenis?.stop();
-        return;
-      }
-
-      if (originalScrollStyles) {
-        document.documentElement.style.overflow = originalScrollStyles.htmlOverflow;
-        document.body.style.overflow = originalScrollStyles.bodyOverflow;
-        document.body.style.paddingRight = originalScrollStyles.bodyPaddingRight;
-        originalScrollStyles = null;
-      }
-      activeLenis?.start();
-    };
-
-    const handleScrollLock = (event: Event) => {
-      const { detail } = event as CustomEvent<{ locked: boolean }>;
-      if (typeof detail?.locked === 'boolean') setScrollLocked(detail.locked);
-    };
 
     const clearLenisPageState = () => {
       const lenisClasses = [
@@ -78,26 +61,29 @@ export default function useSmoothScroll(): Lenis | null {
       ];
       document.documentElement.classList.remove(...lenisClasses);
       document.body.classList.remove(...lenisClasses);
-      if (document.documentElement.style.overflow === 'hidden') {
-        document.documentElement.style.removeProperty('overflow');
-      }
-      if (document.body.style.overflow === 'hidden') {
-        document.body.style.removeProperty('overflow');
+      if (scrollLockCount === 0) {
+        if (document.documentElement.style.overflow === 'hidden') {
+          document.documentElement.style.removeProperty('overflow');
+        }
+        if (document.body.style.overflow === 'hidden') {
+          document.body.style.removeProperty('overflow');
+        }
       }
     };
 
     const destroyLenis = () => {
-      if (activeLenis) {
+      if (ownedLenis) {
         if (tickerCallback) {
           gsap.ticker.remove(tickerCallback);
           tickerCallback = null;
         }
         if (onLenisScroll) {
-          activeLenis.off('scroll', onLenisScroll);
+          ownedLenis.off('scroll', onLenisScroll);
           onLenisScroll = null;
         }
-        activeLenis.destroy();
-        activeLenis = null;
+        ownedLenis.destroy();
+        if (activeLenis === ownedLenis) activeLenis = null;
+        ownedLenis = null;
         document.documentElement.style.scrollBehavior = previousScrollBehavior;
       }
       if (isScrollIsolatedRoute) clearLenisPageState();
@@ -121,9 +107,11 @@ export default function useSmoothScroll(): Lenis | null {
         duration: 1.05,
         smoothWheel: true,
         syncTouch: false,
+        prevent: (node) => Boolean(node.closest('[data-lenis-prevent], [role="dialog"], [aria-modal="true"]')),
       });
       activeLenis = instance;
-      if (scrollLocked) instance.stop();
+      ownedLenis = instance;
+      if (scrollLockCount > 0) instance.stop();
       previousScrollBehavior = document.documentElement.style.scrollBehavior;
       document.documentElement.style.scrollBehavior = 'auto';
       onLenisScroll = () => ScrollTrigger.update();
@@ -134,7 +122,6 @@ export default function useSmoothScroll(): Lenis | null {
       setLenis(instance);
     };
 
-    window.addEventListener(SCROLL_LOCK_EVENT, handleScrollLock);
     syncLenis();
     window.addEventListener('resize', syncLenis);
     finePointer.addEventListener('change', syncLenis);
@@ -144,8 +131,6 @@ export default function useSmoothScroll(): Lenis | null {
       window.removeEventListener('resize', syncLenis);
       finePointer.removeEventListener('change', syncLenis);
       reducedMotion.removeEventListener('change', syncLenis);
-      window.removeEventListener(SCROLL_LOCK_EVENT, handleScrollLock);
-      setScrollLocked(false);
       destroyLenis();
     };
   }, [isScrollIsolatedRoute]);

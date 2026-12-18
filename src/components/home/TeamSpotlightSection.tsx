@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { lockSmoothScroll, unlockSmoothScroll } from '../../hooks/useSmoothScroll';
 
 interface TeamGroup {
   id: string;
@@ -28,21 +30,30 @@ export default function TeamSpotlightSection({
   themeSubText,
   renderTeamStack,
 }: TeamSpotlightSectionProps) {
+  useEffect(() => {
+    if (!open) return;
+    lockSmoothScroll();
+    return unlockSmoothScroll;
+  }, [open]);
+
   if (!open) return null;
-  return (
+  return createPortal((
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Editorial Board and Committees"
       data-lenis-prevent
       data-lenis-prevent-wheel
       data-lenis-prevent-touch
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100dvh', backgroundColor: 'rgba(30, 15, 18, 0.55)', backdropFilter: 'blur(12px)', zIndex: 150, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', boxSizing: 'border-box', overscrollBehavior: 'contain' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', width: '100%', height: '100dvh', backgroundColor: 'rgba(30, 15, 18, 0.55)', backdropFilter: 'blur(12px)', padding: '20px', boxSizing: 'border-box', overscrollBehavior: 'contain' }}
       onClick={onClose}
     >
       <div
         className="glass-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Editorial Board and Committees"
-        style={{ width: '100%', maxWidth: '1120px', maxHeight: '88dvh', padding: 'clamp(24px, 4vw, 48px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}
+        data-lenis-prevent
+        data-lenis-prevent-wheel
+        data-lenis-prevent-touch
+        style={{ display: 'flex', flexDirection: 'column', maxHeight: '88dvh', width: '100%', maxWidth: '1120px', minHeight: 0, overflow: 'hidden', padding: 'clamp(24px, 4vw, 48px)', boxSizing: 'border-box', position: 'relative' }}
         onClick={(event) => event.stopPropagation()}
       >
         <button aria-label="Close Team Modal" onClick={onClose} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
@@ -69,11 +80,13 @@ export default function TeamSpotlightSection({
           data-lenis-prevent
           data-lenis-prevent-wheel
           data-lenis-prevent-touch
-          style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column', gap: '28px' }}
+          style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', display: 'flex', flexDirection: 'column', gap: '28px' }}
+          onWheel={(event) => event.stopPropagation()}
+          onTouchMove={(event) => event.stopPropagation()}
         >
           {filteredTeamGroups.map((group) => <React.Fragment key={group.id}>{renderTeamStack(group)}</React.Fragment>)}
         </div>
       </div>
     </div>
-  );
+  ), document.body);
 }

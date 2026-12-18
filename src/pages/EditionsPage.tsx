@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { dispatchScrollLock } from '../hooks/useSmoothScroll';
+import { lockSmoothScroll, unlockSmoothScroll } from '../hooks/useSmoothScroll';
 import { prefetchGuidelinesPage, prefetchSubmissionPage } from '../lib/routePrefetch';
 import { isSafeExternalResourceUrl } from '../lib/utils';
 import './EditionsPage.css';
@@ -483,8 +483,9 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   }, []);
 
   useEffect(() => {
-    dispatchScrollLock(isOverlayOpen);
-    return () => dispatchScrollLock(false);
+    if (!isOverlayOpen) return;
+    lockSmoothScroll();
+    return unlockSmoothScroll;
   }, [isOverlayOpen]);
 
   useEffect(() => {
