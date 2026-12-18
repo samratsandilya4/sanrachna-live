@@ -3734,6 +3734,7 @@ export default function GuidelinesPage({
           style={{
             position: 'relative',
             overflow: 'hidden',
+            isolation: 'isolate',
             background: isDarkMode
               ? 'linear-gradient(180deg, #070B19 0%, #0C1228 48%, #150B16 100%)'
               : 'linear-gradient(180deg, #FAF9F5 0%, #F3ECE2 55%, #E7D9C6 100%)',
@@ -3742,6 +3743,14 @@ export default function GuidelinesPage({
             paddingTop: '72px',
           }}
         >
+          {isDarkMode && <div className="footer-botanical-glow" aria-hidden="true" />}
+          <img
+            src="/footer-flower.png"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            className={`footer-botanical-flower ${isDarkMode ? 'footer-botanical-flower-dark' : 'footer-botanical-flower-light'}`}
+          />
           <div
             aria-hidden="true"
             style={{
@@ -4025,6 +4034,8 @@ export default function GuidelinesPage({
             <div
               className="gp-inner"
               style={{
+                position: 'relative',
+                zIndex: 2,
                 paddingTop: '6px',
                 paddingBottom: '26px',
                 display: 'flex',

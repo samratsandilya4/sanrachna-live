@@ -941,6 +941,14 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
       </main>
 
       <footer className="edition-footer">
+        <div className="footer-botanical-glow" aria-hidden="true" />
+        <img
+          src="/footer-flower.png"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="footer-botanical-flower footer-botanical-flower-dark"
+        />
         <div className="edition-footer-inner">
           <div className="edition-footer-top">
             <div className="edition-footer-brand">

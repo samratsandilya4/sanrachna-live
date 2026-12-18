@@ -28,6 +28,7 @@ export default function Footer({
         padding: '64px 0 0 0',
         margin: 0,
         zIndex: 10,
+        isolation: 'isolate',
       }}
     >
       <style>{`
@@ -45,6 +46,15 @@ export default function Footer({
           .theme-footer-link:hover { transform: translateY(-2px); }
         }
       `}</style>
+
+      {isDarkMode && <div className="footer-botanical-glow" aria-hidden="true" />}
+      <img
+        src="/footer-flower.png"
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        className={`footer-botanical-flower ${isDarkMode ? 'footer-botanical-flower-dark' : 'footer-botanical-flower-light'}`}
+      />
 
       <div className="theme-footer-grid">
         <div className="theme-footer-left">
@@ -93,8 +103,8 @@ export default function Footer({
         </div>
       </div>
 
-      <div style={{ background: isDarkMode ? '#03050B' : 'rgba(235, 224, 208, 0.95)', borderTop: '1px solid rgba(212, 175, 55, 0.25)', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', fontSize: '13px', fontWeight: 600, color: isDarkMode ? '#A1A1AA' : '#1E3A5F' }}>
-        <div style={{ maxWidth: '1280px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      <div style={{ position: 'relative', background: isDarkMode ? '#03050B' : 'rgba(235, 224, 208, 0.95)', borderTop: '1px solid rgba(212, 175, 55, 0.25)', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', fontSize: '13px', fontWeight: 600, color: isDarkMode ? '#A1A1AA' : '#1E3A5F' }}>
+        <div style={{ position: 'relative', zIndex: 2, maxWidth: '1280px', width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div>© 2026 <strong style={{ color: '#D4AF37' }}>संRACHNA Magazine</strong>, Government Engineering College, Godda.</div>
           <button aria-label="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="liquid-glass-btn" style={{ padding: '8px 22px', fontSize: '12px', background: isDarkMode ? 'rgba(255,255,255,0.1)' : '#FAF9F5', borderColor: '#D4AF37', color: isDarkMode ? '#FAF9F5' : '#1E3A5F' }}>Back to Top ↑</button>
         </div>

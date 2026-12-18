@@ -18,6 +18,57 @@ body {
   background: #FAF9F5;
 }
 
+.footer-botanical-glow {
+  position: absolute;
+  right: -72px;
+  bottom: -96px;
+  z-index: -1;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 78% 78%, rgba(212, 175, 55, 0.2), rgba(139, 30, 36, 0.12) 38%, transparent 74%);
+  pointer-events: none;
+}
+
+.footer-botanical-flower {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  z-index: 0;
+  width: 350px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: radial-gradient(circle at 85% 85%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(circle at 85% 85%, #000 58%, transparent 100%);
+}
+
+.footer-botanical-flower-dark {
+  mix-blend-mode: screen;
+  filter: none;
+  opacity: 0.34;
+}
+
+.footer-botanical-flower-light {
+  filter: brightness(1.15) contrast(1.25) invert(1) saturate(0.55);
+  mix-blend-mode: multiply;
+  opacity: 0.24;
+}
+
+@media (max-width: 768px) {
+  .footer-botanical-flower {
+    width: 210px;
+  }
+
+  .footer-botanical-flower-dark {
+    opacity: 0.22;
+  }
+
+  .footer-botanical-flower-light {
+    opacity: 0.16;
+  }
+}
+
 .page-section h2,
 .page-section h3,
 .page-section p {
