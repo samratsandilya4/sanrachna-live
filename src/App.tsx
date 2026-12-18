@@ -959,7 +959,7 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
         flexDirection: 'column',
         alignItems: 'center',
         position: 'relative',
-        overflow: 'hidden',
+        flexShrink: 0,
       }}
       onMouseEnter={() => setIsFanned(true)}
       onMouseLeave={() => {

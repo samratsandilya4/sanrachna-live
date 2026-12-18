@@ -56,7 +56,7 @@ export default function TeamSpotlightSection({
         style={{ display: 'flex', flexDirection: 'column', maxHeight: '88dvh', width: '100%', maxWidth: '1120px', minHeight: 0, overflow: 'hidden', padding: 'clamp(24px, 4vw, 48px)', boxSizing: 'border-box', position: 'relative' }}
         onClick={(event) => event.stopPropagation()}
       >
-        <button aria-label="Close Team Modal" onClick={onClose} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
+        <button aria-label="Close Team Modal" onClick={onClose} className="animated-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0 }}>✕</button>
         <div style={{ flexShrink: 0, textAlign: 'center', marginBottom: '28px' }}>
           <div style={{ fontSize: '11px', fontWeight: 700, color: isDarkMode ? '#D4AF37' : '#8B1E24', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '6px' }}>The Faces Behind The Pages</div>
           <h2 className="elegant-heading" style={{ fontSize: 'clamp(28px, 4vw, 38px)', margin: '0 0 12px 0', color: isDarkMode ? '#FAF9F5' : '#152238' }}>Editorial Board & Committees</h2>
@@ -80,11 +80,17 @@ export default function TeamSpotlightSection({
           data-lenis-prevent
           data-lenis-prevent-wheel
           data-lenis-prevent-touch
-          style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', display: 'flex', flexDirection: 'column', gap: '28px' }}
+          style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', display: 'block', padding: '20px 24px 40px', boxSizing: 'border-box' }}
           onWheel={(event) => event.stopPropagation()}
           onTouchMove={(event) => event.stopPropagation()}
         >
-          {filteredTeamGroups.map((group) => <React.Fragment key={group.id}>{renderTeamStack(group)}</React.Fragment>)}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
+            {filteredTeamGroups.map((group) => (
+              <div key={group.id} style={{ flexShrink: 0 }}>
+                {renderTeamStack(group)}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
