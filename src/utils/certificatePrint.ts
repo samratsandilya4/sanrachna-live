@@ -408,6 +408,30 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
           clonedDocument.querySelectorAll('img').forEach((image) => {
             image.crossOrigin = 'anonymous';
           });
+          const captureOverrides = clonedDocument.createElement('style');
+          captureOverrides.textContent = `
+            .lux-college,
+            .lux-title,
+            .lux-name {
+              background: none !important;
+              background-image: none !important;
+              background-clip: border-box !important;
+              -webkit-background-clip: border-box !important;
+              -webkit-text-fill-color: initial !important;
+              color: #5A0E19 !important;
+            }
+            .lux-name {
+              color: #6B1220 !important;
+            }
+            .lux-canvas {
+              padding-bottom: 18px !important;
+            }
+            .lux-footer {
+              min-height: 112px !important;
+              padding-bottom: 8px !important;
+            }
+          `;
+          clonedDocument.head.appendChild(captureOverrides);
         },
       });
     } catch (error) {
