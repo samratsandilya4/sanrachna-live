@@ -706,6 +706,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         .from('portal_settings')
         .select('*')
         .eq('id', 'sanrachna_2026')
+        .order('id', { ascending: true })
         .limit(1)
         .maybeSingle(),
       supabase.rpc('get_my_editorial_role'),
@@ -1106,20 +1107,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         .eq('id', 'sanrachna_2026')
         .select('id')
         .maybeSingle();
-      let finalError = error;
-      if (!error && !updatedSetting) {
-        const { error: upsertError } = await supabase
-          .from('portal_settings')
-          .upsert(
-            {
-              id: 'sanrachna_2026',
-              secret_page_enabled: nextEnabled,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'id' }
-          );
-        finalError = upsertError;
-      }
+      const finalError =
+        error ||
+        (!updatedSetting
+          ? new Error('portal_settings row sanrachna_2026 was not found.')
+          : null);
       if (finalError) {
         setSecretPageEnabled(previousEnabled);
         pushToast(

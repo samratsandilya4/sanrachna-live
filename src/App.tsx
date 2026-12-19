@@ -1013,6 +1013,8 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
         .from('portal_settings')
         .select('secret_page_enabled')
         .eq('id', 'sanrachna_2026')
+        .order('id', { ascending: true })
+        .limit(1)
         .maybeSingle();
       if (!active) return;
       if (error) {
@@ -1023,7 +1025,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
       setSecretPageEnabled(
         typeof data?.secret_page_enabled === 'boolean'
           ? data.secret_page_enabled
-          : true
+          : false
       );
       setSecretPageLoaded(true);
     };
@@ -1044,7 +1046,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           setSecretPageEnabled(
             typeof row?.secret_page_enabled === 'boolean'
               ? row.secret_page_enabled
-              : true
+              : false
           );
         }
       )
@@ -1056,13 +1058,15 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
         .from('portal_settings')
         .select('secret_page_enabled')
         .eq('id', 'sanrachna_2026')
+        .order('id', { ascending: true })
+        .limit(1)
         .maybeSingle()
         .then(({ data, error }) => {
           if (!active) return;
           setSecretPageEnabled(
             !error && typeof data?.secret_page_enabled === 'boolean'
               ? data.secret_page_enabled
-              : true
+              : false
           );
           setSecretPageLoaded(true);
         });

@@ -177,11 +177,29 @@ export default function IssuePlannerAndBroadcast({
   const callTeamAdmin = async (
     body: Record<string, unknown>
   ): Promise<{ ok: boolean; error?: string; data?: any }> => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-    if (!token) {
-      return { ok: false, error: 'Authentication required. Please sign in again.' };
+    let token: string | undefined;
+    try {
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+      if (sessionError) {
+        return {
+          ok: false,
+          error: `getSession failed: ${sessionError.message}`,
+        };
+      }
+      token = sessionData.session?.access_token;
+    } catch (error) {
+      return {
+        ok: false,
+        error: `getSession network error: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      };
     }
+    if (!token) {
+      return { ok: false, error: 'Session expired — please sign in again' };
+    }
+    const action = typeof body.action === 'string' ? body.action : 'request';
     try {
       const response = await fetch('/api/team-admin', {
         method: 'POST',
@@ -196,7 +214,7 @@ export default function IssuePlannerAndBroadcast({
         return {
           ok: false,
           error:
-            'API route returned HTML instead of JSON (check vercel.json rewrite or test on live Vercel URL).',
+            `Network error calling ${action} /api/team-admin: API route returned HTML instead of JSON (check vercel.json rewrite or live Vercel URL).`,
         };
       }
       const data = await response.json().catch(() => ({}));
@@ -207,17 +225,16 @@ export default function IssuePlannerAndBroadcast({
             : 'Unknown server error';
         return {
           ok: false,
-          error: `HTTP ${response.status}: ${serverError}`,
+          error: `HTTP ${response.status} in ${action}: ${serverError}`,
         };
       }
       return { ok: true, data };
     } catch (error) {
       return {
         ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : 'Team administration service is unavailable.',
+        error: `Network error calling ${action} /api/team-admin: ${
+          error instanceof Error ? error.message : 'Team administration service is unavailable.'
+        }`,
       };
     }
   };
@@ -277,6 +294,7 @@ export default function IssuePlannerAndBroadcast({
 
   const handleAssignRole = async (event: React.FormEvent) => {
     event.preventDefault();
+    event.stopPropagation();
     const normalizedEmail = roleEmail.trim().toLowerCase();
     const trimmedName = roleName.trim();
     if (!trimmedName || !normalizedEmail) return;

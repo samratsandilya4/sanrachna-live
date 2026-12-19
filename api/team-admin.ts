@@ -11,6 +11,13 @@ const allowedRoles = new Set<EditorialRole>([
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -19,13 +26,18 @@ export default async function handler(req: any, res: any) {
 
   const supabaseUrl = (
     process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || ''
-  ).trim();
+  ).trim().replace(/^['"]|['"]$/g, '');
   const serviceRoleKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-  ).trim();
+  ).trim().replace(/^['"]|['"]$/g, '');
   if (!supabaseUrl || !serviceRoleKey) {
     return res.status(500).json({
-      error: 'Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on Vercel',
+      error: '[configuration] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on Vercel',
+    });
+  }
+  if (!supabaseUrl.startsWith('https://')) {
+    return res.status(500).json({
+      error: '[configuration] SUPABASE_URL must start with https://',
     });
   }
 
@@ -340,8 +352,8 @@ export default async function handler(req: any, res: any) {
     return res.status(status).json({
       error:
         typeof error?.message === 'string'
-          ? error.message
-          : 'Team administration failed.',
+          ? `[handler] ${error.message}`
+          : '[handler] Team administration failed.',
     });
   }
 }
