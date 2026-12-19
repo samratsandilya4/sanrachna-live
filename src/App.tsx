@@ -1149,7 +1149,6 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const logoTapTimerRef = useRef<number | null>(null);
 
   const handleSecretLogoTap = () => {
-    if (!secretPageLoaded || !secretPageEnabled) return;
     logoTapCountRef.current += 1;
     if (logoTapTimerRef.current) window.clearTimeout(logoTapTimerRef.current);
 
