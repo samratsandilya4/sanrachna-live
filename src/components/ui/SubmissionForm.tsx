@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { lockSmoothScroll, unlockSmoothScroll } from '../../hooks/useSmoothScroll';
 import { compressImage } from '../../utils/compressImage';
-import PrintViews from '../../studio/PrintViews';
 import type { SubmissionRow } from '../../studio/types';
+import { printCertificate } from '../../utils/certificatePrint';
 
 const SubmissionFilesPreview = React.lazy(() =>
   import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
@@ -224,7 +224,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   const [copiedRef, setCopiedRef] = useState(false);
   const [fileError, setFileError] = useState('');
   const [publicCertificatesEnabled, setPublicCertificatesEnabled] = useState(false);
-  const [certificatePrintEntry, setCertificatePrintEntry] = useState<SubmissionRow | null>(null);
+  const [certificatePreparing, setCertificatePreparing] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [dragActiveField, setDragActiveField] = useState<'contentFile1' | 'contentFile2' | null>(
     null
@@ -854,9 +854,11 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   const certificateEligible =
     trackedResult?.status?.trim().toLowerCase() === 'published';
 
-  const openTrackedCertificate = () => {
-    if (!trackedResult || !certificateEligible || !publicCertificatesEnabled) return;
-    setCertificatePrintEntry({
+  const openTrackedCertificate = async () => {
+    if (!trackedResult || !certificateEligible || !publicCertificatesEnabled || certificatePreparing) return;
+    setCertificatePreparing(true);
+    setFileError('');
+    const entry: SubmissionRow = {
       reference_id: trackedResult.reference_id,
       submission_category: trackedResult.submission_category || 'Non-Technical/Non-Scientific content',
       contributed_by: trackedResult.contributed_by || '',
@@ -878,7 +880,18 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
       internal_note: null,
       created_at: trackedResult.created_at,
       updated_at: trackedResult.updated_at || null,
-    });
+    };
+    try {
+      await printCertificate(entry);
+    } catch (error) {
+      setFileError(
+        error instanceof Error
+          ? `Unable to prepare certificate: ${error.message}`
+          : 'Unable to prepare the E-Certificate.'
+      );
+    } finally {
+      setCertificatePreparing(false);
+    }
   };
   const deadlineMs = submissionDeadline
     ? new Date(submissionDeadline).getTime()
@@ -2142,8 +2155,15 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                 {certificateEligible && (
                   publicCertificatesEnabled ? (
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-                      <button type="button" className="sn-btn-primary" onClick={openTrackedCertificate}>
-                        Download Official E-Certificate
+                      <button
+                        type="button"
+                        className="sn-btn-primary"
+                        disabled={certificatePreparing}
+                        onClick={() => void openTrackedCertificate()}
+                      >
+                        {certificatePreparing
+                          ? 'Preparing Certificate...'
+                          : 'Download Official E-Certificate'}
                       </button>
                       <a
                         className="sn-btn-ghost"
@@ -2229,15 +2249,6 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
             )}
           </div>
         </div>
-      )}
-
-      {certificatePrintEntry && (
-        <PrintViews
-          mode="certificate"
-          entry={certificatePrintEntry}
-          allRows={[certificatePrintEntry]}
-          onClose={() => setCertificatePrintEntry(null)}
-        />
       )}
 
       <style>{`

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import PrintViews from '../studio/PrintViews';
 import type { SubmissionRow } from '../studio/types';
+import { printCertificate } from '../utils/certificatePrint';
 
 interface PublicVerifiedSubmission {
   reference_id: string;
@@ -25,7 +25,8 @@ export default function VerifyCertificatePage() {
   const [loading, setLoading] = useState(true);
   const [submission, setSubmission] = useState<PublicVerifiedSubmission | null>(null);
   const [publicCertificatesEnabled, setPublicCertificatesEnabled] = useState(false);
-  const [showCertificate, setShowCertificate] = useState(false);
+  const [certificatePreparing, setCertificatePreparing] = useState(false);
+  const [certificateError, setCertificateError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -98,6 +99,7 @@ export default function VerifyCertificatePage() {
 
   return (
     <main
+      className="verify-certificate-page"
       style={{
         minHeight: '100dvh',
         background: 'linear-gradient(145deg, #FAF7EF 0%, #F3EBDD 100%)',
@@ -106,6 +108,12 @@ export default function VerifyCertificatePage() {
         boxSizing: 'border-box',
       }}
     >
+      <style>{`
+        @media print {
+          .verify-certificate-page,
+          .verify-certificate-card { display: none !important; }
+        }
+      `}</style>
       <div style={{ maxWidth: '760px', margin: '0 auto' }}>
         <Link
           to="/"
@@ -122,6 +130,7 @@ export default function VerifyCertificatePage() {
         </Link>
 
         <section
+          className="verify-certificate-card"
           style={{
             background: 'rgba(255,255,255,0.78)',
             border: '1px solid rgba(30,58,95,0.14)',
@@ -174,7 +183,23 @@ export default function VerifyCertificatePage() {
               {publicCertificatesEnabled && (
                 <button
                   type="button"
-                  onClick={() => setShowCertificate(true)}
+                  disabled={certificatePreparing}
+                  onClick={async () => {
+                    if (!printEntry) return;
+                    setCertificatePreparing(true);
+                    setCertificateError('');
+                    try {
+                      await printCertificate(printEntry);
+                    } catch (error) {
+                      setCertificateError(
+                        error instanceof Error
+                          ? `Unable to prepare certificate: ${error.message}`
+                          : 'Unable to prepare the E-Certificate.'
+                      );
+                    } finally {
+                      setCertificatePreparing(false);
+                    }
+                  }}
                   style={{
                     marginTop: '26px',
                     border: 'none',
@@ -186,16 +211,15 @@ export default function VerifyCertificatePage() {
                     cursor: 'pointer',
                   }}
                 >
-                  Download / Print E-Certificate
+                  {certificatePreparing
+                    ? 'Preparing Certificate...'
+                    : 'Download / Print E-Certificate'}
                 </button>
               )}
-              {showCertificate && (
-                <PrintViews
-                  mode="certificate"
-                  entry={printEntry}
-                  allRows={[printEntry]}
-                  onClose={() => setShowCertificate(false)}
-                />
+              {certificateError && (
+                <div style={{ marginTop: '10px', color: '#B91C1C', fontSize: '12px', fontWeight: 700 }}>
+                  {certificateError}
+                </div>
               )}
             </>
           ) : (

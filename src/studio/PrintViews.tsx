@@ -2,6 +2,7 @@ import { useState, useMemo, type CSSProperties } from 'react';
 import QRCode from 'qrcode';
 import type { PrintMode, SubmissionRow } from './types';
 import './studioThemes.css';
+import { printCertificate } from '../utils/certificatePrint';
 
 interface PrintViewsProps {
   mode: Exclude<PrintMode, 'none'>;
@@ -270,6 +271,8 @@ function DesignerQrCode({ payload }: { payload: string }) {
 
 export default function PrintViews({ mode, entry, allRows, onClose }: PrintViewsProps) {
   const [certVariant, setCertVariant] = useState<'auto' | 'participation' | 'publication'>('auto');
+  const [certificatePreparing, setCertificatePreparing] = useState(false);
+  const [certificateError, setCertificateError] = useState('');
 
   if (mode === 'certificate' && entry) {
     const isPub =
@@ -304,13 +307,37 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
             </select>
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button type="button" onClick={() => window.print()} className="sx2-btn-maroon">
-              ⎙ Download / Save PDF
+            <button
+              type="button"
+              disabled={certificatePreparing}
+              onClick={async () => {
+                setCertificatePreparing(true);
+                setCertificateError('');
+                try {
+                  await printCertificate(entry);
+                } catch (error) {
+                  setCertificateError(
+                    error instanceof Error
+                      ? error.message
+                      : 'Unable to prepare the E-Certificate.'
+                  );
+                } finally {
+                  setCertificatePreparing(false);
+                }
+              }}
+              className="sx2-btn-maroon"
+            >
+              {certificatePreparing ? 'Preparing Certificate...' : '⎙ Download / Save PDF'}
             </button>
             <button type="button" onClick={onClose} className="sx2-btn-ghost">
               ← Back to Studio
             </button>
           </div>
+          {certificateError && (
+            <span style={{ color: '#B91C1C', fontSize: '12px', fontWeight: 700 }}>
+              {certificateError}
+            </span>
+          )}
         </div>
 
         <div className="lux-stage">
