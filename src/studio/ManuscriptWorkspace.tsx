@@ -26,6 +26,8 @@ interface ManuscriptWorkspaceProps {
   onSelectRef: (refId: string | null) => void;
   metaMap: Record<string, SubmissionMetaLocal>;
   onUpdateMeta: (refId: string, updater: (prev: SubmissionMetaLocal) => SubmissionMetaLocal) => void;
+  onUpdateEditorialScores: (refId: string, field: 'originality' | 'themeZero' | 'craft', value: number) => Promise<void>;
+  onTogglePrepressChecklist: (refId: string, field: keyof PrePressChecklist) => Promise<void>;
   onSaveSubmission: (
     refId: string,
     payload: { status: string; editorial_note: string | null; internal_note: string | null }
@@ -44,6 +46,8 @@ export default function ManuscriptWorkspace({
   onSelectRef,
   metaMap,
   onUpdateMeta,
+  onUpdateEditorialScores,
+  onTogglePrepressChecklist,
   onSaveSubmission,
   onDeleteSubmission,
   onBulkStatusChange,
@@ -180,18 +184,12 @@ export default function ManuscriptWorkspace({
 
   const setStarScore = (field: 'originality' | 'themeZero' | 'craft', val: number) => {
     if (!selectedEntry) return;
-    onUpdateMeta(selectedEntry.reference_id, (m) => ({
-      ...m,
-      scores: { ...m.scores, [field]: val },
-    }));
+    void onUpdateEditorialScores(selectedEntry.reference_id, field, val);
   };
 
   const toggleCheck = (key: keyof PrePressChecklist) => {
     if (!selectedEntry) return;
-    onUpdateMeta(selectedEntry.reference_id, (m) => ({
-      ...m,
-      checklist: { ...m.checklist, [key]: !m.checklist[key] },
-    }));
+    void onTogglePrepressChecklist(selectedEntry.reference_id, key);
   };
 
   return (

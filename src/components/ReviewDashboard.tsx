@@ -22,6 +22,8 @@ import type {
   PrintMode,
   StudioTab,
   StudioTheme,
+  EditorialScores,
+  PrePressChecklist,
   SubmissionMetaLocal,
   SubmissionRow,
 } from '../studio/types';
@@ -313,7 +315,47 @@ function StudioSlidingPillTabs({
 // ===========================================================================
 const PORTAL_CLOSED_KEY = 'sanrachna_submissions_closed_v1';
 const STUDIO_THEME_KEY = 'sanrachna_studio_theme_v2';
-const STUDIO_META_KEY = 'sanrachna_studio_meta_v1';
+
+const normalizeEditorialScores = (value: unknown): EditorialScores => ({
+  originality:
+    typeof value === 'object' && value !== null &&
+    typeof (value as Partial<EditorialScores>).originality === 'number'
+      ? (value as EditorialScores).originality
+      : DEFAULT_META.scores.originality,
+  themeZero:
+    typeof value === 'object' && value !== null &&
+    typeof (value as Partial<EditorialScores>).themeZero === 'number'
+      ? (value as EditorialScores).themeZero
+      : DEFAULT_META.scores.themeZero,
+  craft:
+    typeof value === 'object' && value !== null &&
+    typeof (value as Partial<EditorialScores>).craft === 'number'
+      ? (value as EditorialScores).craft
+      : DEFAULT_META.scores.craft,
+});
+
+const normalizePrepressChecklist = (value: unknown): PrePressChecklist => ({
+  plagiarismChecked:
+    typeof value === 'object' && value !== null &&
+    typeof (value as Partial<PrePressChecklist>).plagiarismChecked === 'boolean'
+      ? (value as PrePressChecklist).plagiarismChecked
+      : DEFAULT_META.checklist.plagiarismChecked,
+  grammarProofed:
+    typeof value === 'object' && value !== null &&
+    typeof (value as Partial<PrePressChecklist>).grammarProofed === 'boolean'
+      ? (value as PrePressChecklist).grammarProofed
+      : DEFAULT_META.checklist.grammarProofed,
+  highResMediaOk:
+    typeof value === 'object' && value !== null &&
+    typeof (value as Partial<PrePressChecklist>).highResMediaOk === 'boolean'
+      ? (value as PrePressChecklist).highResMediaOk
+      : DEFAULT_META.checklist.highResMediaOk,
+  layoutReady:
+    typeof value === 'object' && value !== null &&
+    typeof (value as Partial<PrePressChecklist>).layoutReady === 'boolean'
+      ? (value as PrePressChecklist).layoutReady
+      : DEFAULT_META.checklist.layoutReady,
+});
 
 export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -343,6 +385,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
 
@@ -354,14 +397,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [reviewedInSession, setReviewedInSession] = useState(0);
   const [toasts, setToasts] = useState<LiveToast[]>([]);
 
-  const [metaMap, setMetaMap] = useState<Record<string, SubmissionMetaLocal>>(() => {
-    try {
-      const raw = localStorage.getItem(STUDIO_META_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [metaMap, setMetaMap] = useState<Record<string, SubmissionMetaLocal>>({});
 
   // Announcements
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
@@ -399,17 +435,113 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     (refId: string, updater: (prev: SubmissionMetaLocal) => SubmissionMetaLocal) => {
       setMetaMap((prev) => {
         const current = { ...DEFAULT_META, ...(prev[refId] || {}) };
-        const next = { ...prev, [refId]: updater(current) };
-        try {
-          localStorage.setItem(STUDIO_META_KEY, JSON.stringify(next));
-        } catch {
-          // ignore storage quota errors
-        }
-        return next;
+        return { ...prev, [refId]: updater(current) };
       });
     },
     []
   );
+
+  const updateEditorialScores = useCallback(async (
+    refId: string,
+    field: keyof EditorialScores,
+    value: number
+  ) => {
+    const currentRow = submissions.find((row) => row.reference_id === refId);
+    const previousScores = normalizeEditorialScores(
+      metaMap[refId]?.scores ?? currentRow?.editorial_scores
+    );
+    const nextScores = { ...previousScores, [field]: value };
+
+    setMetaMap((prev) => ({
+      ...prev,
+      [refId]: {
+        ...DEFAULT_META,
+        ...(prev[refId] || {}),
+        scores: nextScores,
+      },
+    }));
+    setSubmissions((prev) =>
+      prev.map((row) =>
+        row.reference_id === refId ? { ...row, editorial_scores: nextScores } : row
+      )
+    );
+
+    const { error } = await supabase
+      .from('submissions')
+      .update({ editorial_scores: nextScores })
+      .eq('reference_id', refId);
+
+    if (error) {
+      setMetaMap((prev) => ({
+        ...prev,
+        [refId]: {
+          ...DEFAULT_META,
+          ...(prev[refId] || {}),
+          scores: previousScores,
+        },
+      }));
+      setSubmissions((prev) =>
+        prev.map((row) =>
+          row.reference_id === refId
+            ? { ...row, editorial_scores: previousScores }
+            : row
+        )
+      );
+      pushToast('Score Update Failed', error.message, 'maroon');
+    }
+  }, [metaMap, pushToast, submissions]);
+
+  const togglePrepressChecklist = useCallback(async (
+    refId: string,
+    field: keyof PrePressChecklist
+  ) => {
+    const currentRow = submissions.find((row) => row.reference_id === refId);
+    const previousChecklist = normalizePrepressChecklist(
+      metaMap[refId]?.checklist ?? currentRow?.prepress_checklist
+    );
+    const nextChecklist = {
+      ...previousChecklist,
+      [field]: !previousChecklist[field],
+    };
+
+    setMetaMap((prev) => ({
+      ...prev,
+      [refId]: {
+        ...DEFAULT_META,
+        ...(prev[refId] || {}),
+        checklist: nextChecklist,
+      },
+    }));
+    setSubmissions((prev) =>
+      prev.map((row) =>
+        row.reference_id === refId ? { ...row, prepress_checklist: nextChecklist } : row
+      )
+    );
+
+    const { error } = await supabase
+      .from('submissions')
+      .update({ prepress_checklist: nextChecklist })
+      .eq('reference_id', refId);
+
+    if (error) {
+      setMetaMap((prev) => ({
+        ...prev,
+        [refId]: {
+          ...DEFAULT_META,
+          ...(prev[refId] || {}),
+          checklist: previousChecklist,
+        },
+      }));
+      setSubmissions((prev) =>
+        prev.map((row) =>
+          row.reference_id === refId
+            ? { ...row, prepress_checklist: previousChecklist }
+            : row
+        )
+      );
+      pushToast('Checklist Update Failed', error.message, 'maroon');
+    }
+  }, [metaMap, pushToast, submissions]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -472,7 +604,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setAuthChecked(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
       setUserEmail(session?.user?.email ?? null);
+      setAuthChecked(true);
     });
     return () => {
       mounted = false;
@@ -487,8 +621,24 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       .from('submissions')
       .select('*')
       .order('created_at', { ascending: false });
-    if (error) setSubError(error.message);
-    else setSubmissions((data as SubmissionRow[]) || []);
+    if (error) {
+      setSubError(error.message);
+    } else {
+      const rows = (data as SubmissionRow[]) || [];
+      setSubmissions(rows);
+      setMetaMap((prev) => {
+        const next = { ...prev };
+        for (const row of rows) {
+          const existing = prev[row.reference_id] || DEFAULT_META;
+          next[row.reference_id] = {
+            ...existing,
+            scores: normalizeEditorialScores(row.editorial_scores),
+            checklist: normalizePrepressChecklist(row.prepress_checklist),
+          };
+        }
+        return next;
+      });
+    }
     setLoadingSub(false);
   }, []);
 
@@ -509,71 +659,163 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     }
   }, []);
 
-  const fetchPortalSettings = useCallback(async () => {
-    const { data } = await supabase
-      .from('portal_settings')
-      .select('*')
-      .eq('id', 'sanrachna_2026')
-      .single();
-    if (data) {
-      setSubmissionsClosed(Boolean(data.submissions_closed));
-      if (typeof data.guidelines_url === 'string' && isSafeExternalResourceUrl(data.guidelines_url)) {
-        setGuidelinesUrl(data.guidelines_url.trim());
-      } else {
-        setGuidelinesUrl('/Guidelines.pdf');
-      }
-      if (typeof data.template_url === 'string' && isSafeExternalResourceUrl(data.template_url)) {
-        setTemplateUrl(data.template_url.trim());
-      } else {
-        setTemplateUrl('/template%20for%20submission.pdf');
-      }
-      setEditionPublished(data.edition_published === true);
+  const loadInitialStudioData = useCallback(async () => {
+    setLoadingSub(true);
+    setSubError('');
+
+    const [
+      submissionsResult,
+      announcementsResult,
+      portalSettingsResult,
+    ] = await Promise.all([
+      supabase
+        .from('submissions')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('announcements')
+        .select('*')
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('portal_settings')
+        .select('*')
+        .eq('id', 'sanrachna_2026')
+        .single(),
+    ]);
+
+    if (submissionsResult.error) {
+      setSubError(submissionsResult.error.message);
+    } else {
+      const rows = (submissionsResult.data as SubmissionRow[]) || [];
+      setSubmissions(rows);
+      setMetaMap((prev) => {
+        const next = { ...prev };
+        for (const row of rows) {
+          const existing = prev[row.reference_id] || DEFAULT_META;
+          next[row.reference_id] = {
+            ...existing,
+            scores: normalizeEditorialScores(row.editorial_scores),
+            checklist: normalizePrepressChecklist(row.prepress_checklist),
+          };
+        }
+        return next;
+      });
+    }
+
+    const announcementRows = (announcementsResult.data as any[] | null) || [];
+    setAnnouncements(
+      announcementRows.map((a) => ({
+        ...a,
+        display_type:
+          a.display_type === 'both' || a.display_type === 'ticker' ? a.display_type : 'notice',
+      }))
+    );
+
+    const portalData = portalSettingsResult.data;
+    if (!portalSettingsResult.error && portalData) {
+      setSubmissionsClosed(Boolean(portalData.submissions_closed));
+      setGuidelinesUrl(
+        typeof portalData.guidelines_url === 'string' &&
+        isSafeExternalResourceUrl(portalData.guidelines_url)
+          ? portalData.guidelines_url.trim()
+          : '/Guidelines.pdf'
+      );
+      setTemplateUrl(
+        typeof portalData.template_url === 'string' &&
+        isSafeExternalResourceUrl(portalData.template_url)
+          ? portalData.template_url.trim()
+          : '/template%20for%20submission.pdf'
+      );
+      setEditionPublished(portalData.edition_published === true);
       setEditionPdfUrl(
-        typeof data.edition_pdf_url === 'string' && isSafeExternalResourceUrl(data.edition_pdf_url)
-          ? data.edition_pdf_url.trim()
+        typeof portalData.edition_pdf_url === 'string' &&
+        isSafeExternalResourceUrl(portalData.edition_pdf_url)
+          ? portalData.edition_pdf_url.trim()
           : ''
       );
       setEditionCoverUrl(
-        typeof data.edition_cover_url === 'string' && isSafeExternalResourceUrl(data.edition_cover_url)
-          ? data.edition_cover_url.trim()
+        typeof portalData.edition_cover_url === 'string' &&
+        isSafeExternalResourceUrl(portalData.edition_cover_url)
+          ? portalData.edition_cover_url.trim()
           : ''
       );
       setEditionPageCount(
-        typeof data.edition_page_count === 'number' && Number.isInteger(data.edition_page_count)
-          ? String(data.edition_page_count)
+        typeof portalData.edition_page_count === 'number' &&
+        Number.isInteger(portalData.edition_page_count)
+          ? String(portalData.edition_page_count)
           : ''
       );
     }
+
+    setLoadingSub(false);
   }, []);
 
   useEffect(() => {
     if (!userEmail) return;
-    fetchSubmissions();
-    fetchAnnouncements();
-    fetchPortalSettings();
+    void loadInitialStudioData();
 
-    const channel = supabase
-      .channel('sanrachna-studio-live')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'submissions' },
-        (payload) => {
-          const incoming = payload.new as SubmissionRow;
-          setSubmissions((prev) =>
-            prev.some((r) => r.reference_id === incoming.reference_id) ? prev : [incoming, ...prev]
-          );
-          pushToast(
-            `New Entry: ${incoming.full_name}`,
-            `${incoming.reference_id} • ${incoming.submission_type}`
-          );
-        }
-      )
-      .subscribe();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    const realtimeTimer = window.setTimeout(() => {
+      channel = supabase
+        .channel(`sanrachna-studio-live-${userEmail}`)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'submissions' },
+          (payload) => {
+            const incoming = payload.new as SubmissionRow;
+            setSubmissions((prev) =>
+              prev.some((r) => r.reference_id === incoming.reference_id)
+                ? prev.map((r) =>
+                    r.reference_id === incoming.reference_id ? { ...r, ...incoming } : r
+                  )
+                : [incoming, ...prev]
+            );
+            setMetaMap((prev) => ({
+              ...prev,
+              [incoming.reference_id]: {
+                ...(prev[incoming.reference_id] || DEFAULT_META),
+                scores: normalizeEditorialScores(incoming.editorial_scores),
+                checklist: normalizePrepressChecklist(incoming.prepress_checklist),
+              },
+            }));
+            pushToast(
+              `New Entry: ${incoming.full_name}`,
+              `${incoming.reference_id} • ${incoming.submission_type}`
+            );
+          }
+        )
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'submissions' },
+          (payload) => {
+            const incoming = payload.new as SubmissionRow;
+            setSubmissions((prev) =>
+              prev.map((row) =>
+                row.reference_id === incoming.reference_id ? { ...row, ...incoming } : row
+              )
+            );
+            setMetaMap((prev) => {
+              const existing = prev[incoming.reference_id] || DEFAULT_META;
+              return {
+                ...prev,
+                [incoming.reference_id]: {
+                  ...existing,
+                  scores: normalizeEditorialScores(incoming.editorial_scores),
+                  checklist: normalizePrepressChecklist(incoming.prepress_checklist),
+                },
+              };
+            });
+          }
+        )
+        .subscribe();
+    }, 0);
 
     return () => {
-      supabase.removeChannel(channel);
+      window.clearTimeout(realtimeTimer);
+      if (channel) void supabase.removeChannel(channel);
     };
-  }, [userEmail, fetchSubmissions, fetchAnnouncements, fetchPortalSettings, pushToast]);
+  }, [userEmail, loadInitialStudioData, pushToast]);
 
   const selectedEntry = useMemo(
     () => submissions.find((s) => s.reference_id === selectedRef) || null,
@@ -608,16 +850,33 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   );
 
   const handleLogin = async (e: React.FormEvent) => {
+    if (loginLoading) return;
     e.preventDefault();
     setLoginLoading(true);
     setLoginError('');
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginEmail.trim(),
-      password: loginPassword,
-    });
-    if (error) setLoginError(error.message);
-    else setLoginPassword('');
-    setLoginLoading(false);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
+        password: loginPassword,
+      });
+      if (error) {
+        setLoginError(error.message);
+        setLoginLoading(false);
+        return;
+      }
+      if (data.session?.user.email) {
+        setUserEmail(data.session.user.email);
+        setAuthChecked(true);
+        setLoginPassword('');
+        setShowPassword(false);
+      } else {
+        setLoginError('Sign-in succeeded but no active session was returned.');
+      }
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Unable to sign in right now.');
+    } finally {
+      setLoginLoading(false);
+    }
   };
 
   const handleSaveSubmission = async (
@@ -1186,6 +1445,106 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           to { transform: rotate(360deg); }
         }
         .st-spin { animation: stSpin 0.9s linear infinite; }
+        .st-login-spinner {
+          width: 14px;
+          height: 14px;
+          border: 2px solid currentColor;
+          border-right-color: transparent;
+          border-radius: 50%;
+          animation: stSpin 0.75s linear infinite;
+        }
+        .st-password-eye {
+          position: absolute;
+          top: 50%;
+          right: 5px;
+          width: 42px;
+          height: 42px;
+          transform: translateY(-50%);
+          display: inline-grid;
+          place-items: center;
+          padding: 0;
+          border: 0;
+          border-radius: 50%;
+          background: transparent;
+          color: var(--sx-muted);
+          cursor: pointer;
+          -webkit-tap-highlight-color: transparent;
+          transition: color 180ms ease, background 180ms ease;
+        }
+        .st-password-eye:hover {
+          color: var(--sx-accent);
+          background: rgba(139, 30, 36, 0.06);
+        }
+        [data-theme='espresso'] .st-password-eye:hover {
+          background: rgba(212, 175, 55, 0.08);
+        }
+        .st-password-eye:focus-visible {
+          outline: 2px solid var(--sx-accent);
+          outline-offset: 2px;
+        }
+        .st-eye-contour,
+        .st-eye-pupil,
+        .st-eye-slash {
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 1.55;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          vector-effect: non-scaling-stroke;
+        }
+        .st-eye-pupil {
+          fill: currentColor;
+          stroke: none;
+          transform-origin: 12px 12px;
+          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+        }
+        .st-eye-contour {
+          transform-origin: 12px 12px;
+          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+        }
+        .st-eye-slash {
+          stroke-dasharray: 22;
+          stroke-dashoffset: 0;
+          transition: stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+        }
+        .st-password-eye.is-visible .st-eye-slash {
+          stroke-dashoffset: 22;
+          opacity: 0;
+        }
+        .st-password-eye.is-visible .st-eye-contour {
+          animation: stEyeBlink 280ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .st-password-eye.is-visible .st-eye-pupil {
+          transform: scale(1.18);
+        }
+        .st-password-eye:not(.is-visible) .st-eye-pupil {
+          transform: scale(0.82);
+        }
+        @keyframes stEyeBlink {
+          0% { transform: scaleY(1); }
+          45% { transform: scaleY(0.18); }
+          100% { transform: scaleY(1); }
+        }
+        .st-skeleton-shimmer {
+          background: linear-gradient(90deg,
+            rgba(139, 30, 36, 0.07) 25%,
+            rgba(212, 175, 55, 0.16) 50%,
+            rgba(139, 30, 36, 0.07) 75%);
+          background-size: 200% 100%;
+          animation: stSkeletonShimmer 1.25s ease-in-out infinite;
+          border-radius: 10px;
+        }
+        [data-theme='espresso'] .st-skeleton-shimmer {
+          background: linear-gradient(90deg,
+            rgba(235, 210, 140, 0.05) 25%,
+            rgba(235, 210, 140, 0.12) 50%,
+            rgba(235, 210, 140, 0.05) 75%);
+          background-size: 200% 100%;
+        }
+        @keyframes stSkeletonShimmer {
+          from { background-position: 200% 0; }
+          to { background-position: -200% 0; }
+        }
 
         .st-brand-wordmark {
           font-family: 'Noto Serif Devanagari', 'Rozha One', 'Playfair Display', serif;
@@ -1709,15 +2068,35 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 onChange={(e) => setLoginEmail(e.target.value)}
                 style={{ padding: '12px 14px', fontSize: '14px' }}
               />
-              <input
-                type="password"
-                required
-                className="sx2-input"
-                placeholder="Password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                style={{ padding: '12px 14px', fontSize: '14px' }}
-              />
+              <div style={{ position: 'relative', width: '100%' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  className="sx2-input"
+                  placeholder="Password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '12px 52px 12px 14px', fontSize: '14px' }}
+                />
+                <button
+                  type="button"
+                  className={`st-password-eye${showPassword ? ' is-visible' : ''}`}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  data-theme-eye={isDarkMode ? 'dark' : 'light'}
+                >
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path
+                      className="st-eye-contour"
+                      d="M3.2 12s3.3-5 8.8-5 8.8 5 8.8 5-3.3 5-8.8 5-8.8-5-8.8-5Z"
+                    />
+                    <circle className="st-eye-pupil" cx="12" cy="12" r="2.45" />
+                    <line className="st-eye-slash" x1="4.2" y1="19" x2="19.8" y2="5" />
+                  </svg>
+                </button>
+              </div>
               {loginError && (
                 <div
                   style={{
@@ -1739,7 +2118,12 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 disabled={loginLoading}
                 style={{ width: '100%', padding: '13px 20px', marginTop: '4px' }}
               >
-                {loginLoading ? 'Signing In...' : 'Enter Studio →'}
+                {loginLoading ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                    <span className="st-login-spinner" aria-hidden="true" />
+                    Signing in...
+                  </span>
+                ) : 'Enter Studio →'}
               </button>
               <button
                 type="button"
@@ -2190,7 +2574,17 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         </section>
 
         <main key={activeTab} className="sx2-content st-workspace-enter">
-          {activeTab === 'submissions' ? (
+          {loadingSub && submissions.length === 0 ? (
+            <div style={{ flex: 1, minHeight: 0, padding: '28px 30px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="st-skeleton-shimmer" style={{ width: '220px', height: '28px' }} />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px', maxWidth: '760px' }}>
+                {[0, 1, 2].map((item) => (
+                  <div key={item} className="st-skeleton-shimmer" style={{ height: '88px' }} />
+                ))}
+              </div>
+              <div className="st-skeleton-shimmer" style={{ height: '220px', maxWidth: '980px' }} />
+            </div>
+          ) : activeTab === 'submissions' ? (
             <ManuscriptWorkspace
               submissions={submissions}
               loading={loadingSub}
@@ -2199,6 +2593,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onSelectRef={setSelectedRef}
               metaMap={metaMap}
               onUpdateMeta={updateMeta}
+              onUpdateEditorialScores={updateEditorialScores}
+              onTogglePrepressChecklist={togglePrepressChecklist}
               onSaveSubmission={handleSaveSubmission}
               onDeleteSubmission={handleDeleteSubmission}
               onBulkStatusChange={handleBulkStatusChange}

@@ -64,6 +64,8 @@ export interface SubmissionRow {
   status: string;
   editorial_note: string | null;
   internal_note?: string | null;
+  editorial_scores?: EditorialScores | null;
+  prepress_checklist?: PrePressChecklist | null;
   created_at: string;
   updated_at: string | null;
 }
