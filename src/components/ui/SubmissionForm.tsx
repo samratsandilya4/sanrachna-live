@@ -321,14 +321,27 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     const deadlineMs = submissionDeadline
       ? new Date(submissionDeadline).getTime()
       : null;
-    const intervalMs =
-      deadlineMs !== null && deadlineMs - Date.now() <= 60 * 60 * 1000
-        ? 1000
-        : 30000;
-    const update = () => setDeadlineNow(Date.now());
+    if (deadlineMs === null) {
+      setDeadlineNow(Date.now());
+      return;
+    }
+    if (!Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) {
+      setDeadlineNow(Date.now());
+      return;
+    }
+    let timer: number | undefined;
+    const update = () => {
+      const nextNow = Date.now();
+      setDeadlineNow(nextNow);
+      if (deadlineMs <= nextNow && timer !== undefined) {
+        window.clearInterval(timer);
+      }
+    };
     update();
-    const timer = window.setInterval(update, intervalMs);
-    return () => window.clearInterval(timer);
+    timer = window.setInterval(update, 1000);
+    return () => {
+      if (timer !== undefined) window.clearInterval(timer);
+    };
   }, [submissionDeadline]);
 
   const [formData, setFormData] = useState<FormData>(() => {
@@ -825,12 +838,16 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     (deadlineMs === null || deadlineNow < deadlineMs);
   const deadlineRemaining =
     deadlineMs !== null ? Math.max(0, deadlineMs - deadlineNow) : 0;
-  const deadlineCountdown =
-    deadlineRemaining > 0
-      ? `${Math.floor(deadlineRemaining / 3600000)}h ${Math.floor(
-          (deadlineRemaining % 3600000) / 60000
-        )}m`
-      : '';
+  const deadlineCountdown = (() => {
+    if (deadlineRemaining <= 0) return '';
+    const totalSeconds = Math.ceil(deadlineRemaining / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const time = `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
+    return days >= 1 ? `${days}d ${time}` : time;
+  })();
 
   return (
     <div className="sn-portal-shell">
@@ -857,9 +874,10 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
             fontWeight: 800,
             whiteSpace: 'nowrap',
             backdropFilter: 'blur(10px)',
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
-          Closes {new Date(submissionDeadline).toLocaleString('en-IN', {
+          Closes on {new Date(submissionDeadline).toLocaleString('en-IN', {
             day: '2-digit',
             month: 'short',
             hour: '2-digit',

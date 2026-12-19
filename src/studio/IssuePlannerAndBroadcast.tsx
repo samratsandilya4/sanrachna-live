@@ -137,14 +137,23 @@ export default function IssuePlannerAndBroadcast({
       return;
     }
     const deadlineMs = new Date(submissionDeadline).getTime();
-    const update = () => setScheduleNow(Date.now());
+    if (!Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) {
+      setScheduleNow(Date.now());
+      return;
+    }
+    let timer: number | undefined;
+    const update = () => {
+      const nextNow = Date.now();
+      setScheduleNow(nextNow);
+      if (deadlineMs <= nextNow && timer !== undefined) {
+        window.clearInterval(timer);
+      }
+    };
     update();
-    const intervalMs =
-      Number.isFinite(deadlineMs) && deadlineMs - Date.now() <= 60 * 60 * 1000
-        ? 1000
-        : 30000;
-    const timer = window.setInterval(update, intervalMs);
-    return () => window.clearInterval(timer);
+    timer = window.setInterval(update, 1000);
+    return () => {
+      if (timer !== undefined) window.clearInterval(timer);
+    };
   }, [submissionDeadline]);
 
   const scheduleStatus = useMemo(() => {
@@ -159,12 +168,14 @@ export default function IssuePlannerAndBroadcast({
     if (remaining <= 0) {
       return { label: 'Auto-Closed · Deadline Passed', tone: 'danger' };
     }
-    const totalMinutes = Math.max(0, Math.ceil(remaining / 60000));
-    const days = Math.floor(totalMinutes / (60 * 24));
-    const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-    const minutes = totalMinutes % 60;
+    const totalSeconds = Math.max(0, Math.ceil(remaining / 1000));
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const time = `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
     return {
-      label: `Active · Closes in ${days}d ${hours}h ${minutes}m`,
+      label: `Active · Closes in ${days >= 1 ? `${days}d ` : ''}${time}`,
       tone: 'active',
     };
   }, [submissionDeadline, scheduleNow]);
@@ -874,6 +885,7 @@ export default function IssuePlannerAndBroadcast({
                 color: scheduleStatus.tone === 'danger' ? '#B91C1C' : scheduleStatus.tone === 'active' ? '#15803D' : 'var(--sx-muted)',
                 border: `1px solid ${scheduleStatus.tone === 'danger' ? 'rgba(185,28,28,0.35)' : scheduleStatus.tone === 'active' ? 'rgba(21,128,61,0.35)' : 'var(--sx-border)'}`,
                 background: 'var(--sx-panel-solid)',
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
               {scheduleStatus.label}
