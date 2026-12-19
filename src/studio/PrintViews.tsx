@@ -368,7 +368,7 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
               }}
               className="sx2-btn-ghost"
             >
-              Download PNG
+              {certificatePreparing ? 'Exporting PNG...' : 'Download PNG'}
             </button>
             <button type="button" onClick={onClose} className="sx2-btn-ghost">
               ← Back to Studio

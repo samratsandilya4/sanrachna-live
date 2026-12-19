@@ -281,7 +281,7 @@ export default function VerifyCertificatePage() {
                       cursor: 'pointer',
                     }}
                   >
-                    Download PNG
+                    {certificatePreparing ? 'Exporting PNG...' : 'Download PNG'}
                   </button>
                 </div>
               )}

@@ -112,6 +112,52 @@ function waitForImages(container: HTMLElement, timeoutMs = 2500): Promise<void> 
   });
 }
 
+async function waitForExportAssets(container: HTMLElement): Promise<void> {
+  if (document.fonts?.ready) await document.fonts.ready;
+
+  await waitForImages(container, 4000);
+  await Promise.all(
+    Array.from(container.querySelectorAll('img')).map(async (image) => {
+      image.crossOrigin = 'anonymous';
+      try {
+        if (typeof image.decode === 'function') await image.decode();
+      } catch {
+        // load/error is handled below; a failed asset is replaced safely.
+      }
+    })
+  );
+}
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Image encoding failed.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function embedImageAsDataUrl(image: HTMLImageElement): Promise<void> {
+  if (!image.src) {
+    image.src = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E';
+    return;
+  }
+  if (image.src.startsWith('data:')) return;
+
+  image.crossOrigin = 'anonymous';
+  try {
+    const response = await fetch(image.currentSrc || image.src, {
+      mode: 'cors',
+      credentials: 'omit',
+    });
+    if (!response.ok) throw new Error(`Image request failed (${response.status}).`);
+    image.src = await blobToDataUrl(await response.blob());
+  } catch {
+    image.removeAttribute('crossorigin');
+    image.src = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E';
+  }
+}
+
 export async function printCertificate(
   entry: SubmissionRow
 ): Promise<void> {
@@ -332,35 +378,22 @@ export async function downloadCertificatePng(entry: SubmissionRow): Promise<void
 
     const stage = host.querySelector<HTMLElement>('.lux-stage');
     if (!stage) throw new Error('Certificate template could not be rendered.');
-    await waitForImages(stage);
+    await waitForExportAssets(stage);
 
     const clone = stage.cloneNode(true) as HTMLElement;
     clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
     clone.style.width = '1188px';
     clone.style.height = '840px';
     clone.style.maxWidth = '1188px';
+    clone.style.height = '840px';
+    clone.style.aspectRatio = '297 / 210';
 
     const images = Array.from(clone.querySelectorAll<HTMLImageElement>('img'));
-    await Promise.all(images.map(async (image) => {
-      if (!image.src || image.src.startsWith('data:')) return;
-      try {
-        const response = await fetch(image.src, { mode: 'cors' });
-        if (!response.ok) throw new Error('Image unavailable.');
-        const blob = await response.blob();
-        image.src = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(new Error('Image encoding failed.'));
-          reader.readAsDataURL(blob);
-        });
-      } catch {
-        throw new Error('A certificate image could not be embedded safely.');
-      }
-    }));
+    await Promise.all(images.map(embedImageAsDataUrl));
 
     const styles = await collectStyles();
     const svg = [
-      '<svg xmlns="http://www.w3.org/2000/svg" width="1188" height="840">',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="2376" height="1680" viewBox="0 0 1188 840">',
       '<foreignObject width="1188" height="840">',
       '<div xmlns="http://www.w3.org/1999/xhtml">',
       `<style>${styles.replace(/<\/style/gi, '<\\/style')}</style>`,
@@ -377,18 +410,30 @@ export async function downloadCertificatePng(entry: SubmissionRow): Promise<void
         raster.src = svgUrl;
       });
       const canvas = document.createElement('canvas');
-      canvas.width = 1188;
-      canvas.height = 840;
+      canvas.width = 2376;
+      canvas.height = 1680;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas export is unavailable.');
-      context.drawImage(image, 0, 0, 1188, 840);
+      context.drawImage(image, 0, 0, 2376, 1680);
       const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('PNG encoding failed.')), 'image/png', 1);
+        try {
+          canvas.toBlob(
+            (result) => result ? resolve(result) : reject(new Error('PNG encoding failed.')),
+            'image/png',
+            1
+          );
+        } catch (error) {
+          reject(error);
+        }
+      }).catch((error) => {
+        if (error instanceof DOMException && error.name === 'SecurityError') throw error;
+        throw error;
       });
       const downloadUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = downloadUrl;
       link.download = `Sanrachna-Certificate-${entry.reference_id}.png`;
+      link.rel = 'noopener';
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -396,6 +441,21 @@ export async function downloadCertificatePng(entry: SubmissionRow): Promise<void
     } finally {
       URL.revokeObjectURL(svgUrl);
     }
+  } catch (error) {
+    const isSecurityError =
+      error instanceof DOMException
+      && error.name === 'SecurityError';
+    const isCorsError =
+      error instanceof Error
+      && /cors|taint|tained|origin|security|PNG encoding|rasterization|canvas/i.test(error.message);
+
+    if (isSecurityError || isCorsError) {
+      await printCertificate(entry);
+      throw new Error(
+        'PNG export was blocked by browser CORS/tainted-canvas security. The 1-page A4 Landscape Print/PDF dialog was opened instead.'
+      );
+    }
+    throw error;
   } finally {
     root.unmount();
     if (host.parentNode) host.parentNode.removeChild(host);

@@ -2221,7 +2221,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                           }
                         }}
                       >
-                        Download PNG
+                        {certificatePreparing ? 'Exporting PNG...' : 'Download PNG'}
                       </button>
                       <a
                         className="sn-btn-ghost"
