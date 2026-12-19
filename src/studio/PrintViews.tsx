@@ -4,10 +4,10 @@ import type { PrintMode, SubmissionRow } from './types';
 import './studioThemes.css';
 import {
   downloadCertificatePng,
+  downloadCertificatePdf,
   getCertificateCategoryVariant,
   getCertificateTitle,
   getVerificationSerial,
-  printCertificate,
 } from '../utils/certificatePrint';
 
 interface PrintViewsProps {
@@ -333,7 +333,7 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
                 setCertificatePreparing(true);
                 setCertificateError('');
                 try {
-                  await printCertificate(entry);
+                  await downloadCertificatePdf(entry);
                 } catch (error) {
                   setCertificateError(
                     error instanceof Error
@@ -346,7 +346,7 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
               }}
               className="sx2-btn-maroon"
             >
-              {certificatePreparing ? 'Preparing Certificate...' : '⎙ Download / Save PDF'}
+              {certificatePreparing ? 'Preparing PDF...' : 'Download Certificate (PDF)'}
             </button>
             <button
               type="button"
@@ -368,7 +368,7 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
               }}
               className="sx2-btn-ghost"
             >
-              {certificatePreparing ? 'Exporting PNG...' : 'Download PNG'}
+              {certificatePreparing ? 'Preparing PNG...' : 'Download PNG'}
             </button>
             <button type="button" onClick={onClose} className="sx2-btn-ghost">
               ← Back to Studio

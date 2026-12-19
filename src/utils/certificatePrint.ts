@@ -1,5 +1,7 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import type { SubmissionRow } from '../studio/types';
 
 export type CertificateCategoryVariant =
@@ -352,7 +354,7 @@ export async function printCertificate(
   }
 }
 
-export async function downloadCertificatePng(entry: SubmissionRow): Promise<void> {
+export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<HTMLCanvasElement> {
   const [{ default: PrintViews }, React] = await Promise.all([
     import('../studio/PrintViews'),
     import('react'),
@@ -360,7 +362,7 @@ export async function downloadCertificatePng(entry: SubmissionRow): Promise<void
 
   const host = document.createElement('div');
   host.style.cssText =
-    'position:fixed;left:-100000px;top:0;width:1188px;height:840px;overflow:hidden;pointer-events:none;';
+    'position:fixed;left:-9999px;top:0;width:1122px;height:793px;overflow:hidden;pointer-events:none;';
   document.body.appendChild(host);
 
   const root = createRoot(host);
@@ -378,86 +380,96 @@ export async function downloadCertificatePng(entry: SubmissionRow): Promise<void
 
     const stage = host.querySelector<HTMLElement>('.lux-stage');
     if (!stage) throw new Error('Certificate template could not be rendered.');
+    stage.style.width = '1122px';
+    stage.style.height = '793px';
+    stage.style.maxWidth = '1122px';
+    stage.style.aspectRatio = '297 / 210';
+    stage.style.margin = '0';
+    stage.style.borderRadius = '0';
     await waitForExportAssets(stage);
 
-    const clone = stage.cloneNode(true) as HTMLElement;
-    clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-    clone.style.width = '1188px';
-    clone.style.height = '840px';
-    clone.style.maxWidth = '1188px';
-    clone.style.height = '840px';
-    clone.style.aspectRatio = '297 / 210';
+    const images = Array.from(stage.querySelectorAll<HTMLImageElement>('img'));
+    await Promise.all(images.map((image) => {
+      image.crossOrigin = 'anonymous';
+      return embedImageAsDataUrl(image);
+    }));
 
-    const images = Array.from(clone.querySelectorAll<HTMLImageElement>('img'));
-    await Promise.all(images.map(embedImageAsDataUrl));
-
-    const styles = await collectStyles();
-    const svg = [
-      '<svg xmlns="http://www.w3.org/2000/svg" width="2376" height="1680" viewBox="0 0 1188 840">',
-      '<foreignObject width="1188" height="840">',
-      '<div xmlns="http://www.w3.org/1999/xhtml">',
-      `<style>${styles.replace(/<\/style/gi, '<\\/style')}</style>`,
-      clone.outerHTML,
-      '</div></foreignObject></svg>',
-    ].join('');
-
-    const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
     try {
-      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const raster = new Image();
-        raster.onload = () => resolve(raster);
-        raster.onerror = () => reject(new Error('Certificate rasterization failed.'));
-        raster.src = svgUrl;
+      return await html2canvas(stage, {
+        scale: 2,
+        width: 1122,
+        height: 793,
+        backgroundColor: '#FFFDF7',
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+        imageTimeout: 15000,
+        onclone: (clonedDocument) => {
+          clonedDocument.querySelectorAll('img').forEach((image) => {
+            image.crossOrigin = 'anonymous';
+          });
+        },
       });
-      const canvas = document.createElement('canvas');
-      canvas.width = 2376;
-      canvas.height = 1680;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Canvas export is unavailable.');
-      context.drawImage(image, 0, 0, 2376, 1680);
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        try {
-          canvas.toBlob(
-            (result) => result ? resolve(result) : reject(new Error('PNG encoding failed.')),
-            'image/png',
-            1
-          );
-        } catch (error) {
-          reject(error);
-        }
-      }).catch((error) => {
-        if (error instanceof DOMException && error.name === 'SecurityError') throw error;
-        throw error;
-      });
-      const downloadUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = `Sanrachna-Certificate-${entry.reference_id}.png`;
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-    } finally {
-      URL.revokeObjectURL(svgUrl);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'SecurityError') {
+        throw new Error('Direct PNG/PDF export was blocked by browser CORS security.');
+      }
+      throw error instanceof Error
+        ? error
+        : new Error('The certificate could not be captured for export.');
     }
-  } catch (error) {
-    const isSecurityError =
-      error instanceof DOMException
-      && error.name === 'SecurityError';
-    const isCorsError =
-      error instanceof Error
-      && /cors|taint|tained|origin|security|PNG encoding|rasterization|canvas/i.test(error.message);
-
-    if (isSecurityError || isCorsError) {
-      await printCertificate(entry);
-      throw new Error(
-        'PNG export was blocked by browser CORS/tainted-canvas security. The 1-page A4 Landscape Print/PDF dialog was opened instead.'
-      );
-    }
-    throw error;
   } finally {
     root.unmount();
     if (host.parentNode) host.parentNode.removeChild(host);
   }
+}
+
+export async function downloadCertificatePng(entry: SubmissionRow): Promise<void> {
+  const canvas = await renderCertificateToCanvas(entry);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    try {
+      canvas.toBlob(
+        (result) => result
+          ? resolve(result)
+          : reject(new Error('PNG encoding failed. Browser canvas export returned no data.')),
+        'image/png',
+        1
+      );
+    } catch (error) {
+      reject(error);
+    }
+  });
+
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = downloadUrl;
+  link.download = `Sanrachna-Certificate-${entry.reference_id}.png`;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+}
+
+export async function downloadCertificatePdf(entry: SubmissionRow): Promise<void> {
+  const canvas = await renderCertificateToCanvas(entry);
+  let imgData: string;
+  try {
+    imgData = canvas.toDataURL('image/png', 1);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'SecurityError') {
+      throw new Error('Direct PDF export was blocked by browser CORS/tainted-canvas security.');
+    }
+    throw error instanceof Error
+      ? error
+      : new Error('The PDF image could not be encoded.');
+  }
+  const pdf = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  });
+  pdf.addImage(imgData, 'PNG', 0, 0, 297, 210);
+  pdf.save(`Sanrachna-Certificate-${entry.reference_id}.pdf`);
 }

@@ -4,9 +4,9 @@ import { supabase } from '../lib/supabase';
 import type { SubmissionRow } from '../studio/types';
 import {
   downloadCertificatePng,
+  downloadCertificatePdf,
   getCertificateCategoryVariant,
   getVerificationSerial,
-  printCertificate,
 } from '../utils/certificatePrint';
 
 interface PublicVerifiedSubmission {
@@ -227,7 +227,7 @@ export default function VerifyCertificatePage() {
                       setCertificatePreparing(true);
                       setCertificateError('');
                       try {
-                        await printCertificate(printEntry);
+                        await downloadCertificatePdf(printEntry);
                       } catch (error) {
                         setCertificateError(
                           error instanceof Error
@@ -249,8 +249,8 @@ export default function VerifyCertificatePage() {
                     }}
                   >
                     {certificatePreparing
-                      ? 'Preparing Certificate...'
-                      : 'Download / Print E-Certificate'}
+                      ? 'Preparing PDF...'
+                      : 'Download Certificate (PDF)'}
                   </button>
                   <button
                     type="button"
@@ -281,7 +281,7 @@ export default function VerifyCertificatePage() {
                       cursor: 'pointer',
                     }}
                   >
-                    {certificatePreparing ? 'Exporting PNG...' : 'Download PNG'}
+                    {certificatePreparing ? 'Preparing PNG...' : 'Download PNG'}
                   </button>
                 </div>
               )}

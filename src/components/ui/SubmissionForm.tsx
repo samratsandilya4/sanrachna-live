@@ -5,9 +5,9 @@ import { compressImage } from '../../utils/compressImage';
 import type { SubmissionRow } from '../../studio/types';
 import {
   downloadCertificatePng,
+  downloadCertificatePdf,
   getCertificateCategoryVariant,
   getVerificationSerial,
-  printCertificate,
 } from '../../utils/certificatePrint';
 
 const SubmissionFilesPreview = React.lazy(() =>
@@ -887,7 +887,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
       updated_at: trackedResult.updated_at || null,
     };
     try {
-      await printCertificate(entry);
+      await downloadCertificatePdf(entry);
     } catch (error) {
       setFileError(
         error instanceof Error
@@ -2175,8 +2175,8 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                         onClick={() => void openTrackedCertificate()}
                       >
                         {certificatePreparing
-                          ? 'Preparing Certificate...'
-                          : 'Download Official E-Certificate'}
+                          ? 'Preparing PDF...'
+                          : 'Download Certificate (PDF)'}
                       </button>
                       <button
                         type="button"
@@ -2221,7 +2221,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                           }
                         }}
                       >
-                        {certificatePreparing ? 'Exporting PNG...' : 'Download PNG'}
+                        {certificatePreparing ? 'Preparing PNG...' : 'Download PNG'}
                       </button>
                       <a
                         className="sn-btn-ghost"
