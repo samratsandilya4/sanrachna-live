@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { lockSmoothScroll, unlockSmoothScroll } from '../../hooks/useSmoothScroll';
+import { compressImage } from '../../utils/compressImage';
 
 const SubmissionFilesPreview = React.lazy(() =>
   import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
@@ -161,6 +162,14 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
       return false;
     }
   });
+  const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
+  const [submissionClosedNote, setSubmissionClosedNote] = useState(
+    'Submissions are currently closed.'
+  );
+  const [deadlineNow, setDeadlineNow] = useState(Date.now());
+  const [imageOptimization, setImageOptimization] = useState<
+    Partial<Record<'authorPhoto' | 'contentFile1' | 'contentFile2', string>>
+  >({});
 
   // Full-Screen Preflight Welcome Stage
   const [showGatePopup, setShowGatePopup] = useState(true);
@@ -238,24 +247,89 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
       try {
         const { data, error } = await supabase
           .from('portal_settings')
-          .select('submissions_closed')
+          .select('submissions_closed, submission_deadline, submission_closed_note')
           .eq('id', 'sanrachna_2026')
-          .single();
+          .order('id', { ascending: true })
+          .limit(1)
+          .maybeSingle();
 
         if (!active || error || !data) return;
         const closed = Boolean(data.submissions_closed);
         setSubmissionsClosed(closed);
+        setSubmissionDeadline(
+          typeof data.submission_deadline === 'string'
+            ? data.submission_deadline
+            : null
+        );
+        setSubmissionClosedNote(
+          typeof data.submission_closed_note === 'string' &&
+          data.submission_closed_note.trim()
+            ? data.submission_closed_note.trim()
+            : 'Submissions are currently closed.'
+        );
         localStorage.setItem(PORTAL_CLOSED_STORAGE_KEY, String(closed));
       } catch {
         // ignore if table not created
       }
     })();
 
+    const channel = supabase
+      .channel('public-submission-schedule')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'portal_settings',
+          filter: 'id=eq.sanrachna_2026',
+        },
+        (payload) => {
+          const row = payload.new as {
+            submissions_closed?: boolean;
+            submission_deadline?: string | null;
+            submission_closed_note?: string | null;
+          } | null;
+          if (!row) return;
+          setSubmissionsClosed(Boolean(row.submissions_closed));
+          setSubmissionDeadline(
+            typeof row.submission_deadline === 'string'
+              ? row.submission_deadline
+              : null
+          );
+          setSubmissionClosedNote(
+            typeof row.submission_closed_note === 'string' &&
+            row.submission_closed_note.trim()
+              ? row.submission_closed_note.trim()
+              : 'Submissions are currently closed.'
+          );
+          localStorage.setItem(
+            PORTAL_CLOSED_STORAGE_KEY,
+            String(Boolean(row.submissions_closed))
+          );
+        }
+      )
+      .subscribe();
+
     return () => {
       active = false;
       window.removeEventListener('storage', syncClosedFromStorage);
+      void supabase.removeChannel(channel);
     };
   }, []);
+
+  useEffect(() => {
+    const deadlineMs = submissionDeadline
+      ? new Date(submissionDeadline).getTime()
+      : null;
+    const intervalMs =
+      deadlineMs !== null && deadlineMs - Date.now() <= 60 * 60 * 1000
+        ? 1000
+        : 30000;
+    const update = () => setDeadlineNow(Date.now());
+    update();
+    const timer = window.setInterval(update, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [submissionDeadline]);
 
   const [formData, setFormData] = useState<FormData>(() => {
     try {
@@ -393,7 +467,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     }
   };
 
-  const validateAndSetFile = (
+  const validateAndSetFile = async (
     file: File | undefined,
     field: 'authorPhoto' | 'contentFile1' | 'contentFile2',
     maxMB = 10
@@ -416,11 +490,30 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
       return;
     }
 
-    if (file.size > maxMB * 1024 * 1024) {
+    const compression = await compressImage(file);
+    const optimizedFile = compression.file;
+
+    if (optimizedFile.size > maxMB * 1024 * 1024) {
       setFileError(`File size must be under ${maxMB}MB. Please compress and try again.`);
       return;
     }
-    setFormData((prev) => ({ ...prev, [field]: file }));
+    setFormData((prev) => ({ ...prev, [field]: optimizedFile }));
+    setImageOptimization((prev) => {
+      if (!compression.wasCompressed) {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      }
+      const formatSize = (size: number) =>
+        size >= 1024 * 1024
+          ? `${(size / (1024 * 1024)).toFixed(1)} MB`
+          : `${Math.max(1, Math.round(size / 1024))} KB`;
+      return {
+        ...prev,
+        [field]:
+          `Optimized: ${formatSize(compression.originalSize)} -> ${formatSize(compression.compressedSize)}`,
+      };
+    });
   };
 
   const handleFileUpload = (
@@ -428,7 +521,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     field: 'authorPhoto' | 'contentFile1' | 'contentFile2',
     maxMB = 10
   ) => {
-    validateAndSetFile(e.target.files?.[0], field, maxMB);
+    void validateAndSetFile(e.target.files?.[0], field, maxMB);
   };
 
   const handleDrag = (
@@ -448,7 +541,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     e.preventDefault();
     e.stopPropagation();
     setDragActiveField(null);
-    validateAndSetFile(e.dataTransfer.files?.[0], field, 10);
+    void validateAndSetFile(e.dataTransfer.files?.[0], field, 10);
   };
 
   const handleNext = (e: React.FormEvent) => {
@@ -473,9 +566,11 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   };
 
   const uploadToSupabase = async (file: File, folder: string, refId: string) => {
-    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const compression = await compressImage(file);
+    const uploadFile = compression.file;
+    const cleanName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const path = `${refId}/${folder}_${Date.now()}_${cleanName}`;
-    const { error } = await supabase.storage.from('sanrachna-uploads').upload(path, file);
+    const { error } = await supabase.storage.from('sanrachna-uploads').upload(path, uploadFile);
     if (error) throw error;
     const { data } = supabase.storage.from('sanrachna-uploads').getPublicUrl(path);
     return data.publicUrl;
@@ -525,8 +620,8 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     e.preventDefault();
     setFileError('');
 
-    if (submissionsClosed) {
-      setFileError('Submissions for संRACHNA Edition I (2026) are currently closed.');
+    if (!effectiveSubmissionsOpen) {
+      setFileError(submissionClosedNote);
       return;
     }
 
@@ -722,16 +817,61 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
 
   const stepProgressPercent = submittedRef ? 100 : step === 1 ? 15 : step === 2 ? 55 : 100;
   const activeStatusMeta = trackedResult ? resolveStatusMeta(trackedResult.status) : null;
+  const deadlineMs = submissionDeadline
+    ? new Date(submissionDeadline).getTime()
+    : null;
+  const effectiveSubmissionsOpen =
+    !submissionsClosed &&
+    (deadlineMs === null || deadlineNow < deadlineMs);
+  const deadlineRemaining =
+    deadlineMs !== null ? Math.max(0, deadlineMs - deadlineNow) : 0;
+  const deadlineCountdown =
+    deadlineRemaining > 0
+      ? `${Math.floor(deadlineRemaining / 3600000)}h ${Math.floor(
+          (deadlineRemaining % 3600000) / 60000
+        )}m`
+      : '';
 
   return (
     <div className="sn-portal-shell">
       {/* LIVE ANIMATED ATMOSPHERE */}
       <div className="sn-aurora-bg no-print" aria-hidden="true" />
 
+      {effectiveSubmissionsOpen && submissionDeadline && deadlineRemaining > 0 && (
+        <div
+          className="no-print"
+          style={{
+            position: 'fixed',
+            zIndex: 32,
+            top: '14px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            maxWidth: 'calc(100vw - 28px)',
+            padding: '7px 12px',
+            borderRadius: '999px',
+            border: '1px solid rgba(212,175,55,0.38)',
+            background: 'rgba(250,249,245,0.92)',
+            color: '#7A1628',
+            boxShadow: '0 6px 18px rgba(21,34,56,0.10)',
+            fontSize: '11.5px',
+            fontWeight: 800,
+            whiteSpace: 'nowrap',
+            backdropFilter: 'blur(10px)',
+          }}
+        >
+          Closes {new Date(submissionDeadline).toLocaleString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          })} · {deadlineCountdown} left
+        </div>
+      )}
+
       {/* ================================================================= */}
       {/* CLOSED PORTAL LUXURY NOTICE (WHEN TOGGLED CLOSED IN STUDIO)       */}
       {/* ================================================================= */}
-      {submissionsClosed ? (
+      {!effectiveSubmissionsOpen ? (
         <div className="sn-welcome-stage no-print">
           <header className="sn-welcome-nav">
             <div className="sn-welcome-brand">
@@ -774,8 +914,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                 Submission Window for <span className="sn-gold-shimmer">संRACHNA</span> Has Closed
               </h1>
               <p className="sn-welcome-lead" style={{ maxWidth: '520px', margin: '0 auto 24px' }}>
-                Thank you for the wonderful response to Edition I: The Zero (शून्य). The submission
-                window is closed while the Editorial Board reviews the entries.
+                {submissionClosedNote}
               </p>
 
               <div className="sn-closed-actions">
@@ -1326,12 +1465,24 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                               <div>
                                 <div className="sn-file-name">{formData.authorPhoto.name}</div>
                                 <div className="sn-file-size">Photo ready</div>
+                                {imageOptimization.authorPhoto && (
+                                  <div className="sn-file-size" style={{ color: '#15803D', marginTop: '4px' }}>
+                                    {imageOptimization.authorPhoto}
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <button
                               type="button"
                               className="sn-anim-close-btn sn-close-sm"
-                              onClick={() => setFormData({ ...formData, authorPhoto: null })}
+                              onClick={() => {
+                                setFormData({ ...formData, authorPhoto: null });
+                                setImageOptimization((prev) => {
+                                  const next = { ...prev };
+                                  delete next.authorPhoto;
+                                  return next;
+                                });
+                              }}
                               aria-label="Remove photo"
                               title="Remove photo"
                             >
@@ -1433,11 +1584,23 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                                 {(formData.contentFile1.size / (1024 * 1024)).toFixed(2)} MB
                                 &middot; Attached
                               </div>
+                              {imageOptimization.contentFile1 && (
+                                <div className="sn-file-size" style={{ color: '#15803D', marginTop: '4px' }}>
+                                  {imageOptimization.contentFile1}
+                                </div>
+                              )}
                             </div>
                             <button
                               type="button"
                               className="sn-anim-close-btn sn-close-sm"
-                              onClick={() => setFormData({ ...formData, contentFile1: null })}
+                              onClick={() => {
+                                setFormData({ ...formData, contentFile1: null });
+                                setImageOptimization((prev) => {
+                                  const next = { ...prev };
+                                  delete next.contentFile1;
+                                  return next;
+                                });
+                              }}
                               aria-label="Remove primary file"
                               title="Remove file"
                             >
@@ -1487,11 +1650,23 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                                 {(formData.contentFile2.size / (1024 * 1024)).toFixed(2)} MB
                                 &middot; Attached
                               </div>
+                              {imageOptimization.contentFile2 && (
+                                <div className="sn-file-size" style={{ color: '#15803D', marginTop: '4px' }}>
+                                  {imageOptimization.contentFile2}
+                                </div>
+                              )}
                             </div>
                             <button
                               type="button"
                               className="sn-anim-close-btn sn-close-sm"
-                              onClick={() => setFormData({ ...formData, contentFile2: null })}
+                              onClick={() => {
+                                setFormData({ ...formData, contentFile2: null });
+                                setImageOptimization((prev) => {
+                                  const next = { ...prev };
+                                  delete next.contentFile2;
+                                  return next;
+                                });
+                              }}
                               aria-label="Remove second file"
                               title="Remove file"
                             >

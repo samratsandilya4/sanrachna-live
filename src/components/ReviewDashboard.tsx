@@ -423,6 +423,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [editionCoverUrl, setEditionCoverUrl] = useState('');
   const [editionPageCount, setEditionPageCount] = useState('');
   const [editionSettingsSaving, setEditionSettingsSaving] = useState(false);
+  const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
+  const [submissionClosedNote, setSubmissionClosedNote] = useState(
+    'Submissions are currently closed.'
+  );
   const [secretPageEnabled, setSecretPageEnabled] = useState(true);
   const [secretPageSaving, setSecretPageSaving] = useState(false);
 
@@ -779,6 +783,17 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           : '/template%20for%20submission.pdf'
       );
       setEditionPublished(portalData.edition_published === true);
+      setSubmissionDeadline(
+        typeof portalData.submission_deadline === 'string'
+          ? portalData.submission_deadline
+          : null
+      );
+      setSubmissionClosedNote(
+        typeof portalData.submission_closed_note === 'string' &&
+        portalData.submission_closed_note.trim()
+          ? portalData.submission_closed_note.trim()
+          : 'Submissions are currently closed.'
+      );
       setSecretPageEnabled(
         typeof portalData.secret_page_enabled === 'boolean'
           ? portalData.secret_page_enabled
@@ -1076,9 +1091,42 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       submissions_closed: submissionsClosed,
       guidelines_url: safeGuidelinesUrl,
       template_url: safeTemplateUrl,
+      submission_deadline: submissionDeadline,
+      submission_closed_note: submissionClosedNote,
       updated_at: new Date().toISOString(),
     });
     if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    return { ok: true };
+  };
+
+  const handleSaveSubmissionSchedule = async (
+    deadline: string | null,
+    closedNote: string
+  ) => {
+    if (!permissions.canManageControls) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const note = closedNote.trim() || 'Submissions are currently closed.';
+    const { data: updated, error } = await supabase
+      .from('portal_settings')
+      .update({
+        submission_deadline: deadline,
+        submission_closed_note: note,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', 'sanrachna_2026')
+      .select('id')
+      .maybeSingle();
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    if (!updated) {
+      return { ok: false, error: 'portal_settings row sanrachna_2026 was not found.' };
+    }
+    setSubmissionDeadline(deadline);
+    setSubmissionClosedNote(note);
+    pushToast(
+      deadline ? 'Submission Schedule Saved' : 'Deadline Cleared',
+      deadline ? 'The automatic deadline is now active.' : 'Submissions now follow only the manual toggle.'
+    );
     return { ok: true };
   };
 
@@ -1178,6 +1226,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         edition_pdf_url: safePdfUrl || null,
         edition_cover_url: safeCoverUrl || null,
         edition_page_count: pageCount,
+        submission_deadline: submissionDeadline,
+        submission_closed_note: submissionClosedNote,
         updated_at: new Date().toISOString(),
       });
       if (error) {
@@ -2813,6 +2863,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 secretPageEnabled={secretPageEnabled}
                 secretPageSaving={secretPageSaving}
                 onToggleSecretPage={(enabled) => void handleToggleSecretPage(enabled)}
+                submissionDeadline={submissionDeadline}
+                submissionClosedNote={submissionClosedNote}
+                onSaveSubmissionSchedule={handleSaveSubmissionSchedule}
               />
               {activeTab === 'controls' && (
                 <section className="sx2-panel st-luxury-sheet editions-admin-panel">

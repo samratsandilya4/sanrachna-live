@@ -42,6 +42,12 @@ interface IssuePlannerAndBroadcastProps {
   secretPageEnabled: boolean;
   secretPageSaving: boolean;
   onToggleSecretPage: (enabled: boolean) => void | Promise<void>;
+  submissionDeadline: string | null;
+  submissionClosedNote: string;
+  onSaveSubmissionSchedule: (
+    deadline: string | null,
+    closedNote: string
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export default function IssuePlannerAndBroadcast({
@@ -67,6 +73,9 @@ export default function IssuePlannerAndBroadcast({
   secretPageEnabled,
   secretPageSaving,
   onToggleSecretPage,
+  submissionDeadline,
+  submissionClosedNote,
+  onSaveSubmissionSchedule,
 }: IssuePlannerAndBroadcastProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -79,6 +88,10 @@ export default function IssuePlannerAndBroadcast({
 
   const [savingCtl, setSavingCtl] = useState(false);
   const [ctlMsg, setCtlMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [scheduleDeadlineLocal, setScheduleDeadlineLocal] = useState('');
+  const [scheduleClosedNote, setScheduleClosedNote] = useState(submissionClosedNote);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleNow, setScheduleNow] = useState(Date.now());
   const [roleMembers, setRoleMembers] = useState<EditorialRoleRow[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
   const [roleName, setRoleName] = useState('');
@@ -99,6 +112,62 @@ export default function IssuePlannerAndBroadcast({
     email: string;
     password: string;
   } | null>(null);
+
+  useEffect(() => {
+    setScheduleClosedNote(submissionClosedNote);
+  }, [submissionClosedNote]);
+
+  useEffect(() => {
+    if (!submissionDeadline) {
+      setScheduleDeadlineLocal('');
+      return;
+    }
+    const date = new Date(submissionDeadline);
+    if (Number.isNaN(date.getTime())) {
+      setScheduleDeadlineLocal('');
+      return;
+    }
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    setScheduleDeadlineLocal(local.toISOString().slice(0, 16));
+  }, [submissionDeadline]);
+
+  useEffect(() => {
+    if (!submissionDeadline) {
+      setScheduleNow(Date.now());
+      return;
+    }
+    const deadlineMs = new Date(submissionDeadline).getTime();
+    const update = () => setScheduleNow(Date.now());
+    update();
+    const intervalMs =
+      Number.isFinite(deadlineMs) && deadlineMs - Date.now() <= 60 * 60 * 1000
+        ? 1000
+        : 30000;
+    const timer = window.setInterval(update, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [submissionDeadline]);
+
+  const scheduleStatus = useMemo(() => {
+    if (!submissionDeadline) {
+      return { label: 'Manual Mode (No Deadline)', tone: 'muted' };
+    }
+    const deadlineMs = new Date(submissionDeadline).getTime();
+    if (!Number.isFinite(deadlineMs)) {
+      return { label: 'Manual Mode (No Deadline)', tone: 'muted' };
+    }
+    const remaining = deadlineMs - scheduleNow;
+    if (remaining <= 0) {
+      return { label: 'Auto-Closed · Deadline Passed', tone: 'danger' };
+    }
+    const totalMinutes = Math.max(0, Math.ceil(remaining / 60000));
+    const days = Math.floor(totalMinutes / (60 * 24));
+    const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+    const minutes = totalMinutes % 60;
+    return {
+      label: `Active · Closes in ${days}d ${hours}h ${minutes}m`,
+      tone: 'active',
+    };
+  }, [submissionDeadline, scheduleNow]);
 
   const liveMarqueePreview = useMemo(() => {
     const activeItems = announcements.filter(
@@ -776,6 +845,104 @@ export default function IssuePlannerAndBroadcast({
           )}
         </div>
       </div>
+
+      {canManageControls && (
+        <div
+          className="sx2-panel"
+          style={{
+            maxWidth: '980px',
+            marginTop: '20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+            <div>
+              <span className="sx2-kicker">AUTOMATION</span>
+              <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px', margin: '5px 0 0' }}>
+                Auto-Deadline Scheduler
+              </h2>
+            </div>
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                borderRadius: '999px',
+                padding: '5px 9px',
+                color: scheduleStatus.tone === 'danger' ? '#B91C1C' : scheduleStatus.tone === 'active' ? '#15803D' : 'var(--sx-muted)',
+                border: `1px solid ${scheduleStatus.tone === 'danger' ? 'rgba(185,28,28,0.35)' : scheduleStatus.tone === 'active' ? 'rgba(21,128,61,0.35)' : 'var(--sx-border)'}`,
+                background: 'var(--sx-panel-solid)',
+              }}
+            >
+              {scheduleStatus.label}
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', alignItems: 'end' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              SUBMISSION DEADLINE
+              <input
+                type="datetime-local"
+                className="sx2-input"
+                value={scheduleDeadlineLocal}
+                onChange={(event) => setScheduleDeadlineLocal(event.target.value)}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              CLOSED BANNER MESSAGE
+              <input
+                type="text"
+                className="sx2-input"
+                value={scheduleClosedNote}
+                onChange={(event) => setScheduleClosedNote(event.target.value)}
+                placeholder="Submissions are currently closed."
+              />
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="sx2-btn-maroon"
+              disabled={savingSchedule}
+              onClick={async () => {
+                setSavingSchedule(true);
+                const deadline = scheduleDeadlineLocal
+                  ? new Date(scheduleDeadlineLocal).toISOString()
+                  : null;
+                const result = await onSaveSubmissionSchedule(deadline, scheduleClosedNote);
+                setSavingSchedule(false);
+                setCtlMsg(result.ok
+                  ? { type: 'ok', text: deadline ? '✓ Deadline schedule saved' : '✓ Deadline cleared' }
+                  : { type: 'err', text: result.error || 'Unable to save schedule' });
+                setTimeout(() => setCtlMsg(null), 2800);
+              }}
+            >
+              {savingSchedule ? 'Saving...' : 'Save Schedule'}
+            </button>
+            <button
+              type="button"
+              className="sx2-btn-ghost"
+              disabled={savingSchedule}
+              onClick={async () => {
+                setSavingSchedule(true);
+                const result = await onSaveSubmissionSchedule(null, scheduleClosedNote);
+                setSavingSchedule(false);
+                if (result.ok) setScheduleDeadlineLocal('');
+              }}
+            >
+              Clear Deadline
+            </button>
+            {ctlMsg && (
+              <span style={{ fontSize: '12.5px', fontWeight: 700, color: ctlMsg.type === 'ok' ? '#15803D' : '#B91C1C' }}>
+                {ctlMsg.text}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {canManageRoles && (
         <div
