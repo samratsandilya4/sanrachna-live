@@ -993,6 +993,8 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const [openSubmissionPortal, setOpenSubmissionPortal] = useState(shouldOpenSubmissionOnMount);
   const [creatorPassOpen, setCreatorPassOpen] = useState(false);
   const [creatorChargeRatio, setCreatorChargeRatio] = useState(0);
+  const [secretPageEnabled, setSecretPageEnabled] = useState(false);
+  const [secretPageLoaded, setSecretPageLoaded] = useState(false);
   const { enabled: ambienceEnabled, toggle: toggleAmbience } = useSeasonalAmbiencePreference();
   const creatorHoldTimerRef = useRef<number | null>(null);
   const creatorHoldFrameRef = useRef<number | null>(null);
@@ -1003,6 +1005,82 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
     lockSmoothScroll();
     return unlockSmoothScroll;
   }, [isOverlayOpen]);
+
+  useEffect(() => {
+    let active = true;
+    const loadSecretPageSetting = async () => {
+      const { data, error } = await supabase
+        .from('portal_settings')
+        .select('secret_page_enabled')
+        .eq('id', 'sanrachna_2026')
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        setSecretPageEnabled(false);
+        setSecretPageLoaded(true);
+        return;
+      }
+      setSecretPageEnabled(
+        typeof data?.secret_page_enabled === 'boolean'
+          ? data.secret_page_enabled
+          : true
+      );
+      setSecretPageLoaded(true);
+    };
+
+    void loadSecretPageSetting();
+    const channel = supabase
+      .channel('public-secret-page-setting')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'portal_settings',
+          filter: 'id=eq.sanrachna_2026',
+        },
+        (payload) => {
+          const row = payload.new as { secret_page_enabled?: boolean } | null;
+          setSecretPageEnabled(
+            typeof row?.secret_page_enabled === 'boolean'
+              ? row.secret_page_enabled
+              : true
+          );
+        }
+      )
+      .subscribe();
+
+    const handleWindowFocus = () => {
+      if (!active) return;
+      void supabase
+        .from('portal_settings')
+        .select('secret_page_enabled')
+        .eq('id', 'sanrachna_2026')
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (!active) return;
+          setSecretPageEnabled(
+            !error && typeof data?.secret_page_enabled === 'boolean'
+              ? data.secret_page_enabled
+              : true
+          );
+          setSecretPageLoaded(true);
+        });
+    };
+    window.addEventListener('focus', handleWindowFocus);
+
+    return () => {
+      active = false;
+      window.removeEventListener('focus', handleWindowFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!secretPageEnabled) {
+      setCreatorPassOpen(false);
+    }
+  }, [secretPageEnabled]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
@@ -1031,6 +1109,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   };
 
   const startCreatorHold = () => {
+    if (!secretPageLoaded || !secretPageEnabled) return;
     cancelCreatorHold();
     const startedAt = performance.now();
     const duration = 1200;
@@ -1043,6 +1122,10 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
     };
     creatorHoldFrameRef.current = window.requestAnimationFrame(tick);
     creatorHoldTimerRef.current = window.setTimeout(() => {
+      if (!secretPageLoaded || !secretPageEnabled) {
+        cancelCreatorHold();
+        return;
+      }
       setCreatorChargeRatio(1);
       setMenuOpen(false);
       setCreatorPassOpen(true);
@@ -1062,6 +1145,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const logoTapTimerRef = useRef<number | null>(null);
 
   const handleSecretLogoTap = () => {
+    if (!secretPageLoaded || !secretPageEnabled) return;
     logoTapCountRef.current += 1;
     if (logoTapTimerRef.current) window.clearTimeout(logoTapTimerRef.current);
 
@@ -2011,6 +2095,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
             showSidebar={false}
             ambienceEnabled={ambienceEnabled}
             toggleAmbience={toggleAmbience}
+            secretPageEnabled={secretPageEnabled}
           />
 
           <main style={{ maxWidth: '1440px', width: '100%', margin: '0 auto', boxSizing: 'border-box', position: 'relative', zIndex: 10 }}>
@@ -2225,6 +2310,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           showHeader={false}
           ambienceEnabled={ambienceEnabled}
           toggleAmbience={toggleAmbience}
+          secretPageEnabled={secretPageEnabled}
         />
 
         <TeamSpotlightSection
@@ -2292,7 +2378,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           <SubmissionForm onBack={() => setOpenSubmissionPortal(false)} />
         </Suspense>
       )}
-      {creatorPassOpen && (
+      {secretPageLoaded && secretPageEnabled && creatorPassOpen && (
         <Suspense fallback={<div style={{ minHeight: '100dvh', background: isDarkMode ? '#070B19' : '#FAF9F5' }} />}>
           <CreatorPassModal
             onClose={() => setCreatorPassOpen(false)}

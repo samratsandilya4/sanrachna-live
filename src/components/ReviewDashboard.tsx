@@ -22,12 +22,13 @@ import type {
   PrintMode,
   StudioTab,
   StudioTheme,
+  EditorialRole,
   EditorialScores,
   PrePressChecklist,
   SubmissionMetaLocal,
   SubmissionRow,
 } from '../studio/types';
-import { DEFAULT_META } from '../studio/helpers';
+import { DEFAULT_META, getRolePermissions } from '../studio/helpers';
 import PrintViews from '../studio/PrintViews';
 import CommandPalette from '../studio/CommandPalette';
 import ManuscriptWorkspace from '../studio/ManuscriptWorkspace';
@@ -383,6 +384,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   // Auth
   const [authChecked, setAuthChecked] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [editorialRole, setEditorialRole] = useState<EditorialRole>('reviewer');
+  const permissions = useMemo(
+    () => getRolePermissions(editorialRole),
+    [editorialRole]
+  );
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -417,6 +423,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [editionCoverUrl, setEditionCoverUrl] = useState('');
   const [editionPageCount, setEditionPageCount] = useState('');
   const [editionSettingsSaving, setEditionSettingsSaving] = useState(false);
+  const [secretPageEnabled, setSecretPageEnabled] = useState(true);
+  const [secretPageSaving, setSecretPageSaving] = useState(false);
 
   const isDarkMode = theme === 'espresso';
 
@@ -430,6 +438,20 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     },
     []
   );
+
+  const getMutationErrorMessage = useCallback((error: unknown) => {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    const message =
+      typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message?: unknown }).message)
+        : '';
+    return code === '42501' || /row-level security|permission denied|rls/i.test(message)
+      ? 'Your current role does not have permission for this action.'
+      : message || 'Unable to complete this action.';
+  }, []);
 
   const updateMeta = useCallback(
     (refId: string, updater: (prev: SubmissionMetaLocal) => SubmissionMetaLocal) => {
@@ -446,6 +468,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     field: keyof EditorialScores,
     value: number
   ) => {
+    if (!permissions.canEditSubmissions) return;
     const currentRow = submissions.find((row) => row.reference_id === refId);
     const previousScores = normalizeEditorialScores(
       metaMap[refId]?.scores ?? currentRow?.editorial_scores
@@ -487,14 +510,15 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
             : row
         )
       );
-      pushToast('Score Update Failed', error.message, 'maroon');
+      pushToast('Score Update Failed', getMutationErrorMessage(error), 'maroon');
     }
-  }, [metaMap, pushToast, submissions]);
+  }, [getMutationErrorMessage, metaMap, permissions.canEditSubmissions, pushToast, submissions]);
 
   const togglePrepressChecklist = useCallback(async (
     refId: string,
     field: keyof PrePressChecklist
   ) => {
+    if (!permissions.canEditSubmissions) return;
     const currentRow = submissions.find((row) => row.reference_id === refId);
     const previousChecklist = normalizePrepressChecklist(
       metaMap[refId]?.checklist ?? currentRow?.prepress_checklist
@@ -539,9 +563,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
             : row
         )
       );
-      pushToast('Checklist Update Failed', error.message, 'maroon');
+      pushToast('Checklist Update Failed', getMutationErrorMessage(error), 'maroon');
     }
-  }, [metaMap, pushToast, submissions]);
+  }, [getMutationErrorMessage, metaMap, permissions.canEditSubmissions, pushToast, submissions]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -667,6 +691,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       submissionsResult,
       announcementsResult,
       portalSettingsResult,
+      roleResult,
     ] = await Promise.all([
       supabase
         .from('submissions')
@@ -681,8 +706,33 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         .from('portal_settings')
         .select('*')
         .eq('id', 'sanrachna_2026')
-        .single(),
+        .limit(1)
+        .maybeSingle(),
+      supabase.rpc('get_my_editorial_role'),
     ]);
+
+    const rawRole = Array.isArray(roleResult.data)
+      ? roleResult.data[0]?.get_my_editorial_role ??
+        roleResult.data[0]?.role ??
+        roleResult.data[0]
+      : typeof roleResult.data === 'string'
+        ? roleResult.data
+        : typeof roleResult.data === 'object' && roleResult.data !== null
+          ? String(
+              (roleResult.data as { get_my_editorial_role?: unknown; role?: unknown })
+                .get_my_editorial_role ??
+                (roleResult.data as { role?: unknown }).role ??
+                ''
+            )
+          : null;
+    const normalizedRole: EditorialRole =
+      rawRole === 'webmaster' ||
+      rawRole === 'chief_editor' ||
+      rawRole === 'reviewer' ||
+      rawRole === 'pr'
+        ? rawRole
+        : 'reviewer';
+    setEditorialRole(normalizedRole);
 
     if (submissionsResult.error) {
       setSubError(submissionsResult.error.message);
@@ -728,6 +778,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           : '/template%20for%20submission.pdf'
       );
       setEditionPublished(portalData.edition_published === true);
+      setSecretPageEnabled(
+        typeof portalData.secret_page_enabled === 'boolean'
+          ? portalData.secret_page_enabled
+          : true
+      );
       setEditionPdfUrl(
         typeof portalData.edition_pdf_url === 'string' &&
         isSafeExternalResourceUrl(portalData.edition_pdf_url)
@@ -831,6 +886,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     () => announcements.filter((a) => a.is_active).length,
     [announcements]
   );
+  useEffect(() => {
+    if (activeTab === 'controls' && !permissions.canManageControls) {
+      setActiveTab('submissions');
+    }
+  }, [activeTab, permissions.canManageControls]);
   const safeGuidelinesUrl = isSafeExternalResourceUrl(guidelinesUrl)
     ? guidelinesUrl.trim()
     : '/Guidelines.pdf';
@@ -839,14 +899,19 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     : '/template%20for%20submission.pdf';
 
   const navItems: StudioPillItem[] = useMemo(
-    () => [
+    () => {
+      const items: StudioPillItem[] = [
       { id: 'submissions', label: 'Manuscripts', icon: Inbox, badge: submissions.length },
       { id: 'toc', label: 'Issue TOC', icon: ListOrdered },
       { id: 'announcements', label: 'Marquee & Board', icon: Megaphone, badge: activeAnnouncementsCount },
       { id: 'analytics', label: 'Insights', icon: BarChart3 },
-      { id: 'controls', label: 'Controls', icon: SlidersHorizontal },
-    ],
-    [submissions.length, activeAnnouncementsCount]
+      ];
+      if (permissions.canManageControls) {
+        items.push({ id: 'controls', label: 'Controls', icon: SlidersHorizontal });
+      }
+      return items;
+    },
+    [submissions.length, activeAnnouncementsCount, permissions.canManageControls]
   );
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -883,8 +948,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     refId: string,
     payload: { status: string; editorial_note: string | null; internal_note: string | null }
   ) => {
+    if (!permissions.canEditSubmissions) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
     const { error } = await supabase.from('submissions').update(payload).eq('reference_id', refId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
     setSubmissions((prev) =>
       prev.map((r) => (r.reference_id === refId ? { ...r, ...payload } : r))
     );
@@ -893,13 +961,17 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   };
 
   const handleDeleteSubmission = async (refId: string) => {
+    if (!permissions.canDeleteSubmissions) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
     const { error } = await supabase.from('submissions').delete().eq('reference_id', refId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
     setSubmissions((prev) => prev.filter((r) => r.reference_id !== refId));
     return { ok: true };
   };
 
   const handleBulkStatusChange = async (refIds: string[], nextStatus: string) => {
+    if (!permissions.canEditSubmissions) return;
     const { error } = await supabase
       .from('submissions')
       .update({ status: nextStatus })
@@ -909,6 +981,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         prev.map((r) => (refIds.includes(r.reference_id) ? { ...r, status: nextStatus } : r))
       );
       pushToast('Bulk Status Updated', `${refIds.length} entries set to ${nextStatus}`);
+    } else {
+      pushToast('Bulk Status Update Failed', getMutationErrorMessage(error), 'maroon');
     }
   };
 
@@ -922,10 +996,13 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     },
     editingId: string | null
   ) => {
+    if (!permissions.canManageAnnouncements) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
     const { error } = editingId
       ? await supabase.from('announcements').update(payload).eq('id', editingId)
       : await supabase.from('announcements').insert([{ ...payload, is_active: true }]);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
     await fetchAnnouncements();
     return { ok: true };
   };
@@ -935,30 +1012,38 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     field: 'is_active' | 'is_pinned',
     nextVal: boolean
   ) => {
+    if (!permissions.canManageAnnouncements) {
+      pushToast('Permission Denied', 'Your current role does not have permission for this action.', 'maroon');
+      return;
+    }
     try {
       const { error } = await supabase
         .from('announcements')
         .update({ [field]: nextVal })
         .eq('id', id);
       if (error) {
-        pushToast('Announcement Update Failed', error.message, 'maroon');
+        pushToast('Announcement Update Failed', getMutationErrorMessage(error), 'maroon');
         return;
       }
       await fetchAnnouncements();
     } catch (error) {
       pushToast(
         'Announcement Update Failed',
-        error instanceof Error ? error.message : 'Unable to update the announcement.',
+        error instanceof Error ? getMutationErrorMessage(error) : 'Unable to update the announcement.',
         'maroon'
       );
     }
   };
 
   const handleDeleteAnnouncement = async (id: string) => {
+    if (!permissions.canManageAnnouncements) {
+      pushToast('Permission Denied', 'Your current role does not have permission for this action.', 'maroon');
+      return;
+    }
     try {
       const { error } = await supabase.from('announcements').delete().eq('id', id);
       if (error) {
-        pushToast('Announcement Delete Failed', error.message, 'maroon');
+        pushToast('Announcement Delete Failed', getMutationErrorMessage(error), 'maroon');
         return;
       }
       await fetchAnnouncements();
@@ -966,13 +1051,16 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     } catch (error) {
       pushToast(
         'Announcement Delete Failed',
-        error instanceof Error ? error.message : 'Unable to delete the announcement.',
+        error instanceof Error ? getMutationErrorMessage(error) : 'Unable to delete the announcement.',
         'maroon'
       );
     }
   };
 
   const handleSavePortalControls = async () => {
+    if (!permissions.canManageControls) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
     const safeGuidelinesUrl = guidelinesUrl.trim();
     const safeTemplateUrl = templateUrl.trim();
     if (!isSafeExternalResourceUrl(safeGuidelinesUrl)) {
@@ -989,11 +1077,81 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       template_url: safeTemplateUrl,
       updated_at: new Date().toISOString(),
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
     return { ok: true };
   };
 
+  const handleToggleSecretPage = async (nextEnabled: boolean) => {
+    if (!permissions.canManageRoles) {
+      pushToast(
+        'Permission Denied',
+        'Your current role does not have permission for this action.',
+        'maroon'
+      );
+      return;
+    }
+
+    const previousEnabled = secretPageEnabled;
+    setSecretPageEnabled(nextEnabled);
+    setSecretPageSaving(true);
+    try {
+      const { data: updatedSetting, error } = await supabase
+        .from('portal_settings')
+        .update(
+          {
+            secret_page_enabled: nextEnabled,
+            updated_at: new Date().toISOString(),
+          }
+        )
+        .eq('id', 'sanrachna_2026')
+        .select('id')
+        .maybeSingle();
+      let finalError = error;
+      if (!error && !updatedSetting) {
+        const { error: upsertError } = await supabase
+          .from('portal_settings')
+          .upsert(
+            {
+              id: 'sanrachna_2026',
+              secret_page_enabled: nextEnabled,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'id' }
+          );
+        finalError = upsertError;
+      }
+      if (finalError) {
+        setSecretPageEnabled(previousEnabled);
+        pushToast(
+          'Secret Page Setting Failed',
+          getMutationErrorMessage(finalError),
+          'maroon'
+        );
+      } else {
+        pushToast(
+          nextEnabled ? 'Secret Page Active' : 'Secret Page Hidden',
+          nextEnabled
+            ? 'Explore Sanrachna is available again.'
+            : 'Explore Sanrachna is blocked on the public site.'
+        );
+      }
+    } catch (error) {
+      setSecretPageEnabled(previousEnabled);
+      pushToast(
+        'Secret Page Setting Failed',
+        error instanceof Error ? getMutationErrorMessage(error) : 'Unable to update the setting.',
+        'maroon'
+      );
+    } finally {
+      setSecretPageSaving(false);
+    }
+  };
+
   const handleSaveEditionSettings = async (published: boolean) => {
+    if (!permissions.canManageControls) {
+      pushToast('Permission Denied', 'Your current role does not have permission for this action.', 'maroon');
+      return;
+    }
     const safePdfUrl = editionPdfUrl.trim();
     const safeCoverUrl = editionCoverUrl.trim();
     const pageCount = editionPageCount.trim() ? Number(editionPageCount) : null;
@@ -1031,7 +1189,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         updated_at: new Date().toISOString(),
       });
       if (error) {
-        pushToast('Edition Settings Failed', error.message, 'maroon');
+        pushToast('Edition Settings Failed', getMutationErrorMessage(error), 'maroon');
         return;
       }
       setEditionPublished(published);
@@ -1045,7 +1203,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     } catch (error) {
       pushToast(
         'Edition Settings Failed',
-        error instanceof Error ? error.message : 'Unable to save edition settings.',
+        error instanceof Error ? getMutationErrorMessage(error) : 'Unable to save edition settings.',
         'maroon'
       );
     } finally {
@@ -1285,6 +1443,13 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           max-width: 560px;
         }
         @media (max-width: 700px) {
+          .sx2-root.st-awwwards .st-team-role-row {
+            grid-template-columns: minmax(0, 1fr) !important;
+          }
+          .sx2-root.st-awwwards .st-team-role-row .sx2-select,
+          .sx2-root.st-awwwards .st-team-role-row .sx2-btn-danger {
+            width: 100%;
+          }
           .sx2-root.st-awwwards .editions-admin-panel-heading {
             align-items: flex-start;
             flex-direction: column;
@@ -2500,8 +2665,35 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               </span>
             </div>
 
-            <div style={{ fontSize: '12px', color: textSub, fontWeight: 500 }}>
-              Signed in as <strong style={{ color: textMain }}>{userEmail}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px', color: textSub, fontWeight: 500 }}>
+              <span>
+                Signed in as <strong style={{ color: textMain }}>{userEmail}</strong>
+              </span>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '24px',
+                  padding: '3px 9px',
+                  borderRadius: '999px',
+                  border: `1px solid ${isDarkMode ? 'rgba(212,175,55,0.28)' : 'rgba(139,30,36,0.18)'}`,
+                  background: isDarkMode ? 'rgba(212,175,55,0.08)' : 'rgba(139,30,36,0.05)',
+                  color: isDarkMode ? '#EBD28C' : '#8B1E24',
+                  fontSize: '10px',
+                  fontWeight: 800,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {editorialRole === 'webmaster'
+                  ? 'Web Master'
+                  : editorialRole === 'chief_editor'
+                    ? 'Chief Editor'
+                    : editorialRole === 'pr'
+                      ? 'PR Team'
+                      : 'Reviewer'}
+              </span>
             </div>
           </div>
 
@@ -2595,6 +2787,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onUpdateMeta={updateMeta}
               onUpdateEditorialScores={updateEditorialScores}
               onTogglePrepressChecklist={togglePrepressChecklist}
+              canDeleteSubmissions={permissions.canDeleteSubmissions}
+              canEditSubmissions={permissions.canEditSubmissions}
+              canPrintCertificates={permissions.canPrintCertificates}
               onSaveSubmission={handleSaveSubmission}
               onDeleteSubmission={handleDeleteSubmission}
               onBulkStatusChange={handleBulkStatusChange}
@@ -2619,6 +2814,13 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 templateUrl={safeTemplateUrl}
                 onChangeTemplateUrl={setTemplateUrl}
                 onSavePortalControls={handleSavePortalControls}
+                canManageAnnouncements={permissions.canManageAnnouncements}
+                canManageControls={permissions.canManageControls}
+                canManageRoles={permissions.canManageRoles}
+                currentUserEmail={userEmail}
+                secretPageEnabled={secretPageEnabled}
+                secretPageSaving={secretPageSaving}
+                onToggleSecretPage={(enabled) => void handleToggleSecretPage(enabled)}
               />
               {activeTab === 'controls' && (
                 <section className="sx2-panel st-luxury-sheet editions-admin-panel">
@@ -2705,6 +2907,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         onToggleTheme={toggleTheme}
         onOpenPrint={setPrintMode}
         selectedRef={selectedRef}
+        canManageControls={permissions.canManageControls}
+        canPrintCertificates={permissions.canPrintCertificates}
       />
 
       {toasts.length > 0 && (

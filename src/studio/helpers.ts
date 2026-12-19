@@ -1,4 +1,29 @@
-import type { PrePressChecklist, SubmissionMetaLocal, SubmissionRow } from './types';
+import type {
+  EditorialRole,
+  PrePressChecklist,
+  SubmissionMetaLocal,
+  SubmissionRow,
+} from './types';
+
+export interface EditorialRolePermissions {
+  canManageControls: boolean;
+  canDeleteSubmissions: boolean;
+  canManageAnnouncements: boolean;
+  canEditSubmissions: boolean;
+  canPrintCertificates: boolean;
+  canManageRoles: boolean;
+}
+
+export const getRolePermissions = (role: EditorialRole): EditorialRolePermissions => ({
+  canManageControls: role === 'webmaster' || role === 'chief_editor',
+  canDeleteSubmissions: role === 'webmaster' || role === 'chief_editor',
+  canManageAnnouncements:
+    role === 'webmaster' || role === 'chief_editor' || role === 'pr',
+  canEditSubmissions:
+    role === 'webmaster' || role === 'chief_editor' || role === 'reviewer',
+  canPrintCertificates: role === 'webmaster' || role === 'chief_editor',
+  canManageRoles: role === 'webmaster',
+});
 
 export const STATUS_OPTIONS: readonly string[] = [
   'Received',

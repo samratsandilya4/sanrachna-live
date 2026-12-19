@@ -1,11 +1,14 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import type {
   AnnouncementItem,
+  EditorialRole,
+  EditorialRoleRow,
   StudioTab,
   SubmissionMetaLocal,
   SubmissionRow,
 } from './types';
 import { DEFAULT_META, STATUS_OPTIONS } from './helpers';
+import { supabase } from '../lib/supabase';
 
 interface IssuePlannerAndBroadcastProps {
   activeTab: Extract<StudioTab, 'toc' | 'announcements' | 'analytics' | 'controls'>;
@@ -32,6 +35,13 @@ interface IssuePlannerAndBroadcastProps {
   templateUrl: string;
   onChangeTemplateUrl: (val: string) => void;
   onSavePortalControls: () => Promise<{ ok: boolean; error?: string }>;
+  canManageAnnouncements: boolean;
+  canManageControls: boolean;
+  canManageRoles: boolean;
+  currentUserEmail: string | null;
+  secretPageEnabled: boolean;
+  secretPageSaving: boolean;
+  onToggleSecretPage: (enabled: boolean) => void | Promise<void>;
 }
 
 export default function IssuePlannerAndBroadcast({
@@ -50,6 +60,13 @@ export default function IssuePlannerAndBroadcast({
   templateUrl,
   onChangeTemplateUrl,
   onSavePortalControls,
+  canManageAnnouncements,
+  canManageControls,
+  canManageRoles,
+  currentUserEmail,
+  secretPageEnabled,
+  secretPageSaving,
+  onToggleSecretPage,
 }: IssuePlannerAndBroadcastProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -62,6 +79,26 @@ export default function IssuePlannerAndBroadcast({
 
   const [savingCtl, setSavingCtl] = useState(false);
   const [ctlMsg, setCtlMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [roleMembers, setRoleMembers] = useState<EditorialRoleRow[]>([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
+  const [roleName, setRoleName] = useState('');
+  const [roleEmail, setRoleEmail] = useState('');
+  const [roleValue, setRoleValue] = useState<EditorialRole>('reviewer');
+  const [assigningRole, setAssigningRole] = useState(false);
+  const [roleBusyEmail, setRoleBusyEmail] = useState<string | null>(null);
+  const [roleMsg, setRoleMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [authPassword, setAuthPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const [inviteBanner, setInviteBanner] = useState<{
+    name: string;
+    email: string;
+    password: string;
+    role: EditorialRole;
+  } | null>(null);
+  const [resetBanner, setResetBanner] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
 
   const liveMarqueePreview = useMemo(() => {
     const activeItems = announcements.filter(
@@ -137,6 +174,259 @@ export default function IssuePlannerAndBroadcast({
     setTimeout(() => setAnnMsg(null), 3200);
   };
 
+  const callTeamAdmin = async (
+    body: Record<string, unknown>
+  ): Promise<{ ok: boolean; error?: string; data?: any }> => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) {
+      return { ok: false, error: 'Authentication required. Please sign in again.' };
+    }
+    try {
+      const response = await fetch('/api/team-admin', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.toLowerCase().includes('application/json')) {
+        return {
+          ok: false,
+          error:
+            'API route returned HTML instead of JSON (check vercel.json rewrite or test on live Vercel URL).',
+        };
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const serverError =
+          typeof data.error === 'string'
+            ? data.error
+            : 'Unknown server error';
+        return {
+          ok: false,
+          error: `HTTP ${response.status}: ${serverError}`,
+        };
+      }
+      return { ok: true, data };
+    } catch (error) {
+      return {
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Team administration service is unavailable.',
+      };
+    }
+  };
+
+  const generatePassword = () => {
+    const alphabet =
+      'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+    const bytes = new Uint32Array(11);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let index = 0; index < bytes.length; index += 1) {
+        bytes[index] = Math.floor(Math.random() * alphabet.length);
+      }
+    }
+    return Array.from(bytes, (value) => alphabet[value % alphabet.length]).join('');
+  };
+
+  const roleLabel = (role: EditorialRole) =>
+    role === 'webmaster'
+      ? 'Web Master'
+      : role === 'chief_editor'
+        ? 'Chief Editor'
+        : role === 'pr'
+          ? 'PR Team'
+          : 'Reviewer';
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setRoleMsg({ type: 'ok', text: 'Copied to clipboard.' });
+    } catch {
+      setRoleMsg({ type: 'err', text: 'Unable to copy to clipboard.' });
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'controls' || !canManageRoles) return;
+
+    let active = true;
+    const fetchRoles = async () => {
+      setRolesLoading(true);
+      const result = await callTeamAdmin({ action: 'list' });
+      if (!active) return;
+      if (!result.ok) {
+        setRoleMsg({ type: 'err', text: result.error || 'Team administration request failed.' });
+      } else {
+        setRoleMembers((result.data?.members as EditorialRoleRow[]) || []);
+      }
+      setRolesLoading(false);
+    };
+    void fetchRoles();
+    return () => {
+      active = false;
+    };
+  }, [activeTab, canManageRoles]);
+
+  const handleAssignRole = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const normalizedEmail = roleEmail.trim().toLowerCase();
+    const trimmedName = roleName.trim();
+    if (!trimmedName || !normalizedEmail) return;
+    if (authPassword.length < 8) {
+      setRoleMsg({ type: 'err', text: 'Password must contain at least 8 characters.' });
+      return;
+    }
+
+    setAssigningRole(true);
+    setRoleMsg(null);
+    const result = await callTeamAdmin({
+      action: 'create',
+      email: normalizedEmail,
+      full_name: trimmedName,
+      role: roleValue,
+      password: authPassword,
+    });
+
+    if (!result.ok) {
+      setRoleMsg({ type: 'err', text: result.error || 'Team administration request failed.' });
+    } else {
+      setRoleMembers((current) => {
+        const existing = current.find(
+          (member) => member.email.trim().toLowerCase() === normalizedEmail
+        );
+        const nextMember: EditorialRoleRow = {
+          email: normalizedEmail,
+          full_name: trimmedName,
+          role: roleValue,
+          created_at: existing?.created_at || new Date().toISOString(),
+          user_id: result.data?.user_id ?? null,
+          has_auth_account: true,
+        };
+        return existing
+          ? current.map((member) =>
+              member.email.trim().toLowerCase() === normalizedEmail ? nextMember : member
+            )
+          : [...current, nextMember];
+      });
+      setRoleName('');
+      setRoleEmail('');
+      setAuthPassword('');
+      setShowAuthPassword(false);
+      setRoleValue('reviewer');
+      setRoleMsg({ type: 'ok', text: 'Role assigned successfully.' });
+      setInviteBanner({
+        name: trimmedName,
+        email: normalizedEmail,
+        password: authPassword,
+        role: roleValue,
+      });
+    }
+    setAssigningRole(false);
+  };
+
+  const handleRoleChange = async (email: string, role: EditorialRole) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail === currentUserEmail?.trim().toLowerCase()) return;
+
+    setRoleBusyEmail(normalizedEmail);
+    setRoleMsg(null);
+    const member = roleMembers.find(
+      (item) => item.email.trim().toLowerCase() === normalizedEmail
+    );
+    const previousRole = member?.role;
+    setRoleMembers((current) =>
+      current.map((item) =>
+        item.email.trim().toLowerCase() === normalizedEmail ? { ...item, role } : item
+      )
+    );
+
+    const result = await callTeamAdmin({
+      action: 'update_role',
+      email: normalizedEmail,
+      role,
+    });
+
+    if (!result.ok) {
+      setRoleMembers((current) =>
+        current.map((item) =>
+          item.email.trim().toLowerCase() === normalizedEmail
+            ? { ...item, role: previousRole || item.role }
+            : item
+        )
+      );
+      setRoleMsg({ type: 'err', text: result.error || 'Team administration request failed.' });
+    } else {
+      setRoleMsg({ type: 'ok', text: 'Member role updated.' });
+    }
+    setRoleBusyEmail(null);
+  };
+
+  const handleRemoveRole = async (email: string) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail === currentUserEmail?.trim().toLowerCase()) return;
+    if (!window.confirm(`Remove ${normalizedEmail} from the editorial team?`)) return;
+
+    setRoleBusyEmail(normalizedEmail);
+    setRoleMsg(null);
+    const member = roleMembers.find(
+      (item) => item.email.trim().toLowerCase() === normalizedEmail
+    );
+    const result = await callTeamAdmin({
+      action: 'delete',
+      email: normalizedEmail,
+      user_id: member?.user_id ?? null,
+    });
+
+    if (!result.ok) {
+      setRoleMsg({ type: 'err', text: result.error || 'Team administration request failed.' });
+    } else {
+      setRoleMembers((current) =>
+        current.filter((item) => item.email.trim().toLowerCase() !== normalizedEmail)
+      );
+      setRoleMsg({ type: 'ok', text: 'Team member removed.' });
+    }
+    setRoleBusyEmail(null);
+  };
+
+  const handleResetPassword = async (member: EditorialRoleRow) => {
+    if (!member.user_id) {
+      setRoleMsg({
+        type: 'err',
+        text: 'This member has no linked Supabase Auth account.',
+      });
+      return;
+    }
+    if (!window.confirm(`Reset password for ${member.email}?`)) return;
+
+    const newPassword = generatePassword();
+    setRoleBusyEmail(member.email.trim().toLowerCase());
+    setRoleMsg(null);
+    const result = await callTeamAdmin({
+      action: 'reset_password',
+      email: member.email.trim().toLowerCase(),
+      user_id: member.user_id,
+      new_password: newPassword,
+    });
+    if (!result.ok) {
+      setRoleMsg({ type: 'err', text: result.error || 'Team administration request failed.' });
+    } else {
+      setResetBanner({
+        email: member.email.trim().toLowerCase(),
+        password: newPassword,
+      });
+      setRoleMsg({ type: 'ok', text: 'Password reset successfully.' });
+    }
+    setRoleBusyEmail(null);
+  };
+
   if (activeTab === 'announcements') {
     return (
       <div style={{ flex: 1, overflowY: 'auto', padding: '26px 30px' }} className="sx2-fade">
@@ -181,6 +471,7 @@ export default function IssuePlannerAndBroadcast({
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '20px', alignItems: 'start' }}>
+          {canManageAnnouncements && (
           <form onSubmit={handleAnnSubmit} className="sx2-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <span className="sx2-kicker">{editingId ? 'EDIT ANNOUNCEMENT' : 'CREATE ANNOUNCEMENT'}</span>
             <input
@@ -263,6 +554,7 @@ export default function IssuePlannerAndBroadcast({
               )}
             </div>
           </form>
+          )}
 
           <div className="sx2-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <span className="sx2-kicker">SAVED ANNOUNCEMENTS ({announcements.length})</span>
@@ -289,6 +581,7 @@ export default function IssuePlannerAndBroadcast({
                   </div>
                   <div style={{ fontWeight: 700, fontSize: '14.5px' }}>{a.title}</div>
                   <p className="sx2-muted" style={{ margin: '4px 0 10px' }}>{a.message}</p>
+                  {canManageAnnouncements && (
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <button
                       type="button"
@@ -315,6 +608,7 @@ export default function IssuePlannerAndBroadcast({
                       Delete
                     </button>
                   </div>
+                  )}
                 </div>
               ))
             )}
@@ -411,6 +705,10 @@ export default function IssuePlannerAndBroadcast({
     );
   }
 
+  if (activeTab === 'controls' && !canManageControls) {
+    return null;
+  }
+
   return (
     <div style={{ flex: 1, overflowY: 'auto', padding: '26px 30px' }} className="sx2-fade">
       <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: '30px', margin: '0 0 18px' }}>
@@ -460,6 +758,365 @@ export default function IssuePlannerAndBroadcast({
           )}
         </div>
       </div>
+
+      {canManageRoles && (
+        <div
+          className="sx2-panel"
+          style={{
+            maxWidth: '980px',
+            marginTop: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ minWidth: '220px', flex: '1 1 420px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="sx2-kicker">PUBLIC EXPERIENCE</span>
+              <span
+                style={{
+                  fontSize: '9.5px',
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                  color: secretPageEnabled ? '#15803D' : 'var(--sx-muted)',
+                  border: `1px solid ${secretPageEnabled ? 'rgba(21,128,61,0.35)' : 'var(--sx-border)'}`,
+                  background: secretPageEnabled ? 'rgba(21,128,61,0.08)' : 'var(--sx-panel-solid)',
+                }}
+              >
+                {secretPageEnabled ? 'Active' : 'Hidden'}
+              </span>
+            </div>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px', margin: '5px 0 4px' }}>
+              Explore Sanrachna Secret Page
+            </h2>
+            <p className="sx2-muted" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.55 }}>
+              Turning this off hides and blocks the secret portal trigger on the public site.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={secretPageEnabled}
+            aria-label="Explore Sanrachna Secret Page"
+            disabled={secretPageSaving}
+            onClick={() => void onToggleSecretPage(!secretPageEnabled)}
+            style={{
+              width: '54px',
+              height: '30px',
+              flexShrink: 0,
+              borderRadius: '999px',
+              border: `1px solid ${secretPageEnabled ? 'rgba(21,128,61,0.45)' : 'var(--sx-border)'}`,
+              background: secretPageEnabled ? '#15803D' : 'var(--sx-muted)',
+              position: 'relative',
+              cursor: secretPageSaving ? 'wait' : 'pointer',
+              padding: 0,
+              transition: 'background 180ms ease, border-color 180ms ease',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                width: '22px',
+                height: '22px',
+                top: '3px',
+                left: secretPageEnabled ? '27px' : '3px',
+                borderRadius: '50%',
+                background: '#fff',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+                transition: 'left 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
+          </button>
+        </div>
+      )}
+
+      {canManageRoles && (
+        <div
+          className="sx2-panel"
+          style={{
+            maxWidth: '980px',
+            marginTop: '20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+          }}
+        >
+          <div>
+            <span className="sx2-kicker">WEB MASTER ACCESS</span>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px', margin: '5px 0 0' }}>
+              Team &amp; Auth Manager
+            </h2>
+            {import.meta.env.DEV && (
+              <p className="sx2-muted" style={{ margin: '5px 0 0', fontSize: '11.5px' }}>
+                Team account administration runs on the live Vercel deployment; local Vite preview may not expose /api/team-admin.
+              </p>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleAssignRole}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '10px',
+              alignItems: 'end',
+            }}
+          >
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              FULL NAME
+              <input
+                required
+                className="sx2-input"
+                value={roleName}
+                onChange={(event) => setRoleName(event.target.value)}
+                placeholder="Member name"
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              EMAIL
+              <input
+                required
+                type="email"
+                className="sx2-input"
+                value={roleEmail}
+                onChange={(event) => setRoleEmail(event.target.value)}
+                placeholder="member@college.edu"
+                autoComplete="off"
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              ROLE
+              <select
+                className="sx2-select"
+                value={roleValue}
+                onChange={(event) => setRoleValue(event.target.value as EditorialRole)}
+              >
+                <option value="webmaster">Web Master</option>
+                <option value="chief_editor">Chief Editor</option>
+                <option value="reviewer">Reviewer</option>
+                <option value="pr">PR Team</option>
+              </select>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              PASSWORD
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  required
+                  type={showAuthPassword ? 'text' : 'password'}
+                  className="sx2-input"
+                  value={authPassword}
+                  onChange={(event) => setAuthPassword(event.target.value)}
+                  placeholder="Minimum 8 characters"
+                  autoComplete="new-password"
+                  style={{ minWidth: 0, flex: 1, paddingRight: '10px' }}
+                />
+                <button
+                  type="button"
+                  className="sx2-btn-ghost"
+                  onClick={() => setShowAuthPassword((visible) => !visible)}
+                  aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showAuthPassword}
+                >
+                  {showAuthPassword ? 'Hide' : 'Show'}
+                </button>
+                <button
+                  type="button"
+                  className="sx2-btn-ghost"
+                  onClick={() => setAuthPassword(generatePassword())}
+                >
+                  Generate
+                </button>
+              </div>
+            </label>
+            <button type="submit" className="sx2-btn-maroon" disabled={assigningRole}>
+              {assigningRole ? 'Creating...' : 'Create Account'}
+            </button>
+            <p
+              className="sx2-muted"
+              style={{ gridColumn: '1 / -1', margin: '-2px 0 0', fontSize: '11.5px', lineHeight: 1.5 }}
+            >
+              Accounts and role assignments are managed securely through this Studio.
+            </p>
+          </form>
+
+          {roleMsg && (
+            <div
+              style={{
+                fontSize: '12.5px',
+                fontWeight: 700,
+                color: roleMsg.type === 'ok' ? '#15803D' : '#B91C1C',
+              }}
+            >
+              {roleMsg.text}
+            </div>
+          )}
+
+          {inviteBanner && (
+            <div
+              className="sx2-panel"
+              style={{
+                borderColor: '#15803D',
+                background: 'rgba(21,128,61,0.07)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: '12.5px', lineHeight: 1.55 }}>
+                <strong>Account created</strong>
+                <div>{inviteBanner.name} • {inviteBanner.email} • {roleLabel(inviteBanner.role)}</div>
+              </div>
+              <button
+                type="button"
+                className="sx2-btn-ghost"
+                onClick={() =>
+                  void copyText(
+                    `Sanrachna Editorial Studio invite\nName: ${inviteBanner.name}\nEmail: ${inviteBanner.email}\nPassword: ${inviteBanner.password}\nRole: ${roleLabel(inviteBanner.role)}\nStudio: ${window.location.origin}/review`
+                  )
+                }
+              >
+                Copy WhatsApp Invite
+              </button>
+            </div>
+          )}
+
+          {resetBanner && (
+            <div
+              className="sx2-panel"
+              style={{
+                borderColor: '#D4AF37',
+                background: 'rgba(212,175,55,0.08)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: '12.5px', lineHeight: 1.55 }}>
+                <strong>Password reset</strong>
+                <div>{resetBanner.email}</div>
+              </div>
+              <button
+                type="button"
+                className="sx2-btn-ghost"
+                onClick={() =>
+                  void copyText(
+                    `Your Sanrachna Editorial Studio password has been reset.\nEmail: ${resetBanner.email}\nNew Password: ${resetBanner.password}\nStudio: ${window.location.origin}/review`
+                  )
+                }
+              >
+                Copy WhatsApp Reset
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <span className="sx2-kicker">TEAM MEMBERS ({roleMembers.length})</span>
+            {rolesLoading ? (
+              <div className="sx2-muted" style={{ padding: '12px 0' }}>Loading team roles...</div>
+            ) : roleMembers.length === 0 ? (
+              <div className="sx2-muted" style={{ padding: '12px 0' }}>No assigned team members.</div>
+            ) : (
+              roleMembers.map((member) => {
+                const isSelf =
+                  member.email.trim().toLowerCase() === currentUserEmail?.trim().toLowerCase();
+                const isBusy =
+                  roleBusyEmail === member.email.trim().toLowerCase();
+                return (
+                  <div
+                    key={member.email}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(180px, 1.4fr) minmax(150px, 0.8fr) auto auto',
+                      gap: '10px',
+                      alignItems: 'center',
+                      padding: '10px 12px',
+                      borderRadius: '12px',
+                      border: '1px solid var(--sx-border)',
+                      background: 'var(--sx-panel-solid)',
+                    }}
+                    className="st-team-role-row"
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontWeight: 700 }}>
+                        <span>{member.full_name || 'Unnamed member'}</span>
+                        {isSelf && (
+                          <span
+                            style={{
+                              fontSize: '9.5px',
+                              color: 'var(--sx-accent)',
+                              border: '1px solid var(--sx-border)',
+                              borderRadius: '999px',
+                              padding: '1px 6px',
+                            }}
+                          >
+                            (You)
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className="sx2-muted"
+                        style={{ marginTop: '2px', fontSize: '11.5px', overflowWrap: 'anywhere' }}
+                      >
+                        {member.email}
+                      </div>
+                      <div
+                        className="sx2-muted"
+                        style={{ marginTop: '2px', fontSize: '10.5px' }}
+                      >
+                        {member.has_auth_account
+                          ? member.last_sign_in_at
+                            ? `Last login ${new Date(member.last_sign_in_at).toLocaleString()}`
+                            : 'Never signed in'
+                          : 'No auth account'}
+                      </div>
+                    </div>
+                    <select
+                      className="sx2-select"
+                      value={member.role}
+                      disabled={isSelf || isBusy}
+                      onChange={(event) =>
+                        void handleRoleChange(member.email, event.target.value as EditorialRole)
+                      }
+                      aria-label={`Role for ${member.full_name || member.email}`}
+                    >
+                      <option value="webmaster">Web Master</option>
+                      <option value="chief_editor">Chief Editor</option>
+                      <option value="reviewer">Reviewer</option>
+                      <option value="pr">PR Team</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="sx2-btn-ghost"
+                      disabled={isSelf || isBusy || !member.has_auth_account}
+                      onClick={() => void handleResetPassword(member)}
+                    >
+                      {isBusy ? 'Working...' : 'Reset Password'}
+                    </button>
+                    <button
+                      type="button"
+                      className="sx2-btn-danger"
+                      disabled={isSelf || isBusy}
+                      onClick={() => void handleRemoveRole(member.email)}
+                    >
+                      {isBusy ? 'Working...' : 'Delete'}
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

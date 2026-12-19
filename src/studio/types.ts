@@ -5,6 +5,18 @@ export type StudioTab =
   | 'analytics'
   | 'controls';
 
+export type EditorialRole = 'webmaster' | 'chief_editor' | 'reviewer' | 'pr';
+
+export interface EditorialRoleRow {
+  email: string;
+  full_name: string;
+  role: EditorialRole;
+  created_at: string;
+  user_id?: string | null;
+  last_sign_in_at?: string | null;
+  has_auth_account?: boolean;
+}
+
 export type StudioTheme = 'parchment' | 'espresso';
 
 export type ViewMode = 'split' | 'kanban' | 'gallery';

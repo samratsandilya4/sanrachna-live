@@ -36,6 +36,9 @@ interface ManuscriptWorkspaceProps {
   onBulkStatusChange: (refIds: string[], nextStatus: string) => Promise<void>;
   onRefresh: () => void;
   onOpenPrint: (mode: PrintMode) => void;
+  canDeleteSubmissions: boolean;
+  canEditSubmissions: boolean;
+  canPrintCertificates: boolean;
 }
 
 export default function ManuscriptWorkspace({
@@ -53,6 +56,9 @@ export default function ManuscriptWorkspace({
   onBulkStatusChange,
   onRefresh,
   onOpenPrint,
+  canDeleteSubmissions,
+  canEditSubmissions,
+  canPrintCertificates,
 }: ManuscriptWorkspaceProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [searchQuery, setSearchQuery] = useState('');
@@ -298,7 +304,7 @@ export default function ManuscriptWorkspace({
           </button>
         </div>
 
-        {selectedBulk.length > 0 && (
+        {canEditSubmissions && selectedBulk.length > 0 && (
           <div
             style={{
               display: 'flex',
@@ -386,12 +392,14 @@ export default function ManuscriptWorkspace({
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <input
-                          type="checkbox"
-                          checked={selectedBulk.includes(item.reference_id)}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={() => toggleBulkId(item.reference_id)}
-                        />
+                        {canEditSubmissions && (
+                          <input
+                            type="checkbox"
+                            checked={selectedBulk.includes(item.reference_id)}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => toggleBulkId(item.reference_id)}
+                          />
+                        )}
                         <span style={{ fontFamily: 'monospace', fontSize: '11px', fontWeight: 700, color: 'var(--sx-accent)' }}>
                           {item.reference_id}
                         </span>
@@ -452,6 +460,14 @@ export default function ManuscriptWorkspace({
               </div>
             ) : (
               <div key={selectedEntry.reference_id} className="sx2-fade" style={{ maxWidth: '860px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {!canEditSubmissions && (
+                  <div
+                    className="sx2-panel"
+                    style={{ padding: '9px 12px', color: 'var(--sx-muted)', fontSize: '12px', fontWeight: 700 }}
+                  >
+                    View-only access for PR role
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                   <button type="button" className="sx2-btn-ghost" onClick={() => onSelectRef(null)}>
                     ← Back to List
@@ -463,9 +479,11 @@ export default function ManuscriptWorkspace({
                   >
                     📖 Focus Paper
                   </button>
-                  <button type="button" className="sx2-btn-maroon" onClick={() => onOpenPrint('certificate')}>
-                    🎓 E-Certificate
-                  </button>
+                  {canPrintCertificates && (
+                    <button type="button" className="sx2-btn-maroon" onClick={() => onOpenPrint('certificate')}>
+                      🎓 E-Certificate
+                    </button>
+                  )}
                   <button type="button" className="sx2-btn-gold" onClick={() => onOpenPrint('author_card')}>
                     🪪 Author Card
                   </button>
@@ -554,6 +572,7 @@ export default function ManuscriptWorkspace({
                       </div>
                       <textarea
                         rows={2}
+                        disabled={!canEditSubmissions}
                         className="sx2-input"
                         style={{ width: '100%' }}
                         value={waMessage}
@@ -612,11 +631,12 @@ export default function ManuscriptWorkspace({
                             <button
                               key={n}
                               type="button"
+                              disabled={!canEditSubmissions}
                               onClick={() => setStarScore(key, n)}
                               style={{
                                 border: 'none',
                                 background: 'transparent',
-                                cursor: 'pointer',
+                                cursor: canEditSubmissions ? 'pointer' : 'not-allowed',
                                 fontSize: '15px',
                                 color: activeMeta.scores[key] >= n ? 'var(--sx-gold)' : 'var(--sx-muted)',
                               }}
@@ -646,6 +666,7 @@ export default function ManuscriptWorkspace({
                         <input
                           type="checkbox"
                           checked={Boolean(activeMeta.checklist[key])}
+                          disabled={!canEditSubmissions}
                           onChange={() => toggleCheck(key)}
                         />
                         <span>{label}</span>
@@ -661,6 +682,7 @@ export default function ManuscriptWorkspace({
                       <button
                         key={st}
                         type="button"
+                        disabled={!canEditSubmissions}
                         onClick={() => setEditStatus(st)}
                         style={{
                           padding: '7px 12px',
@@ -670,7 +692,7 @@ export default function ManuscriptWorkspace({
                           color: editStatus === st ? 'var(--sx-accent-contrast)' : 'var(--sx-text)',
                           fontSize: '12px',
                           fontWeight: 700,
-                          cursor: 'pointer',
+                          cursor: canEditSubmissions ? 'pointer' : 'not-allowed',
                         }}
                       >
                         {st}
@@ -681,6 +703,7 @@ export default function ManuscriptWorkspace({
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
                     <textarea
                       rows={2}
+                      disabled={!canEditSubmissions}
                       className="sx2-input"
                       placeholder="Public Editorial Note (visible to contributor on Track Status)"
                       value={editNote}
@@ -695,6 +718,7 @@ export default function ManuscriptWorkspace({
                     />
                   </div>
 
+                  {canEditSubmissions && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px', flexWrap: 'wrap' }}>
                     <button type="button" className="sx2-btn-maroon" disabled={saving} onClick={() => handleSave()}>
                       {saving ? 'Saving...' : 'Save Status & Notes'}
@@ -710,6 +734,7 @@ export default function ManuscriptWorkspace({
                       </span>
                     )}
                   </div>
+                  )}
 
                   {activeMeta.activity.length > 0 && (
                     <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px solid var(--sx-border)', fontSize: '11.5px', color: 'var(--sx-muted)' }}>
@@ -719,23 +744,25 @@ export default function ManuscriptWorkspace({
                   )}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  {!confirmDelete ? (
-                    <button type="button" className="sx2-btn-danger" onClick={() => setConfirmDelete(true)}>
-                      Delete Entry
-                    </button>
-                  ) : (
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700 }}>Permanently delete?</span>
-                      <button type="button" className="sx2-btn-danger" style={{ background: '#B91C1C', color: '#fff' }} disabled={deleting} onClick={handleDelete}>
-                        {deleting ? '...' : 'Yes, Delete'}
+                {canDeleteSubmissions && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    {!confirmDelete ? (
+                      <button type="button" className="sx2-btn-danger" onClick={() => setConfirmDelete(true)}>
+                        Delete Entry
                       </button>
-                      <button type="button" className="sx2-btn-ghost" onClick={() => setConfirmDelete(false)}>
-                        Cancel
-                      </button>
-                    </div>
-                  )}
-                </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700 }}>Permanently delete?</span>
+                        <button type="button" className="sx2-btn-danger" style={{ background: '#B91C1C', color: '#fff' }} disabled={deleting} onClick={handleDelete}>
+                          {deleting ? '...' : 'Yes, Delete'}
+                        </button>
+                        <button type="button" className="sx2-btn-ghost" onClick={() => setConfirmDelete(false)}>
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

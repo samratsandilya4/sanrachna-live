@@ -28,6 +28,7 @@ interface NavbarProps {
   showSidebar?: boolean;
   ambienceEnabled: boolean;
   toggleAmbience: () => void;
+  secretPageEnabled: boolean;
 }
 
 export default function Navbar({
@@ -51,6 +52,7 @@ export default function Navbar({
   showSidebar = true,
   ambienceEnabled,
   toggleAmbience,
+  secretPageEnabled,
 }: NavbarProps) {
   const navigate = useNavigate();
 
@@ -111,12 +113,23 @@ export default function Navbar({
       <div data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch className="sidebar-overlay" onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(17, 24, 39, 0.4)', backdropFilter: 'blur(4px)', zIndex: 190, opacity: menuOpen ? 1 : 0, visibility: menuOpen ? 'visible' : 'hidden', transition: 'all 0.4s ease', overscrollBehavior: 'contain' }} />
       <div data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch className={`sidebar-panel ${menuOpen ? 'open' : ''}`} style={{ position: 'fixed', top: 0, right: 0, height: '100dvh', maxHeight: '100dvh', width: '100%', maxWidth: '420px', backgroundColor: isDarkMode ? 'rgba(7, 11, 25, 0.98)' : 'rgba(250, 249, 245, 0.95)', backdropFilter: 'blur(25px)', zIndex: 200, borderLeft: '1px solid rgba(229, 228, 223, 0.8)', boxShadow: '-10px 0 50px rgba(0,0,0,0.1)', transform: menuOpen ? 'translateX(0)' : 'translateX(100%)', transition: 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)', display: 'flex', flexDirection: 'column', padding: '40px', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', color: themeText }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
-          <span onPointerDown={startCreatorHold} onPointerUp={cancelCreatorHold} onPointerCancel={cancelCreatorHold} onPointerLeave={cancelCreatorHold} className="explore-text-shine" style={{ position: 'relative', display: 'inline-block', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'none', paddingBottom: '5px' }}>
-            Explore संRACHNA
-            {creatorChargeRatio > 0 && (
-              <span aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: '2px', width: `${Math.round(creatorChargeRatio * 100)}%`, borderRadius: '999px', background: 'linear-gradient(90deg, #A81D32, #D4AF37)', boxShadow: '0 0 10px rgba(212, 175, 55, 0.85)' }} />
-            )}
-          </span>
+          {secretPageEnabled ? (
+            <span
+              onPointerDown={startCreatorHold}
+              onPointerUp={cancelCreatorHold}
+              onPointerCancel={cancelCreatorHold}
+              onPointerLeave={cancelCreatorHold}
+              className="explore-text-shine"
+              style={{ position: 'relative', display: 'inline-block', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'none', paddingBottom: '5px' }}
+            >
+              Explore संRACHNA
+              {creatorChargeRatio > 0 && (
+                <span aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: '2px', width: `${Math.round(creatorChargeRatio * 100)}%`, borderRadius: '999px', background: 'linear-gradient(90deg, #A81D32, #D4AF37)', boxShadow: '0 0 10px rgba(212, 175, 55, 0.85)' }} />
+              )}
+            </span>
+          ) : (
+            <span aria-hidden="true" />
+          )}
           <button aria-label="Close Sidebar" onClick={() => setMenuOpen(false)} className="animated-close-btn">✕</button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

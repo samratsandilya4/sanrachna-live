@@ -10,6 +10,8 @@ interface CommandPaletteProps {
   onToggleTheme: () => void;
   onOpenPrint: (mode: PrintMode) => void;
   selectedRef: string | null;
+  canManageControls: boolean;
+  canPrintCertificates: boolean;
 }
 
 export default function CommandPalette({
@@ -21,6 +23,8 @@ export default function CommandPalette({
   onToggleTheme,
   onOpenPrint,
   selectedRef,
+  canManageControls,
+  canPrintCertificates,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
 
@@ -34,12 +38,17 @@ export default function CommandPalette({
       { id: 'tab-toc', label: 'Go to Issue Planner (TOC)', tag: 'Navigation', run: () => onSwitchTab('toc') },
       { id: 'tab-ann', label: 'Go to Marquee & Notice Board', tag: 'Navigation', run: () => onSwitchTab('announcements') },
       { id: 'tab-ana', label: 'Go to Issue Insights & Analytics', tag: 'Navigation', run: () => onSwitchTab('analytics') },
-      { id: 'tab-ctl', label: 'Go to Portal Controls', tag: 'Navigation', run: () => onSwitchTab('controls') },
       { id: 'theme', label: 'Switch Parchment / Espresso Theme', tag: 'Appearance', run: onToggleTheme },
       { id: 'dir', label: 'Print Full Submission Directory', tag: 'Export', run: () => onOpenPrint('shortlist') },
     ];
 
-    if (selectedRef) {
+    if (canManageControls) {
+      base.push(
+        { id: 'tab-ctl', label: 'Go to Portal Controls', tag: 'Navigation', run: () => onSwitchTab('controls') }
+      );
+    }
+
+    if (selectedRef && canPrintCertificates) {
       base.unshift(
         { id: 'cert', label: `Generate E-Certificate (${selectedRef})`, tag: 'Print', run: () => onOpenPrint('certificate') },
         { id: 'card', label: `Print Author Card (${selectedRef})`, tag: 'Print', run: () => onOpenPrint('author_card') }
@@ -71,7 +80,7 @@ export default function CommandPalette({
       : base;
 
     return [...matchedEntries, ...filteredActions];
-  }, [query, submissions, selectedRef, onSwitchTab, onSelectSubmission, onToggleTheme, onOpenPrint]);
+  }, [query, submissions, selectedRef, canManageControls, canPrintCertificates, onSwitchTab, onSelectSubmission, onToggleTheme, onOpenPrint]);
 
   if (!open) return null;
 
