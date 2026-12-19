@@ -70,7 +70,7 @@ export async function printCertificate(
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText =
-    'position:fixed;left:-100000px;top:0;width:1090px;height:760px;overflow:hidden;pointer-events:none;';
+    'position:fixed;left:-100000px;top:0;width:1188px;height:840px;overflow:hidden;pointer-events:none;';
   document.body.appendChild(host);
 
   const root = createRoot(host);
@@ -100,12 +100,12 @@ export async function printCertificate(
     <title>Sanrachna E-Certificate - ${entry.reference_id}</title>
     <style>
       ${styles}
-      @page { size: A4 portrait; margin: 0; }
+      @page { size: A4 landscape; margin: 0; }
       html, body {
         margin: 0 !important;
         padding: 0 !important;
-        width: 210mm !important;
-        height: 297mm !important;
+        width: 297mm !important;
+        height: 210mm !important;
         overflow: hidden !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
@@ -113,10 +113,10 @@ export async function printCertificate(
       body { background: #fff !important; }
       .lux-stage {
         position: relative !important;
-        width: 190mm !important;
-        height: 277mm !important;
+        width: 297mm !important;
+        height: 210mm !important;
         max-width: none !important;
-        margin: 10mm !important;
+        margin: 0 !important;
         padding: 0 !important;
         border-radius: 0 !important;
         box-sizing: border-box !important;
@@ -125,11 +125,46 @@ export async function printCertificate(
         overflow: hidden !important;
       }
       .lux-sheet {
-        height: 277mm !important;
-        min-height: 277mm !important;
+        height: 210mm !important;
+        min-height: 210mm !important;
         box-sizing: border-box !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
+      }
+      .lux-canvas {
+        padding: 10mm 14mm 6mm !important;
+      }
+      .lux-header {
+        padding-bottom: 3mm !important;
+      }
+      .lux-title {
+        font-size: 42pt !important;
+      }
+      .lux-name {
+        font-size: 46pt !important;
+        line-height: 1.05 !important;
+      }
+      .lux-citation {
+        margin-bottom: 2mm !important;
+      }
+      .lux-citation-text {
+        font-size: 11pt !important;
+        line-height: 1.38 !important;
+      }
+      .lux-footer {
+        padding-top: 3mm !important;
+      }
+      .lux-stamp-wrap svg {
+        width: 96px !important;
+        height: 96px !important;
+        max-width: 96px !important;
+        max-height: 96px !important;
+      }
+      .lux-qr-shell > svg {
+        width: 78px !important;
+        height: 78px !important;
+        max-width: 78px !important;
+        max-height: 78px !important;
       }
       .sx2-print-wrap, .sx2-print-bar { display: none !important; }
     </style>
@@ -141,7 +176,7 @@ export async function printCertificate(
     iframe.setAttribute('title', 'Sanrachna E-Certificate Print');
     iframe.setAttribute('aria-hidden', 'true');
     iframe.style.cssText =
-      'position:fixed;left:-100000px;top:0;width:210mm;height:297mm;border:0;';
+      'position:fixed;left:-100000px;top:0;width:297mm;height:210mm;border:0;';
     document.body.appendChild(iframe);
 
     await new Promise<void>((resolve) => {
