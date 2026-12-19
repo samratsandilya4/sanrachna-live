@@ -1,0 +1,239 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import PrintViews from '../studio/PrintViews';
+import type { SubmissionRow } from '../studio/types';
+
+interface PublicVerifiedSubmission {
+  reference_id: string;
+  full_name: string;
+  submission_type: string;
+  submission_category?: string | null;
+  contributed_by?: string | null;
+  semester_class?: string | null;
+  designation?: string | null;
+  institution_name?: string | null;
+  title_description?: string | null;
+  status: string;
+  created_at: string;
+  updated_at?: string | null;
+}
+
+export default function VerifyCertificatePage() {
+  const { refId } = useParams<{ refId: string }>();
+  const normalizedRef = (refId || '').trim().toUpperCase();
+  const [loading, setLoading] = useState(true);
+  const [submission, setSubmission] = useState<PublicVerifiedSubmission | null>(null);
+  const [publicCertificatesEnabled, setPublicCertificatesEnabled] = useState(false);
+  const [showCertificate, setShowCertificate] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!normalizedRef) {
+      setLoading(false);
+      return;
+    }
+
+    const load = async () => {
+      setLoading(true);
+      const [statusResult, settingsResult] = await Promise.all([
+        supabase.rpc('get_submission_status', { p_ref_id: normalizedRef }),
+        supabase
+          .from('portal_settings')
+          .select('public_certificates_enabled')
+          .eq('id', 'sanrachna_2026')
+          .order('id', { ascending: true })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+      if (!active) return;
+
+      const statusData = statusResult.data;
+      const entry = Array.isArray(statusData)
+        ? statusData[0] as PublicVerifiedSubmission | undefined
+        : statusData as PublicVerifiedSubmission | null;
+      setSubmission(entry || null);
+      setPublicCertificatesEnabled(
+        typeof settingsResult.data?.public_certificates_enabled === 'boolean'
+          ? settingsResult.data.public_certificates_enabled
+          : false
+      );
+      setLoading(false);
+    };
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [normalizedRef]);
+
+  const eligible =
+    submission?.status?.trim().toLowerCase() === 'published';
+
+  const printEntry: SubmissionRow | null = submission
+    ? {
+        reference_id: submission.reference_id,
+        submission_category: submission.submission_category || 'Non-Technical/Non-Scientific content',
+        contributed_by: submission.contributed_by || '',
+        full_name: submission.full_name,
+        email: '',
+        parent_name: '',
+        semester_class: submission.semester_class || null,
+        id_number: '',
+        designation: submission.designation || null,
+        institution_name: submission.institution_name || '',
+        phone: '',
+        author_photo_url: '',
+        title_description: submission.title_description || submission.submission_type,
+        submission_type: submission.submission_type,
+        content_file_1_url: '',
+        content_file_2_url: null,
+        status: submission.status,
+        editorial_note: null,
+        internal_note: null,
+        created_at: submission.created_at,
+        updated_at: submission.updated_at || null,
+      }
+    : null;
+
+  return (
+    <main
+      style={{
+        minHeight: '100dvh',
+        background: 'linear-gradient(145deg, #FAF7EF 0%, #F3EBDD 100%)',
+        color: '#152238',
+        padding: '28px 20px',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div style={{ maxWidth: '760px', margin: '0 auto' }}>
+        <Link
+          to="/"
+          style={{
+            display: 'inline-flex',
+            color: '#152238',
+            textDecoration: 'none',
+            fontWeight: 800,
+            fontSize: '13px',
+            marginBottom: '28px',
+          }}
+        >
+          ← Back to Sanrachna
+        </Link>
+
+        <section
+          style={{
+            background: 'rgba(255,255,255,0.78)',
+            border: '1px solid rgba(30,58,95,0.14)',
+            borderRadius: '24px',
+            boxShadow: '0 18px 50px rgba(30,58,95,0.10)',
+            padding: 'clamp(24px, 6vw, 44px)',
+          }}
+        >
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '34px 0', color: '#64748B' }}>
+              Verifying certificate…
+            </div>
+          ) : eligible && submission && printEntry ? (
+            <>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  padding: '7px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(22,163,74,0.10)',
+                  color: '#15803D',
+                  border: '1px solid rgba(22,163,74,0.28)',
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                ✓ Verified Official Contribution
+              </div>
+              <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(30px, 7vw, 44px)', margin: '18px 0 8px' }}>
+                Certificate Verified
+              </h1>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginTop: '24px' }}>
+                {[
+                  ['Reference ID', submission.reference_id],
+                  ['Contributor', submission.full_name],
+                  ['Department / Year', submission.semester_class || submission.designation || '—'],
+                  ['Work Title', submission.title_description || submission.submission_type],
+                  ['Category', submission.submission_category || '—'],
+                  ['Status', submission.status],
+                  ['Publication Date', new Date(submission.updated_at || submission.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })],
+                ].map(([label, value]) => (
+                  <div key={label} style={{ borderTop: '1px solid rgba(30,58,95,0.12)', paddingTop: '10px' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 900, letterSpacing: '0.10em', color: '#7A1628', textTransform: 'uppercase' }}>{label}</div>
+                    <div style={{ marginTop: '4px', fontWeight: 700, lineHeight: 1.45 }}>{value}</div>
+                  </div>
+                ))}
+              </div>
+              {publicCertificatesEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setShowCertificate(true)}
+                  style={{
+                    marginTop: '26px',
+                    border: 'none',
+                    borderRadius: '10px',
+                    background: '#7A1628',
+                    color: '#fff',
+                    padding: '12px 16px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Download / Print E-Certificate
+                </button>
+              )}
+              {showCertificate && (
+                <PrintViews
+                  mode="certificate"
+                  entry={printEntry}
+                  allRows={[printEntry]}
+                  onClose={() => setShowCertificate(false)}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  padding: '7px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(185,28,28,0.08)',
+                  color: '#B91C1C',
+                  border: '1px solid rgba(185,28,28,0.22)',
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                Certificate Not Verified
+              </div>
+              <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(28px, 7vw, 40px)', margin: '18px 0 8px' }}>
+                Invalid or Not Issued Yet
+              </h1>
+              <p style={{ color: '#64748B', lineHeight: 1.7 }}>
+                This Reference ID is invalid or the certificate has not been issued yet.
+              </p>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '20px' }}>
+                <Link to="/" style={{ color: '#fff', background: '#7A1628', borderRadius: '10px', padding: '11px 14px', textDecoration: 'none', fontWeight: 800 }}>
+                  Return Home
+                </Link>
+                <Link to="/" style={{ color: '#7A1628', border: '1px solid rgba(122,22,40,0.25)', borderRadius: '10px', padding: '11px 14px', textDecoration: 'none', fontWeight: 800 }}>
+                  Check Submission Status
+                </Link>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

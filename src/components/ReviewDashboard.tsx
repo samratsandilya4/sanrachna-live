@@ -429,6 +429,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   );
   const [secretPageEnabled, setSecretPageEnabled] = useState(true);
   const [secretPageSaving, setSecretPageSaving] = useState(false);
+  const [publicCertificatesEnabled, setPublicCertificatesEnabled] = useState(false);
+  const [publicCertificatesSaving, setPublicCertificatesSaving] = useState(false);
 
   const isDarkMode = theme === 'espresso';
 
@@ -798,6 +800,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         typeof portalData.secret_page_enabled === 'boolean'
           ? portalData.secret_page_enabled
           : true
+      );
+      setPublicCertificatesEnabled(
+        typeof portalData.public_certificates_enabled === 'boolean'
+          ? portalData.public_certificates_enabled
+          : false
       );
       setEditionPdfUrl(
         typeof portalData.edition_pdf_url === 'string' &&
@@ -1184,6 +1191,53 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       );
     } finally {
       setSecretPageSaving(false);
+    }
+  };
+
+  const handleTogglePublicCertificates = async (nextEnabled: boolean) => {
+    if (!permissions.canManageControls) {
+      pushToast('Permission Denied', 'Your current role does not have permission for this action.', 'maroon');
+      return;
+    }
+
+    const previousEnabled = publicCertificatesEnabled;
+    setPublicCertificatesEnabled(nextEnabled);
+    setPublicCertificatesSaving(true);
+    try {
+      const { data: updatedSetting, error } = await supabase
+        .from('portal_settings')
+        .update({
+          public_certificates_enabled: nextEnabled,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 'sanrachna_2026')
+        .select('id')
+        .maybeSingle();
+      const finalError =
+        error ||
+        (!updatedSetting
+          ? new Error('portal_settings row sanrachna_2026 was not found.')
+          : null);
+      if (finalError) {
+        setPublicCertificatesEnabled(previousEnabled);
+        pushToast('Certificate Setting Failed', getMutationErrorMessage(finalError), 'maroon');
+      } else {
+        pushToast(
+          nextEnabled ? 'Certificate Downloads Live' : 'Certificate Downloads Locked',
+          nextEnabled
+            ? 'Published contributors can download certificates publicly.'
+            : 'Public certificate downloads are hidden.'
+        );
+      }
+    } catch (error) {
+      setPublicCertificatesEnabled(previousEnabled);
+      pushToast(
+        'Certificate Setting Failed',
+        error instanceof Error ? getMutationErrorMessage(error) : 'Unable to update the setting.',
+        'maroon'
+      );
+    } finally {
+      setPublicCertificatesSaving(false);
     }
   };
 
@@ -2866,6 +2920,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 submissionDeadline={submissionDeadline}
                 submissionClosedNote={submissionClosedNote}
                 onSaveSubmissionSchedule={handleSaveSubmissionSchedule}
+                publicCertificatesEnabled={publicCertificatesEnabled}
+                publicCertificatesSaving={publicCertificatesSaving}
+                onTogglePublicCertificates={(enabled) => void handleTogglePublicCertificates(enabled)}
               />
               {activeTab === 'controls' && (
                 <section className="sx2-panel st-luxury-sheet editions-admin-panel">

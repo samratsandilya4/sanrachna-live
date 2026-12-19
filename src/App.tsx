@@ -29,6 +29,7 @@ const EditionsPage = lazy(loadEditionsPage);
 const CreatorPassModal = lazy(() => import('./components/CreatorPassModal'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
+const VerifyCertificatePage = lazy(() => import('./components/VerifyCertificatePage'));
 
 export default function App() {
   const lenis = useSmoothScroll();
@@ -90,6 +91,14 @@ export default function App() {
           element={
             <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
               <TermsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/verify/:refId"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+              <VerifyCertificatePage />
             </Suspense>
           }
         />

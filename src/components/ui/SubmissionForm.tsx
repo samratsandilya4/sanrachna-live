@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { lockSmoothScroll, unlockSmoothScroll } from '../../hooks/useSmoothScroll';
 import { compressImage } from '../../utils/compressImage';
+import PrintViews from '../../studio/PrintViews';
+import type { SubmissionRow } from '../../studio/types';
 
 const SubmissionFilesPreview = React.lazy(() =>
   import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
@@ -44,6 +46,12 @@ interface TrackedEntry {
   editorial_note?: string | null;
   created_at: string;
   updated_at?: string | null;
+  submission_category?: string | null;
+  contributed_by?: string | null;
+  semester_class?: string | null;
+  designation?: string | null;
+  institution_name?: string | null;
+  title_description?: string | null;
 }
 
 interface RecentRef {
@@ -215,6 +223,8 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
   const [fileError, setFileError] = useState('');
+  const [publicCertificatesEnabled, setPublicCertificatesEnabled] = useState(false);
+  const [certificatePrintEntry, setCertificatePrintEntry] = useState<SubmissionRow | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [dragActiveField, setDragActiveField] = useState<'contentFile1' | 'contentFile2' | null>(
     null
@@ -247,7 +257,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
       try {
         const { data, error } = await supabase
           .from('portal_settings')
-          .select('submissions_closed, submission_deadline, submission_closed_note')
+          .select('submissions_closed, submission_deadline, submission_closed_note, public_certificates_enabled')
           .eq('id', 'sanrachna_2026')
           .order('id', { ascending: true })
           .limit(1)
@@ -266,6 +276,11 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
           data.submission_closed_note.trim()
             ? data.submission_closed_note.trim()
             : 'Submissions are currently closed.'
+        );
+        setPublicCertificatesEnabled(
+          typeof data.public_certificates_enabled === 'boolean'
+            ? data.public_certificates_enabled
+            : false
         );
         localStorage.setItem(PORTAL_CLOSED_STORAGE_KEY, String(closed));
       } catch {
@@ -288,6 +303,7 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
             submissions_closed?: boolean;
             submission_deadline?: string | null;
             submission_closed_note?: string | null;
+            public_certificates_enabled?: boolean;
           } | null;
           if (!row) return;
           setSubmissionsClosed(Boolean(row.submissions_closed));
@@ -301,6 +317,11 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
             row.submission_closed_note.trim()
               ? row.submission_closed_note.trim()
               : 'Submissions are currently closed.'
+          );
+          setPublicCertificatesEnabled(
+            typeof row.public_certificates_enabled === 'boolean'
+              ? row.public_certificates_enabled
+              : false
           );
           localStorage.setItem(
             PORTAL_CLOSED_STORAGE_KEY,
@@ -830,6 +851,35 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
 
   const stepProgressPercent = submittedRef ? 100 : step === 1 ? 15 : step === 2 ? 55 : 100;
   const activeStatusMeta = trackedResult ? resolveStatusMeta(trackedResult.status) : null;
+  const certificateEligible =
+    trackedResult?.status?.trim().toLowerCase() === 'published';
+
+  const openTrackedCertificate = () => {
+    if (!trackedResult || !certificateEligible || !publicCertificatesEnabled) return;
+    setCertificatePrintEntry({
+      reference_id: trackedResult.reference_id,
+      submission_category: trackedResult.submission_category || 'Non-Technical/Non-Scientific content',
+      contributed_by: trackedResult.contributed_by || '',
+      full_name: trackedResult.full_name,
+      email: '',
+      parent_name: '',
+      semester_class: trackedResult.semester_class || null,
+      id_number: '',
+      designation: trackedResult.designation || null,
+      institution_name: trackedResult.institution_name || '',
+      phone: '',
+      author_photo_url: '',
+      title_description: trackedResult.title_description || trackedResult.submission_type,
+      submission_type: trackedResult.submission_type,
+      content_file_1_url: '',
+      content_file_2_url: null,
+      status: trackedResult.status,
+      editorial_note: null,
+      internal_note: null,
+      created_at: trackedResult.created_at,
+      updated_at: trackedResult.updated_at || null,
+    });
+  };
   const deadlineMs = submissionDeadline
     ? new Date(submissionDeadline).getTime()
     : null;
@@ -2089,6 +2139,38 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                   </button>
                 </div>
 
+                {certificateEligible && (
+                  publicCertificatesEnabled ? (
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                      <button type="button" className="sn-btn-primary" onClick={openTrackedCertificate}>
+                        Download Official E-Certificate
+                      </button>
+                      <a
+                        className="sn-btn-ghost"
+                        href={`/verify/${encodeURIComponent(trackedResult.reference_id)}`}
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Verify Link
+                      </a>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        alignSelf: 'flex-start',
+                        border: '1px solid rgba(212,175,55,0.32)',
+                        borderRadius: '999px',
+                        padding: '6px 10px',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        color: '#7A1628',
+                        background: 'rgba(212,175,55,0.08)',
+                      }}
+                    >
+                      Official E-Certificates will unlock after edition release
+                    </div>
+                  )
+                )}
+
                 {activeStatusMeta.isRevision && (
                   <div className="sn-revision-alert">
                     The Editorial Board has requested a minor revision on this entry. Please check
@@ -2147,6 +2229,15 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
             )}
           </div>
         </div>
+      )}
+
+      {certificatePrintEntry && (
+        <PrintViews
+          mode="certificate"
+          entry={certificatePrintEntry}
+          allRows={[certificatePrintEntry]}
+          onClose={() => setCertificatePrintEntry(null)}
+        />
       )}
 
       <style>{`

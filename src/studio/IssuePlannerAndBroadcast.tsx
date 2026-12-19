@@ -48,6 +48,9 @@ interface IssuePlannerAndBroadcastProps {
     deadline: string | null,
     closedNote: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  publicCertificatesEnabled: boolean;
+  publicCertificatesSaving: boolean;
+  onTogglePublicCertificates: (enabled: boolean) => void | Promise<void>;
 }
 
 export default function IssuePlannerAndBroadcast({
@@ -76,6 +79,9 @@ export default function IssuePlannerAndBroadcast({
   submissionDeadline,
   submissionClosedNote,
   onSaveSubmissionSchedule,
+  publicCertificatesEnabled,
+  publicCertificatesSaving,
+  onTogglePublicCertificates,
 }: IssuePlannerAndBroadcastProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -953,6 +959,83 @@ export default function IssuePlannerAndBroadcast({
               </span>
             )}
           </div>
+        </div>
+      )}
+
+      {canManageControls && (
+        <div
+          className="sx2-panel"
+          style={{
+            maxWidth: '980px',
+            marginTop: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ minWidth: '220px', flex: '1 1 420px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="sx2-kicker">PUBLIC CERTIFICATES</span>
+              <span
+                style={{
+                  fontSize: '9.5px',
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                  color: publicCertificatesEnabled ? '#15803D' : 'var(--sx-muted)',
+                  border: `1px solid ${publicCertificatesEnabled ? 'rgba(21,128,61,0.35)' : 'var(--sx-border)'}`,
+                  background: 'var(--sx-panel-solid)',
+                }}
+              >
+                {publicCertificatesEnabled ? 'Live' : 'Locked'}
+              </span>
+            </div>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px', margin: '5px 0 4px' }}>
+              Public E-Certificate Downloads
+            </h2>
+            <p className="sx2-muted" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.55 }}>
+              Allows accepted/published contributors to download their official E-Certificate from the public tracker.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={publicCertificatesEnabled}
+            aria-label="Public E-Certificate Downloads"
+            disabled={publicCertificatesSaving}
+            onClick={() => void onTogglePublicCertificates(!publicCertificatesEnabled)}
+            style={{
+              width: '54px',
+              height: '30px',
+              flexShrink: 0,
+              borderRadius: '999px',
+              border: `1px solid ${publicCertificatesEnabled ? 'rgba(21,128,61,0.45)' : 'var(--sx-border)'}`,
+              background: publicCertificatesEnabled ? '#15803D' : 'var(--sx-muted)',
+              position: 'relative',
+              cursor: publicCertificatesSaving ? 'wait' : 'pointer',
+              padding: 0,
+              transition: 'background 180ms ease, border-color 180ms ease',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                width: '22px',
+                height: '22px',
+                top: '3px',
+                left: publicCertificatesEnabled ? '27px' : '3px',
+                borderRadius: '50%',
+                background: '#fff',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+                transition: 'left 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
+          </button>
         </div>
       )}
 

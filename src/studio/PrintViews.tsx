@@ -1,6 +1,7 @@
 import { useState, useMemo, type CSSProperties } from 'react';
 import QRCode from 'qrcode';
 import type { PrintMode, SubmissionRow } from './types';
+import './studioThemes.css';
 
 interface PrintViewsProps {
   mode: Exclude<PrintMode, 'none'>;
@@ -277,14 +278,8 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
 
     const displayName = formatDisplayName(entry.full_name);
 
-    const qrPayload = [
-      'SANRACHNA 2026 — GEC GODDA',
-      'Official Verified E-Certificate',
-      `Recipient: ${displayName}`,
-      `Honour: ${isPub ? 'Certificate of Publication' : 'Certificate of Participation'}`,
-      `Work: ${entry.title_description}`,
-      `Ref ID: ${entry.reference_id}`,
-    ].join('\n');
+    const qrPayload =
+      `${window.location.origin}/verify/${encodeURIComponent(entry.reference_id)}`;
 
     return (
       <div className="sx2-print-wrap">
