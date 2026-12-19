@@ -81,6 +81,7 @@ export default function TeamSpotlightSection({
               { id: 'faculty', label: 'Faculty In-Charge' },
               { id: 'editor', label: 'Chief Editor' },
               { id: 'review', label: 'Review Team' },
+              { id: 'web-master', label: 'Web Master' },
               { id: 'photography', label: 'Photography Team' },
               { id: 'fine-arts', label: 'Fine Arts Team' },
               { id: 'graphic-content', label: 'Graphic Content Team' },

@@ -8,6 +8,7 @@ import {
   Award,
   Users,
   RotateCcw,
+  MonitorCog,
 } from "lucide-react";
 
 interface EditorialAvatarProps {
@@ -75,7 +76,6 @@ const TEAM_GROUPS = [
     bgTint: "from-[#fdf8f5] to-[#f7ede6]",
     members: [
       { id: "rev-1", name: "Anannya Singh", role: "Coordinator • Review", team: "Review Team", badge: "Review ↗", bio: "Reviewing literary pieces, polishing narratives, and ensuring clarity.", variant: 2 },
-      { id: "rev-2", name: "Samrat Sandilya", role: "Coordinator • Review", team: "Review Team", badge: "Review ↗", bio: "Shaping editorial standards, reviewing technical and creative drafts.", variant: 3 },
     ],
   },
   {
@@ -126,6 +126,17 @@ const TEAM_GROUPS = [
       { id: "pr-2", name: "Prince Kumar", role: "Coordinator • Public Relation", team: "Public Relation", badge: "Outreach ↗", bio: "Managing official announcements and contributor engagement.", variant: 11 },
     ],
   },
+  {
+    id: "webmaster",
+    teamName: "Web Master / Technical & Web",
+    hindiTitle: "वेब एवं तकनीकी विभाग",
+    icon: MonitorCog,
+    accent: "#233862",
+    bgTint: "from-[#f5f8fc] to-[#eaf0f8]",
+    members: [
+      { id: "web-1", name: "Samrat Sandilya", role: "Web Master", team: "Technical & Web", badge: "Web Master ↗", bio: "Maintains the website, digital publishing infrastructure, and technical quality of the platform.", variant: 3 },
+    ],
+  },
 ];
 
 const STACK_SLOTS = [
@@ -148,7 +159,7 @@ const EditorialBoard: React.FC = () => {
         TEAM_GROUPS[1].members[0],
         TEAM_GROUPS[0].members[0],
         EDITORIAL_LEADERSHIP.editor,
-        TEAM_GROUPS[0].members[1],
+        TEAM_GROUPS[5].members[0],
         TEAM_GROUPS[2].members[0],
       ];
     }

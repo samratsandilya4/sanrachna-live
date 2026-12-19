@@ -1241,7 +1241,14 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
       subtitle: 'Ensuring literary quality, grammatical precision, originality, and ethical compliance.',
       members: [
         { name: 'Anannya Singh', role: 'Coordinator | Review', badge: 'Review Team', bio: 'Reviews manuscripts, checks grammar and originality, and prepares copy for editing.', avatarVariant: 2 },
-        { name: 'Samrat Sandilya', role: 'Coordinator | Review', badge: 'Review Team', bio: 'Reviews manuscripts, checks technical and creative drafts, and ensures editorial clarity.', avatarVariant: 1 },
+      ],
+    },
+    {
+      id: 'web-master',
+      category: 'Web Master / Technical & Web',
+      subtitle: 'Maintaining the publication platform, technical infrastructure, and digital experience.',
+      members: [
+        { name: 'Samrat Sandilya', role: 'Web Master', badge: 'Web Master', bio: 'Maintains the website, digital publishing infrastructure, and technical quality of the platform.', avatarVariant: 1 },
       ],
     },
     {
