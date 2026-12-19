@@ -2,7 +2,13 @@ import { useState, useMemo, type CSSProperties } from 'react';
 import QRCode from 'qrcode';
 import type { PrintMode, SubmissionRow } from './types';
 import './studioThemes.css';
-import { printCertificate } from '../utils/certificatePrint';
+import {
+  downloadCertificatePng,
+  getCertificateCategoryVariant,
+  getCertificateTitle,
+  getVerificationSerial,
+  printCertificate,
+} from '../utils/certificatePrint';
 
 interface PrintViewsProps {
   mode: Exclude<PrintMode, 'none'>;
@@ -280,6 +286,19 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
       (certVariant === 'auto' && (entry.status || '').toLowerCase() === 'published');
 
     const displayName = formatDisplayName(entry.full_name);
+    const workTitle = getCertificateTitle(entry);
+    const categoryVariant = getCertificateCategoryVariant(entry);
+    const verificationSerial = getVerificationSerial(entry);
+    const variantCitation =
+      categoryVariant === 'Selected Artist'
+        ? 'In recognition of a distinctive artistic contribution'
+        : categoryVariant === 'Reviewer'
+          ? 'In recognition of thoughtful editorial review'
+          : categoryVariant === 'Editorial Board'
+            ? 'In recognition of distinguished editorial leadership'
+            : categoryVariant === 'Published Author'
+              ? 'In recognition of an evocative original work'
+              : 'In recognition of an inspiring original work';
 
     const qrPayload =
       `${window.location.origin}/verify/${encodeURIComponent(entry.reference_id)}`;
@@ -329,6 +348,28 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
             >
               {certificatePreparing ? 'Preparing Certificate...' : '⎙ Download / Save PDF'}
             </button>
+            <button
+              type="button"
+              disabled={certificatePreparing}
+              onClick={async () => {
+                setCertificatePreparing(true);
+                setCertificateError('');
+                try {
+                  await downloadCertificatePng(entry);
+                } catch (error) {
+                  setCertificateError(
+                    error instanceof Error
+                      ? `PNG export unavailable: ${error.message}`
+                      : 'PNG export is unavailable.'
+                  );
+                } finally {
+                  setCertificatePreparing(false);
+                }
+              }}
+              className="sx2-btn-ghost"
+            >
+              Download PNG
+            </button>
             <button type="button" onClick={onClose} className="sx2-btn-ghost">
               ← Back to Studio
             </button>
@@ -351,11 +392,11 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
                 <span>ED.</span>
                 <strong>01</strong>
               </div>
-              <div className="lux-spine-vline" />
-              <div className="lux-spine-label">
-                संRACHNA • COLLECTORS’ EDITION I • 2026 • THE ZERO (शून्य)
+              <div className="lux-spine-center-box">
+                <div className="lux-spine-label">
+                  संRACHNA • COLLECTORS’ EDITION I • 2026 • THE ZERO (शून्य)
+                </div>
               </div>
-              <div className="lux-spine-vline" />
               <div className="lux-spine-star">✦</div>
             </aside>
 
@@ -415,6 +456,7 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
 
               <section className="lux-hero">
                 <h1 className="lux-title">Certificate</h1>
+                <div className="lux-category-badge">{categoryVariant}</div>
                 <div className="lux-subtitle-row">
                   <span className="lux-sub-bar" />
                   <span className="lux-subtitle">
@@ -438,8 +480,8 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
                 <p className="lux-citation-text">
                   {isPub ? (
                     <>
-                      In recognition of an evocative original work titled{' '}
-                      <strong className="lux-work-quote">“{entry.title_description}”</strong>,
+                      {variantCitation} titled{' '}
+                      <strong className="lux-work-quote">“{workTitle}”</strong>,
                       selected and immortalised in the inaugural collectors’ edition of{' '}
                       <strong>संRACHNA (2026)</strong> — celebrating the timeless confluence of
                       imagination, intellect, and creative voice under the theme{' '}
@@ -447,8 +489,8 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
                     </>
                   ) : (
                     <>
-                      In appreciation of an inspiring original work titled{' '}
-                      <strong className="lux-work-quote">“{entry.title_description}”</strong>,
+                      {variantCitation} titled{' '}
+                      <strong className="lux-work-quote">“{workTitle}”</strong>,
                       honoured in the archival curation of the inaugural edition of{' '}
                       <strong>संRACHNA (2026)</strong> — celebrating literary craft, artistic
                       vision, and campus expression under the theme <em>The Zero (शून्य)</em>.
@@ -467,6 +509,7 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
                     <div className="lux-meta-entry">
                       <span>ARCHIVE REFERENCE</span>
                       <strong>{entry.reference_id}</strong>
+                      <span className="lux-verification-serial">{verificationSerial}</span>
                     </div>
                     <div className="lux-meta-entry">
                       <span>DATE OF ISSUE</span>

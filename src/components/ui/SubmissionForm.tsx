@@ -3,7 +3,12 @@ import { supabase } from '../../lib/supabase';
 import { lockSmoothScroll, unlockSmoothScroll } from '../../hooks/useSmoothScroll';
 import { compressImage } from '../../utils/compressImage';
 import type { SubmissionRow } from '../../studio/types';
-import { printCertificate } from '../../utils/certificatePrint';
+import {
+  downloadCertificatePng,
+  getCertificateCategoryVariant,
+  getVerificationSerial,
+  printCertificate,
+} from '../../utils/certificatePrint';
 
 const SubmissionFilesPreview = React.lazy(() =>
   import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
@@ -2139,6 +2144,14 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                       {trackedResult.submission_type} &middot; Submitted{' '}
                       {new Date(trackedResult.created_at).toLocaleDateString('en-IN')}
                     </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+                      <span style={{ border: '1px solid rgba(212,175,55,0.38)', borderRadius: '999px', padding: '5px 8px', fontSize: '9px', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#E5C158' }}>
+                        {getCertificateCategoryVariant(trackedResult)}
+                      </span>
+                      <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '9px', fontWeight: 800, color: '#D4AF37' }}>
+                        {getVerificationSerial(trackedResult)}
+                      </span>
+                    </div>
                   </div>
 
                   <button
@@ -2164,6 +2177,51 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                         {certificatePreparing
                           ? 'Preparing Certificate...'
                           : 'Download Official E-Certificate'}
+                      </button>
+                      <button
+                        type="button"
+                        className="sn-btn-ghost"
+                        disabled={certificatePreparing}
+                        onClick={async () => {
+                          if (!trackedResult) return;
+                          setCertificatePreparing(true);
+                          setFileError('');
+                          try {
+                            await downloadCertificatePng({
+                              reference_id: trackedResult.reference_id,
+                              submission_category: trackedResult.submission_category || 'Non-Technical/Non-Scientific content',
+                              contributed_by: trackedResult.contributed_by || '',
+                              full_name: trackedResult.full_name,
+                              email: '',
+                              parent_name: '',
+                              semester_class: trackedResult.semester_class || null,
+                              id_number: '',
+                              designation: trackedResult.designation || null,
+                              institution_name: trackedResult.institution_name || '',
+                              phone: '',
+                              author_photo_url: '',
+                              title_description: trackedResult.title_description || trackedResult.submission_type,
+                              submission_type: trackedResult.submission_type,
+                              content_file_1_url: '',
+                              content_file_2_url: null,
+                              status: trackedResult.status,
+                              editorial_note: null,
+                              internal_note: null,
+                              created_at: trackedResult.created_at,
+                              updated_at: trackedResult.updated_at || null,
+                            });
+                          } catch (error) {
+                            setFileError(
+                              error instanceof Error
+                                ? `PNG export unavailable: ${error.message}`
+                                : 'PNG export is unavailable.'
+                            );
+                          } finally {
+                            setCertificatePreparing(false);
+                          }
+                        }}
+                      >
+                        Download PNG
                       </button>
                       <a
                         className="sn-btn-ghost"

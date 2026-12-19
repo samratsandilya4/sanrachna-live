@@ -2,6 +2,59 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { SubmissionRow } from '../studio/types';
 
+export type CertificateCategoryVariant =
+  | 'Published Author'
+  | 'Selected Artist'
+  | 'Reviewer'
+  | 'Editorial Board'
+  | 'Submission';
+
+export function getCertificateCategoryVariant(entry: {
+  submission_category?: string | null;
+  contributed_by?: string | null;
+}): CertificateCategoryVariant {
+  const text = `${entry.submission_category || ''} ${entry.contributed_by || ''}`.toLowerCase();
+  if (text.includes('published author') || text.includes('author')) return 'Published Author';
+  if (text.includes('selected artist') || text.includes('artist')) return 'Selected Artist';
+  if (text.includes('reviewer')) return 'Reviewer';
+  if (text.includes('editorial board') || text.includes('editor')) return 'Editorial Board';
+  return 'Submission';
+}
+
+export function getCertificateTitle(entry: {
+  title_description?: string | null;
+  submission_category?: string | null;
+  submission_type?: string | null;
+}): string {
+  const title = entry.title_description?.trim();
+  if (title) return title;
+  return entry.submission_category?.trim() || entry.submission_type?.trim() || 'Sanrachna Submission';
+}
+
+export function getVerificationSerial(entry: {
+  reference_id: string;
+  full_name: string;
+  title_description?: string | null;
+  submission_category?: string | null;
+  submission_type?: string | null;
+  status: string;
+}): string {
+  const source = [
+    entry.reference_id,
+    entry.full_name,
+    getCertificateTitle(entry),
+    entry.status,
+  ].join('|').toUpperCase();
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i += 1) {
+    hash ^= source.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let checksum = (hash >>> 0).toString(36).toUpperCase();
+  if (checksum.length < 6) checksum = checksum.padStart(6, '0');
+  return `${entry.reference_id}-V1-${checksum.slice(-6)}`;
+}
+
 async function collectStyles(): Promise<string> {
   const parts: string[] = [];
 
@@ -188,16 +241,26 @@ export async function printCertificate(
         max-height: 78px !important;
       }
       .lux-spine-label {
-        position: absolute !important;
-        left: 50% !important;
-        top: 50% !important;
+        position: static !important;
         width: max-content !important;
         max-width: none !important;
         overflow: visible !important;
         line-height: 1.4 !important;
         padding: 4px 0 !important;
-        transform: translate(-50%, -50%) rotate(-90deg) !important;
+        transform: rotate(-90deg) !important;
         writing-mode: horizontal-tb !important;
+      }
+      .lux-spine-center-box {
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        width: 44px !important;
+        height: 470px !important;
+        transform: translate(-50%, -50%) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: hidden !important;
       }
       .sx2-print-wrap, .sx2-print-bar { display: none !important; }
     </style>
@@ -237,6 +300,102 @@ export async function printCertificate(
     };
     frameWindow.addEventListener('afterprint', cleanup, { once: true });
     window.setTimeout(cleanup, 10000);
+  } finally {
+    root.unmount();
+    if (host.parentNode) host.parentNode.removeChild(host);
+  }
+}
+
+export async function downloadCertificatePng(entry: SubmissionRow): Promise<void> {
+  const [{ default: PrintViews }, React] = await Promise.all([
+    import('../studio/PrintViews'),
+    import('react'),
+  ]);
+
+  const host = document.createElement('div');
+  host.style.cssText =
+    'position:fixed;left:-100000px;top:0;width:1188px;height:840px;overflow:hidden;pointer-events:none;';
+  document.body.appendChild(host);
+
+  const root = createRoot(host);
+  try {
+    flushSync(() => {
+      root.render(
+        React.createElement(PrintViews, {
+          mode: 'certificate',
+          entry,
+          allRows: [entry],
+          onClose: () => undefined,
+        })
+      );
+    });
+
+    const stage = host.querySelector<HTMLElement>('.lux-stage');
+    if (!stage) throw new Error('Certificate template could not be rendered.');
+    await waitForImages(stage);
+
+    const clone = stage.cloneNode(true) as HTMLElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    clone.style.width = '1188px';
+    clone.style.height = '840px';
+    clone.style.maxWidth = '1188px';
+
+    const images = Array.from(clone.querySelectorAll<HTMLImageElement>('img'));
+    await Promise.all(images.map(async (image) => {
+      if (!image.src || image.src.startsWith('data:')) return;
+      try {
+        const response = await fetch(image.src, { mode: 'cors' });
+        if (!response.ok) throw new Error('Image unavailable.');
+        const blob = await response.blob();
+        image.src = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error('Image encoding failed.'));
+          reader.readAsDataURL(blob);
+        });
+      } catch {
+        throw new Error('A certificate image could not be embedded safely.');
+      }
+    }));
+
+    const styles = await collectStyles();
+    const svg = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1188" height="840">',
+      '<foreignObject width="1188" height="840">',
+      '<div xmlns="http://www.w3.org/1999/xhtml">',
+      `<style>${styles.replace(/<\/style/gi, '<\\/style')}</style>`,
+      clone.outerHTML,
+      '</div></foreignObject></svg>',
+    ].join('');
+
+    const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const raster = new Image();
+        raster.onload = () => resolve(raster);
+        raster.onerror = () => reject(new Error('Certificate rasterization failed.'));
+        raster.src = svgUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = 1188;
+      canvas.height = 840;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas export is unavailable.');
+      context.drawImage(image, 0, 0, 1188, 840);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('PNG encoding failed.')), 'image/png', 1);
+      });
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `Sanrachna-Certificate-${entry.reference_id}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    } finally {
+      URL.revokeObjectURL(svgUrl);
+    }
   } finally {
     root.unmount();
     if (host.parentNode) host.parentNode.removeChild(host);

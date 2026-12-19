@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import type { SubmissionRow } from '../studio/types';
-import { printCertificate } from '../utils/certificatePrint';
+import {
+  downloadCertificatePng,
+  getCertificateCategoryVariant,
+  getVerificationSerial,
+  printCertificate,
+} from '../utils/certificatePrint';
 
 interface PublicVerifiedSubmission {
   reference_id: string;
@@ -97,6 +102,9 @@ export default function VerifyCertificatePage() {
       }
     : null;
 
+  const verificationSerial = printEntry ? getVerificationSerial(printEntry) : '';
+  const categoryVariant = printEntry ? getCertificateCategoryVariant(printEntry) : 'Submission';
+
   return (
     <main
       className="verify-certificate-page"
@@ -161,6 +169,23 @@ export default function VerifyCertificatePage() {
               >
                 ✓ Verified Official Contribution
               </div>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  marginLeft: '8px',
+                  padding: '7px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(212,175,55,0.10)',
+                  color: '#7A1628',
+                  border: '1px solid rgba(184,134,34,0.32)',
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {categoryVariant}
+              </div>
               <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(30px, 7vw, 44px)', margin: '18px 0 8px' }}>
                 Certificate Verified
               </h1>
@@ -180,41 +205,85 @@ export default function VerifyCertificatePage() {
                   </div>
                 ))}
               </div>
+              <div
+                style={{
+                  marginTop: '16px',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  letterSpacing: '0.04em',
+                  color: '#8E6A1D',
+                }}
+              >
+                Verification Serial: {verificationSerial}
+              </div>
               {publicCertificatesEnabled && (
-                <button
-                  type="button"
-                  disabled={certificatePreparing}
-                  onClick={async () => {
-                    if (!printEntry) return;
-                    setCertificatePreparing(true);
-                    setCertificateError('');
-                    try {
-                      await printCertificate(printEntry);
-                    } catch (error) {
-                      setCertificateError(
-                        error instanceof Error
-                          ? `Unable to prepare certificate: ${error.message}`
-                          : 'Unable to prepare the E-Certificate.'
-                      );
-                    } finally {
-                      setCertificatePreparing(false);
-                    }
-                  }}
-                  style={{
-                    marginTop: '26px',
-                    border: 'none',
-                    borderRadius: '10px',
-                    background: '#7A1628',
-                    color: '#fff',
-                    padding: '12px 16px',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {certificatePreparing
-                    ? 'Preparing Certificate...'
-                    : 'Download / Print E-Certificate'}
-                </button>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '26px' }}>
+                  <button
+                    type="button"
+                    disabled={certificatePreparing}
+                    onClick={async () => {
+                      if (!printEntry) return;
+                      setCertificatePreparing(true);
+                      setCertificateError('');
+                      try {
+                        await printCertificate(printEntry);
+                      } catch (error) {
+                        setCertificateError(
+                          error instanceof Error
+                            ? `Unable to prepare certificate: ${error.message}`
+                            : 'Unable to prepare the E-Certificate.'
+                        );
+                      } finally {
+                        setCertificatePreparing(false);
+                      }
+                    }}
+                    style={{
+                      border: 'none',
+                      borderRadius: '10px',
+                      background: '#7A1628',
+                      color: '#fff',
+                      padding: '12px 16px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {certificatePreparing
+                      ? 'Preparing Certificate...'
+                      : 'Download / Print E-Certificate'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={certificatePreparing}
+                    onClick={async () => {
+                      if (!printEntry) return;
+                      setCertificatePreparing(true);
+                      setCertificateError('');
+                      try {
+                        await downloadCertificatePng(printEntry);
+                      } catch (error) {
+                        setCertificateError(
+                          error instanceof Error
+                            ? `PNG export unavailable: ${error.message}`
+                            : 'PNG export is unavailable.'
+                        );
+                      } finally {
+                        setCertificatePreparing(false);
+                      }
+                    }}
+                    style={{
+                      border: '1px solid rgba(122,22,40,0.28)',
+                      borderRadius: '10px',
+                      background: '#fff',
+                      color: '#7A1628',
+                      padding: '12px 16px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Download PNG
+                  </button>
+                </div>
               )}
               {certificateError && (
                 <div style={{ marginTop: '10px', color: '#B91C1C', fontSize: '12px', fontWeight: 700 }}>
