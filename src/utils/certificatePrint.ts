@@ -133,26 +133,47 @@ export async function printCertificate(
       }
       .lux-canvas {
         padding: 10mm 14mm 6mm !important;
+        justify-content: space-between !important;
+        gap: 1mm !important;
       }
       .lux-header {
-        padding-bottom: 3mm !important;
+        padding-bottom: 10px !important;
+        margin: 0 4px !important;
+      }
+      .lux-hero,
+      .lux-recipient,
+      .lux-citation,
+      .lux-footer {
+        margin-top: 0 !important;
       }
       .lux-title {
         font-size: 42pt !important;
       }
+      .lux-presented {
+        margin: 12px 0 14px !important;
+      }
       .lux-name {
         font-size: 46pt !important;
-        line-height: 1.05 !important;
+        line-height: 1.25 !important;
+        margin: 0 !important;
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+      }
+      .lux-name-flourish {
+        margin-top: 4px !important;
       }
       .lux-citation {
-        margin-bottom: 2mm !important;
+        margin: 0 auto 2mm !important;
       }
       .lux-citation-text {
         font-size: 11pt !important;
         line-height: 1.38 !important;
       }
       .lux-footer {
-        padding-top: 3mm !important;
+        display: grid !important;
+        grid-template-columns: 1fr auto 1fr !important;
+        align-items: center !important;
+        padding: 3mm 24px 0 !important;
       }
       .lux-stamp-wrap svg {
         width: 96px !important;
@@ -165,6 +186,18 @@ export async function printCertificate(
         height: 78px !important;
         max-width: 78px !important;
         max-height: 78px !important;
+      }
+      .lux-spine-label {
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        width: max-content !important;
+        max-width: none !important;
+        overflow: visible !important;
+        line-height: 1.4 !important;
+        padding: 4px 0 !important;
+        transform: translate(-50%, -50%) rotate(-90deg) !important;
+        writing-mode: horizontal-tb !important;
       }
       .sx2-print-wrap, .sx2-print-bar { display: none !important; }
     </style>
