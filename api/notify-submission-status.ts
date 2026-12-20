@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const allowedRoles = new Set(['webmaster', 'chief_editor', 'reviewer', 'pr']);
 const eligibleStatuses = new Set(['Accepted', 'Needs Revision', 'Published', 'Rejected']);
+const certificateEligibleStatuses = new Set(['Accepted', 'Published']);
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -22,6 +23,326 @@ function isMissingOptionalColumnError(error: unknown): boolean {
     record.code === 'PGRST202' ||
     /column.*(does not exist|not found)|last_notified_status.*(does not exist|not found)/i.test(combined)
   );
+}
+
+function resolvePublicSiteUrl(): string {
+  const rawCandidate = (
+    process.env.PUBLIC_SITE_URL ||
+    process.env.SITE_URL ||
+    process.env.PUBLIC_APP_URL ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    'https://sanrachna-live.vercel.app'
+  )
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/\/+$/, '');
+
+  if (!rawCandidate) return 'https://sanrachna-live.vercel.app';
+  if (/^https?:\/\//i.test(rawCandidate)) return rawCandidate;
+  return `https://${rawCandidate}`;
+}
+
+interface StatusPresentation {
+  badgeBg: string;
+  badgeBorder: string;
+  badgeText: string;
+  headline: string;
+  intro: string;
+}
+
+function getStatusPresentation(status: string): StatusPresentation {
+  switch (status) {
+    case 'Published':
+      return {
+        badgeBg: '#EBF7EE',
+        badgeBorder: '#86C999',
+        badgeText: '#14532D',
+        headline: 'Your work is officially published!',
+        intro:
+          'Congratulations! Your submission has been published in the inaugural Collectors’ Edition of संRACHNA (2026). Your official E-Certificate is now ready to verify and download.',
+      };
+    case 'Accepted':
+      return {
+        badgeBg: '#FEF7E6',
+        badgeBorder: '#D4A847',
+        badgeText: '#78490A',
+        headline: 'Your submission has been accepted!',
+        intro:
+          'Congratulations! The Editorial Board has selected your work for संRACHNA (Edition I — The Zero). You can track its progress and access your certificate using the links below.',
+      };
+    case 'Needs Revision':
+      return {
+        badgeBg: '#FFF4E5',
+        badgeBorder: '#E6A259',
+        badgeText: '#8A3B08',
+        headline: 'Revision requested by the Editorial Board',
+        intro:
+          'Our review team appreciated your effort and has suggested a few refinements before final selection. Please review the editorial note below and track your status online.',
+      };
+    case 'Rejected':
+      return {
+        badgeBg: '#FDF0F1',
+        badgeBorder: '#DFA3A8',
+        badgeText: '#7F1D1D',
+        headline: 'Update on your संRACHNA submission',
+        intro:
+          'Thank you for sharing your creative voice with संRACHNA. After careful review, we are unable to include this entry in the current edition, and we warmly encourage you to submit again.',
+      };
+    default:
+      return {
+        badgeBg: '#F4EFE6',
+        badgeBorder: '#C8A24A',
+        badgeText: '#5C0F1B',
+        headline: 'Submission status updated',
+        intro:
+          'There is a new update on your submission to संRACHNA, the official annual magazine of Government Engineering College, Godda.',
+      };
+  }
+}
+
+function buildStatusEmailHtml(params: {
+  referenceId: string;
+  contributorName: string;
+  workTitle: string;
+  category: string;
+  status: string;
+  editorialNote: string;
+  trackUrl: string;
+  verifyUrl: string;
+  showCertificateButton: boolean;
+}): string {
+  const {
+    referenceId,
+    contributorName,
+    workTitle,
+    category,
+    status,
+    editorialNote,
+    trackUrl,
+    verifyUrl,
+    showCertificateButton,
+  } = params;
+
+  const meta = getStatusPresentation(status);
+  const safeName = escapeHtml(contributorName);
+  const safeRef = escapeHtml(referenceId);
+  const safeTitle = escapeHtml(workTitle);
+  const safeCategory = escapeHtml(category);
+  const safeStatus = escapeHtml(status);
+  const safeNote = editorialNote
+    ? escapeHtml(editorialNote).replace(/\r?\n/g, '<br />')
+    : '';
+  const safeTrackUrl = escapeHtml(trackUrl);
+  const safeVerifyUrl = escapeHtml(verifyUrl);
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>संRACHNA — Submission Status Update</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F5EFE4;font-family:Georgia,'Times New Roman',serif;color:#2B1E1A;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F5EFE4;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#FFFDF9;border:1px solid #D9C398;border-radius:10px;overflow:hidden;box-shadow:0 4px 18px rgba(92,15,27,0.08);">
+          <!-- Maroon Header -->
+          <tr>
+            <td style="background-color:#5C0F1B;padding:26px 28px 22px 28px;text-align:center;border-bottom:3px solid #C8A24A;">
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:2.4px;text-transform:uppercase;color:#E7CE93;margin-bottom:6px;">
+                Government Engineering College, Godda
+              </div>
+              <div style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:700;letter-spacing:1.5px;color:#FFFDF9;line-height:1.15;">
+                संRACHNA
+              </div>
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#E7CE93;margin-top:6px;">
+                Official Annual Magazine &bull; Edition I &mdash; The Zero (शून्य)
+              </div>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding:28px 28px 24px 28px;">
+              <!-- Status Pill -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:18px;">
+                <tr>
+                  <td style="background-color:${meta.badgeBg};border:1px solid ${meta.badgeBorder};border-radius:999px;padding:6px 14px;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${meta.badgeText};">
+                    Status: ${safeStatus}
+                  </td>
+                </tr>
+              </table>
+
+              <h1 style="margin:0 0 12px 0;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:#5C0F1B;line-height:1.3;">
+                ${escapeHtml(meta.headline)}
+              </h1>
+
+              <p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.65;color:#3B2C27;">
+                Dear <strong>${safeName}</strong>,
+              </p>
+
+              <p style="margin:0 0 22px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.65;color:#3B2C27;">
+                ${escapeHtml(meta.intro)}
+              </p>
+
+              <!-- Submission Summary Card -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FAF5EC;border:1px solid #E4D4B5;border-radius:8px;margin-bottom:20px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#8C6A2E;margin-bottom:12px;">
+                      Submission Summary
+                    </div>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td style="padding:5px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#735E56;width:36%;vertical-align:top;">
+                          Reference ID
+                        </td>
+                        <td style="padding:5px 0;font-family:'Courier New',Courier,monospace;font-size:13px;font-weight:700;color:#5C0F1B;vertical-align:top;">
+                          ${safeRef}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="padding:5px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#735E56;vertical-align:top;">
+                          Work Title
+                        </td>
+                        <td style="padding:5px 0;font-family:Georgia,'Times New Roman',serif;font-size:14px;font-weight:700;color:#2B1E1A;vertical-align:top;">
+                          ${safeTitle}
+                        </td>
+                      </tr>
+                      ${
+                        safeCategory
+                          ? `<tr>
+                        <td style="padding:5px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#735E56;vertical-align:top;">
+                          Category
+                        </td>
+                        <td style="padding:5px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#3B2C27;vertical-align:top;">
+                          ${safeCategory}
+                        </td>
+                      </tr>`
+                          : ''
+                      }
+                      <tr>
+                        <td style="padding:5px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#735E56;vertical-align:top;">
+                          Current Status
+                        </td>
+                        <td style="padding:5px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:${meta.badgeText};vertical-align:top;">
+                          ${safeStatus}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              ${
+                safeNote
+                  ? `<!-- Editorial Note -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFF9EE;border:1px solid #EBD8B0;border-left:4px solid #C8A24A;border-radius:6px;margin-bottom:22px;">
+                <tr>
+                  <td style="padding:14px 16px;">
+                    <div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#8C6A2E;margin-bottom:6px;">
+                      Editorial Note
+                    </div>
+                    <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#3B2C27;">
+                      ${safeNote}
+                    </div>
+                  </td>
+                </tr>
+              </table>`
+                  : ''
+              }
+
+              <!-- Action Buttons -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0 18px 0;">
+                <tr>
+                  <td style="padding:0 10px 10px 0;">
+                    <a href="${safeTrackUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#5C0F1B;color:#FFFDF9;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.4px;text-decoration:none;padding:12px 20px;border-radius:6px;border:1px solid #5C0F1B;">
+                      Track Your Submission
+                    </a>
+                  </td>
+                  ${
+                    showCertificateButton
+                      ? `<td style="padding:0 0 10px 0;">
+                    <a href="${safeVerifyUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#FFFDF9;color:#5C0F1B;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.4px;text-decoration:none;padding:12px 20px;border-radius:6px;border:1.5px solid #C8A24A;">
+                      Verify &amp; Download Certificate
+                    </a>
+                  </td>`
+                      : ''
+                  }
+                </tr>
+              </table>
+
+              <!-- Fallback Links -->
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#7A6A63;word-break:break-all;">
+                If the buttons above do not open, copy and paste this link into your browser:<br />
+                Track: <a href="${safeTrackUrl}" style="color:#5C0F1B;text-decoration:underline;">${safeTrackUrl}</a>
+                ${
+                  showCertificateButton
+                    ? `<br />Certificate: <a href="${safeVerifyUrl}" style="color:#5C0F1B;text-decoration:underline;">${safeVerifyUrl}</a>`
+                    : ''
+                }
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color:#F7F0E3;border-top:1px solid #E4D4B5;padding:18px 28px;text-align:center;">
+              <div style="font-family:Georgia,'Times New Roman',serif;font-size:13px;font-weight:700;color:#5C0F1B;margin-bottom:4px;">
+                Editorial Board &bull; संRACHNA
+              </div>
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#6E5C54;line-height:1.5;">
+                Official Annual Magazine, Government Engineering College, Godda<br />
+                This is an automated notification from the Sanrachna Editorial Portal.
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function buildStatusEmailText(params: {
+  referenceId: string;
+  contributorName: string;
+  workTitle: string;
+  category: string;
+  status: string;
+  editorialNote: string;
+  trackUrl: string;
+  verifyUrl: string;
+  showCertificateButton: boolean;
+}): string {
+  const meta = getStatusPresentation(params.status);
+  const lines = [
+    'संRACHNA — Official Annual Magazine, Government Engineering College, Godda',
+    'Edition I — The Zero (शून्य)',
+    '',
+    `Dear ${params.contributorName},`,
+    '',
+    meta.intro,
+    '',
+    `Reference ID: ${params.referenceId}`,
+    `Work Title: ${params.workTitle}`,
+    ...(params.category ? [`Category: ${params.category}`] : []),
+    `Current Status: ${params.status}`,
+  ];
+
+  if (params.editorialNote) {
+    lines.push('', 'Editorial Note:', params.editorialNote);
+  }
+
+  lines.push('', `Track your submission: ${params.trackUrl}`);
+  if (params.showCertificateButton) {
+    lines.push(`Verify & download certificate: ${params.verifyUrl}`);
+  }
+
+  lines.push('', '— Editorial Board, संRACHNA (GEC Godda)');
+  return lines.join('\n');
 }
 
 export default async function handler(req: any, res: any) {
@@ -215,13 +536,11 @@ export default async function handler(req: any, res: any) {
     }
 
     const encodedRef = encodeURIComponent(referenceId);
-    const configuredBase =
-      process.env.SITE_URL ||
-      process.env.PUBLIC_APP_URL ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '');
-    const baseUrl = configuredBase.replace(/\/$/, '');
-    const trackUrl = baseUrl ? `${baseUrl}/track/${encodedRef}` : `/track/${encodedRef}`;
-    const verifyUrl = baseUrl ? `${baseUrl}/verify/${encodedRef}` : `/verify/${encodedRef}`;
+    const baseUrl = resolvePublicSiteUrl();
+    const trackUrl = `${baseUrl}/track/${encodedRef}`;
+    const verifyUrl = `${baseUrl}/verify/${encodedRef}`;
+    const showCertificateButton = certificateEligibleStatuses.has(status);
+
     const fromEmail =
       process.env.RESEND_FROM_EMAIL ||
       process.env.NOTIFY_FROM_EMAIL ||
@@ -229,7 +548,23 @@ export default async function handler(req: any, res: any) {
       'Sanrachna Editorial <onboarding@resend.dev>';
     const workTitle =
       submission.title_description || submission.submission_type || 'Sanrachna submission';
+    const category =
+      submission.submission_type && submission.submission_type !== workTitle
+        ? submission.submission_type
+        : '';
     const contributorName = submission.full_name || 'Contributor';
+
+    const emailPayload = {
+      referenceId,
+      contributorName,
+      workTitle,
+      category,
+      status,
+      editorialNote,
+      trackUrl,
+      verifyUrl,
+      showCertificateButton,
+    };
 
     const resendResponse = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -240,21 +575,9 @@ export default async function handler(req: any, res: any) {
       body: JSON.stringify({
         from: fromEmail,
         to: [recipientEmail],
-        subject: `Sanrachna submission status: ${status} — ${referenceId}`,
-        html: `
-          <div style="font-family:Georgia,'Times New Roman',serif;color:#1f2937">
-            <h2>संRACHNA — Submission Status Update</h2>
-            <p><strong>Reference ID:</strong> ${escapeHtml(referenceId)}</p>
-            <p><strong>Contributor:</strong> ${escapeHtml(contributorName)}</p>
-            <p><strong>Work Title:</strong> ${escapeHtml(workTitle)}</p>
-            <p><strong>New Status:</strong> ${escapeHtml(status)}</p>
-            ${editorialNote ? `<p><strong>Editorial Note:</strong><br>${escapeHtml(editorialNote).replace(/\n/g, '<br>')}</p>` : ''}
-            <p>
-              <a href="${trackUrl}">Track your submission</a><br>
-              <a href="${verifyUrl}">Verify certificate</a>
-            </p>
-          </div>
-        `,
+        subject: `संRACHNA Update: ${status} — ${referenceId}`,
+        html: buildStatusEmailHtml(emailPayload),
+        text: buildStatusEmailText(emailPayload),
       }),
     });
 
