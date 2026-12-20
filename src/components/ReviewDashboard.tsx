@@ -2328,7 +2328,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         .sx2-root.st-awwwards {
           position: fixed !important;
           inset: 0 !important;
-          z-index: 9999 !important;
+          z-index: 9500 !important;
           display: block !important;
           width: 100vw !important;
           overflow-y: auto !important;
@@ -3085,6 +3085,27 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           .st-pulse-strip { padding: 14px 16px; gap: 12px; }
           .st-stats-row { gap: 14px; }
         }
+        .st-capsule-nav {
+          gap: 12px !important;
+          max-width: min(1440px, calc(100vw - 24px)) !important;
+          overflow: hidden !important;
+        }
+        .st-capsule-tabs-slot .st-tabs-scroll-outer {
+          max-width: 100% !important;
+          min-width: 0 !important;
+          overflow-x: auto !important;
+          overflow-y: hidden !important;
+          scrollbar-width: none !important;
+          -ms-overflow-style: none !important;
+          -webkit-overflow-scrolling: touch;
+        }
+        .st-capsule-tabs-slot .st-tabs-scroll-outer::-webkit-scrollbar {
+          display: none;
+        }
+        .st-capsule-tabs-slot button {
+          white-space: nowrap !important;
+          flex-shrink: 0 !important;
+        }
       `}</style>
 
       {/* Cinematic Radial Theme Curtain */}
@@ -3611,7 +3632,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       {/* TOP FLOATING CAPSULE HEADER */}
       <div className={`st-capsule-wrap no-print ${isDocked ? 'is-docked' : ''}`}>
         <header className="st-capsule-nav">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flexShrink: 0 }}>
             <button
               type="button"
               onClick={handleExit}
@@ -3656,7 +3677,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
             </div>
           </div>
 
-          <div className="st-hide-md">
+          <div className="st-hide-md st-capsule-tabs-slot" style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', display: 'flex', justifyContent: 'center' }}>
             <StudioSlidingPillTabs
               compact
               isDarkMode={isDarkMode}

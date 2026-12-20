@@ -120,7 +120,7 @@ export const SamSuggestions = React.memo(function SamSuggestions({
         type="button"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss SAM suggestions"
-        className="p-1 rounded-md text-[#7A5E4D] hover:text-[#5C0F1B] shrink-0"
+        className="appearance-none bg-transparent border-0 p-1 rounded-md text-[#7A5E4D] hover:text-[#5C0F1B] hover:bg-black/5 inline-flex items-center justify-center shrink-0 cursor-pointer"
       >
         <X className="w-3.5 h-3.5" />
       </button>
