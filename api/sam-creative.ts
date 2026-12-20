@@ -20,8 +20,12 @@ function getGeminiApiKeys(): string[] {
 }
 
 function getModelFallbackChain(): string[] {
-  const primary = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  return Array.from(new Set([primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite']));
+  const primary = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const fallbacks = (process.env.GEMINI_FALLBACK_MODELS || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return Array.from(new Set([primary, ...fallbacks]));
 }
 
 function trimCap(input: unknown, maxLen: number): string {
@@ -145,8 +149,12 @@ async function tryGenerateBackdropImage(
   keys: string[],
   imagePrompt: string
 ): Promise<string | null> {
-  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
-  for (const model of imageModels) {
+  const configuredImageModels = (process.env.GEMINI_IMAGE_MODEL || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  if (configuredImageModels.length === 0) return null;
+  for (const model of configuredImageModels) {
     for (const apiKey of keys) {
       try {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(

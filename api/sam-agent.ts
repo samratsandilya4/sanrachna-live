@@ -58,9 +58,12 @@ function getGeminiApiKeys(): string[] {
 }
 
 function getModelFallbackChain(): string[] {
-  const primary = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const models = [primary, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-  return Array.from(new Set(models));
+  const primary = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const fallbacks = (process.env.GEMINI_FALLBACK_MODELS || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return Array.from(new Set([primary, ...fallbacks]));
 }
 
 function sanitizeHistory(history: unknown): Array<{ role: 'user' | 'model'; text: string }> {
@@ -764,7 +767,8 @@ Return ONLY valid JSON:
   } catch (err) {
     console.error('[sam-agent]', err);
     return res.status(500).json({
-      error: err instanceof Error ? err.message : 'SAM AI encountered an unexpected error.',
+      code: 'SAM_ERROR',
+      error: 'SAM could not respond right now. Please try again in a moment.',
     });
   }
 }

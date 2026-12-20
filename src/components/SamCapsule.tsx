@@ -12,6 +12,7 @@ import {
   Minimize2,
   Monitor,
   MonitorOff,
+  RefreshCw,
   RotateCcw,
   Send,
   Volume2,
@@ -32,6 +33,7 @@ interface ChatMessage {
   text: string;
   suggestedActions?: Array<{ label: string; path: string }>;
   isOfflineNotice?: boolean;
+  retryPrompt?: string;
 }
 
 interface SamCapsuleProps {
@@ -63,6 +65,15 @@ function stripForSpeech(text: string): string {
   return text.replace(/[*_`#>-]/g, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
+function cleanUserFacingError(raw: string): string {
+  const s = (raw || '').trim();
+  if (!s) return 'SAM could not respond right now. Please try again.';
+  if (/^\s*[\[{]/.test(s) || s.length > 220) {
+    return 'SAM could not respond right now. Please try again in a moment.';
+  }
+  return s;
+}
+
 const PUBLIC_PROMPTS = [
   { label: 'How to submit my work', prompt: 'How do I submit my work to Sanrachna Edition I?' },
   { label: 'Track my Reference ID', prompt: 'How do I track my submission status with my Reference ID?' },
@@ -78,17 +89,15 @@ const STUDIO_PROMPTS = [
 ];
 
 const AMBIENT_PARTICLES = [
-  { left: '12%', top: '18%', size: 3, delay: '0s', dur: '12s' },
-  { left: '84%', top: '14%', size: 2.5, delay: '2s', dur: '15s' },
-  { left: '22%', top: '62%', size: 2, delay: '4s', dur: '11s' },
-  { left: '76%', top: '54%', size: 3, delay: '1.5s', dur: '16s' },
-  { left: '46%', top: '26%', size: 2, delay: '3s', dur: '14s' },
-  { left: '64%', top: '78%', size: 2.5, delay: '5s', dur: '13s' },
-  { left: '14%', top: '82%', size: 2, delay: '2.5s', dur: '17s' },
-  { left: '88%', top: '38%', size: 2, delay: '6s', dur: '12s' },
+  { left: '12%', top: '18%', size: 2.5, delay: '0s', dur: '13s' },
+  { left: '84%', top: '14%', size: 2, delay: '2s', dur: '16s' },
+  { left: '20%', top: '64%', size: 2, delay: '4s', dur: '12s' },
+  { left: '78%', top: '52%', size: 2.5, delay: '1.5s', dur: '17s' },
+  { left: '48%', top: '24%', size: 2, delay: '3s', dur: '15s' },
+  { left: '66%', top: '79%', size: 2, delay: '5s', dur: '14s' },
 ];
 
-const WAVEFORM_BARS = [0.45, 0.85, 0.6, 1, 0.72, 0.92, 0.55, 0.8, 0.48];
+const WAVEFORM_BASE = [0.38, 0.72, 0.54, 0.96, 0.68, 0.88, 0.48, 0.76, 0.4];
 
 function renderFormattedText(text: string) {
   const lines = text.split('\n');
@@ -113,7 +122,7 @@ function renderFormattedText(text: string) {
         if (/^[-•*]\s+/.test(trimmed)) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-0.5">
-              <span className="mt-[7px] w-1 h-1 rounded-full bg-[#D4B05E] shrink-0" />
+              <span className="mt-[8px] w-1 h-1 rounded-full bg-[#DFBF72] shrink-0" />
               <span>{renderInline(trimmed.replace(/^[-•*]\s+/, ''))}</span>
             </div>
           );
@@ -123,7 +132,9 @@ function renderFormattedText(text: string) {
         if (numMatch) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-0.5">
-              <span className="font-semibold text-[#E5C675] shrink-0">{numMatch[1]}</span>
+              <span className="font-semibold text-[#E5C77B] tabular-nums shrink-0">
+                {numMatch[1]}
+              </span>
               <span>{renderInline(numMatch[2])}</span>
             </div>
           );
@@ -166,12 +177,14 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
   const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Live voice state
+  // Live voice + real Web Audio amplitude state
   const [liveState, setLiveState] = useState<LiveState>('paused');
   const [voiceLang, setVoiceLang] = useState<VoiceLang>('hinglish');
   const [muted, setMuted] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [liveError, setLiveError] = useState('');
+  const [micBlocked, setMicBlocked] = useState(false);
+  const [audioLevel, setAudioLevel] = useState(0); // 0..1 from AnalyserNode
 
   // Shared Screen Share / Mobile Snap state
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
@@ -196,6 +209,11 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // Web Audio refs for live voice reactive waveform
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
+
   const messagesRef = useRef<ChatMessage[]>([]);
   const liveStateRef = useRef<LiveState>('paused');
   const mutedRef = useRef(false);
@@ -207,7 +225,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
   const isStudioRoute =
     location.pathname.startsWith('/review') || location.pathname.startsWith('/studio');
   const isSubmitRoute = location.pathname.startsWith('/submit');
-  const speechSupported = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
   const displayMediaSupported = useMemo(
     () =>
       typeof navigator !== 'undefined' &&
@@ -246,30 +263,25 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     };
   }, []);
 
-  // Track viewport size for smart mobile/desktop positioning
+  // Track viewport size
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 640);
     window.addEventListener('resize', onResize, { passive: true });
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Calm orb opacity/scale gently when scrolling down fast
+  // Calm orb opacity gently while scrolling down fast
   useEffect(() => {
     let lastY = window.scrollY;
     let idleTimer: number | undefined;
-
     const onScroll = () => {
       const currY = window.scrollY;
-      if (currY - lastY > 14) {
-        setScrollingDown(true);
-      } else if (lastY - currY > 8) {
-        setScrollingDown(false);
-      }
+      if (currY - lastY > 14) setScrollingDown(true);
+      else if (lastY - currY > 8) setScrollingDown(false);
       lastY = currY;
       if (idleTimer !== undefined) window.clearTimeout(idleTimer);
       idleTimer = window.setTimeout(() => setScrollingDown(false), 450);
     };
-
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
@@ -285,9 +297,7 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
       return;
     }
     const io = new IntersectionObserver(
-      (entries) => {
-        setFooterVisible(entries.some((entry) => entry.isIntersecting));
-      },
+      (entries) => setFooterVisible(entries.some((entry) => entry.isIntersecting)),
       { threshold: 0.08 }
     );
     io.observe(footer);
@@ -310,7 +320,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
   useEffect(() => {
     if (!open) return;
     let active = true;
-
     const loadContext = async () => {
       if (isStudioRoute) {
         const { data: sessionData } = await supabase.auth.getSession();
@@ -333,7 +342,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
         }
       }
       if (active) setStudioAuth(null);
-
       try {
         const { data } = await supabase
           .from('portal_settings')
@@ -350,7 +358,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
         // Non-fatal
       }
     };
-
     void loadContext();
     return () => {
       active = false;
@@ -367,6 +374,22 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+  }, []);
+
+  const stopMicAnalyser = useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setAudioLevel(0);
   }, []);
 
   const stopRecognition = useCallback(() => {
@@ -409,14 +432,99 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     return null;
   }, [screenStream, snappedFrame]);
 
-  const startListening = useCallback(() => {
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
+  // Explicit user-gesture microphone permission + Web Audio AnalyserNode + SpeechRecognition
+  const startListeningWithGesture = useCallback(async () => {
+    setLiveError('');
+    setMicBlocked(false);
+
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      setLiveError('Microphone requires HTTPS.');
       setLiveState('paused');
       return;
     }
-    stopRecognition();
 
+    // Safely query current permission state if supported
+    try {
+      if (navigator.permissions?.query) {
+        const status = await navigator.permissions.query({
+          name: 'microphone' as PermissionName,
+        });
+        if (status.state === 'denied') {
+          setMicBlocked(true);
+          setLiveError(
+            'Mic blocked in browser — tap the tune/lock icon in the address bar, allow Microphone, then press Retry.'
+          );
+          setLiveState('paused');
+          return;
+        }
+      }
+    } catch {
+      // Safari / older Firefox may not support permissions.query('microphone')
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setLiveError('Microphone capture is not supported in this browser.');
+      setLiveState('paused');
+      return;
+    }
+
+    // Explicitly call getUserMedia inside the click gesture so browser displays Allow/Block popup
+    stopMicAnalyser();
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      const name = (err as DOMException)?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setMicBlocked(true);
+        setLiveError(
+          'Mic blocked in browser — tap the tune/lock icon in the address bar, allow Microphone, then press Retry.'
+        );
+      } else if (name === 'NotFoundError') {
+        setLiveError('No microphone device detected.');
+      } else {
+        setLiveError('Could not access microphone. Please try again.');
+      }
+      setLiveState('paused');
+      return;
+    }
+
+    micStreamRef.current = stream;
+
+    // Connect stream to lightweight Web Audio AnalyserNode for reactive rings & waveform bars
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        source.connect(analyser);
+        audioCtxRef.current = ctx;
+
+        const dataArr = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          analyser.getByteFrequencyData(dataArr);
+          let sum = 0;
+          for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+          const avg = sum / Math.max(1, dataArr.length) / 255;
+          setAudioLevel(Math.min(1, avg * 2.4));
+          rafRef.current = window.requestAnimationFrame(tick);
+        };
+        rafRef.current = window.requestAnimationFrame(tick);
+      }
+    } catch {
+      // Visualizer fallback if AudioContext unavailable
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setLiveError('Speech recognition is unavailable in this browser. Switch to Chat to type.');
+      setLiveState('paused');
+      return;
+    }
+
+    stopRecognition();
     try {
       const rec = new Ctor();
       rec.lang = voiceLang === 'hi-IN' ? 'hi-IN' : 'en-IN';
@@ -439,10 +547,21 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
       };
 
       rec.onerror = (event: any) => {
-        if (event?.error === 'not-allowed') {
-          setLiveError('Microphone access was denied. Enable mic permission or use Chat.');
+        const code = String(event?.error || '');
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          setMicBlocked(true);
+          setLiveError(
+            'Mic blocked in browser — tap the tune/lock icon in the address bar, allow Microphone, then press Retry.'
+          );
+          setLiveState('paused');
+        } else if (code === 'audio-capture') {
+          setLiveError('No microphone input detected. Check your audio device.');
+          setLiveState('paused');
+        } else if (code === 'network') {
+          setLiveError('Voice service network interruption. Tap mic to retry.');
           setLiveState('paused');
         }
+        // Ignore 'no-speech' silently so listening remains calm
       };
 
       rec.onend = () => {
@@ -456,13 +575,13 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
       };
 
       recognitionRef.current = rec;
-      setLiveError('');
       setLiveState('listening');
       rec.start();
     } catch {
+      setLiveError('Could not start speech recognition. Please retry.');
       setLiveState('paused');
     }
-  }, [stopRecognition, voiceLang]);
+  }, [stopMicAnalyser, stopRecognition, voiceLang]);
 
   const speakReply = useCallback(
     (text: string) => {
@@ -472,16 +591,14 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
         typeof window === 'undefined' ||
         !('speechSynthesis' in window)
       ) {
-        if (modeRef.current === 'live' && speechSupported) startListening();
-        else setLiveState('paused');
+        setLiveState('paused');
         return;
       }
 
       stopSpeechOutput();
       const clean = stripForSpeech(text);
       if (!clean) {
-        if (speechSupported) startListening();
-        else setLiveState('paused');
+        setLiveState('paused');
         return;
       }
 
@@ -495,13 +612,12 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
         voices.find((v) => v.lang.toLowerCase().startsWith('en'));
       if (picked) utter.voice = picked;
       utter.lang = picked?.lang || preferLang;
-      utter.rate = 1.05;
+      utter.rate = 1.04;
 
       utter.onstart = () => setLiveState('speaking');
       utter.onend = () => {
         if (modeRef.current === 'live' && liveStateRef.current === 'speaking') {
-          if (speechSupported) startListening();
-          else setLiveState('paused');
+          setLiveState('paused');
         }
       };
       utter.onerror = () => setLiveState('paused');
@@ -509,7 +625,7 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
       setLiveState('speaking');
       window.speechSynthesis.speak(utter);
     },
-    [speechSupported, startListening, stopSpeechOutput, voiceLang]
+    [stopSpeechOutput, voiceLang]
   );
 
   const sendMessage = useCallback(
@@ -616,7 +732,7 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
 
         if (!response.ok || !response.body) {
           const errJson = (await response.json().catch(() => ({}))) as { error?: string };
-          throw new Error(errJson.error || `Unable to reach SAM (${response.status}).`);
+          throw new Error(cleanUserFacingError(errJson.error || ''));
         }
 
         const reader = response.body.getReader();
@@ -643,7 +759,7 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 suggestedActions?: Array<{ label: string; path: string }>;
                 error?: string;
               };
-              if (evt.error) throw new Error(evt.error);
+              if (evt.error) throw new Error(cleanUserFacingError(evt.error));
               if (evt.token) {
                 accumulated += evt.token;
                 setMessages((prev) =>
@@ -678,15 +794,18 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
         }
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
-        const msg =
-          err instanceof Error
-            ? err.message
-            : 'Unable to reach SAM right now. Please try again shortly.';
+        const friendly = cleanUserFacingError(
+          err instanceof Error ? err.message : ''
+        );
         setMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, text: msg } : m))
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, text: friendly, retryPrompt: trimmed }
+              : m
+          )
         );
         if (isVoice) {
-          setLiveError(msg);
+          setLiveError(friendly);
           setLiveState('paused');
         }
       } finally {
@@ -710,32 +829,32 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     sendMessageRef.current = sendMessage;
   }, [sendMessage]);
 
-  // Manage Live lifecycle cleanly
+  // Clean up mic, AudioContext, speechSynthesis, and screen share on switching off Live or closing
   useEffect(() => {
-    if (open && mode === 'live') {
-      if (speechSupported) {
-        startListening();
-      } else {
-        setLiveState('paused');
-        setLiveError('Voice recognition is unavailable in this browser. Switch to Chat to type.');
-      }
-      return () => {
-        abortControllerRef.current?.abort();
-        stopRecognition();
-        stopSpeechOutput();
-      };
+    if (!open || mode !== 'live') {
+      stopRecognition();
+      stopSpeechOutput();
+      stopMicAnalyser();
+      setLiveState('paused');
+      setInterimText('');
     }
-
-    stopRecognition();
-    stopSpeechOutput();
     if (!open) {
       abortControllerRef.current?.abort();
       stopScreenShare();
       setSnappedFrame(null);
       setSnappedPreviewUrl(null);
-      setLiveState('paused');
     }
-  }, [open, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, mode, stopMicAnalyser, stopRecognition, stopScreenShare, stopSpeechOutput]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      stopRecognition();
+      stopSpeechOutput();
+      stopMicAnalyser();
+      stopScreenShare();
+    };
+  }, [stopMicAnalyser, stopRecognition, stopScreenShare, stopSpeechOutput]);
 
   // Handle proactive suggestion clicks
   useEffect(() => {
@@ -815,16 +934,16 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     if (liveState === 'speaking' || liveState === 'thinking') {
       abortControllerRef.current?.abort();
       stopSpeechOutput();
-      if (speechSupported) startListening();
-      else setLiveState('paused');
+      void startListeningWithGesture();
       return;
     }
     if (liveState === 'listening') {
       stopRecognition();
+      stopMicAnalyser();
       setLiveState('paused');
       return;
     }
-    if (speechSupported) startListening();
+    void startListeningWithGesture();
   };
 
   const handleCopy = useCallback(async (id: string, text: string) => {
@@ -837,10 +956,8 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     }
   }, []);
 
-  // Compute strict visibility gate
   const shouldHide = hidden || introActive || workbenchOpen || isFullscreen;
 
-  // Smart page- & content-aware positioning
   const bottomOffset = (() => {
     if (open) return isMobile ? '12px' : '20px';
     if (isSubmitRoute && isMobile) return '84px';
@@ -850,7 +967,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     if (footerVisible) return isMobile ? '72px' : '82px';
     return isMobile ? '16px' : '20px';
   })();
-
   const rightOffset = isSubmitRoute && !isMobile ? '24px' : isMobile ? '16px' : '20px';
 
   const quickPrompts = studioAuth ? STUDIO_PROMPTS : PUBLIC_PROMPTS;
@@ -858,8 +974,8 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
   const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
   const hasVisualAttached = Boolean(screenStream || snappedFrame);
   const orbSize = isMobile ? 50 : 56;
-  const logoOrbState =
-    liveState === 'paused' ? 'idle' : liveState;
+  const logoOrbState = liveState === 'paused' ? 'idle' : liveState;
+  const langIndex = voiceLang === 'hinglish' ? 0 : voiceLang === 'hi-IN' ? 1 : 2;
 
   return (
     <div
@@ -876,11 +992,11 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
             ? 'scale(0.95)'
             : 'scale(1)',
         pointerEvents: shouldHide ? 'none' : 'auto',
-        transition: 'opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1), bottom 260ms ease, right 260ms ease',
+        transition:
+          'opacity 260ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1), bottom 260ms ease, right 260ms ease',
       }}
       aria-hidden={shouldHide}
     >
-      {/* Hidden mobile snap input shared between Chat & Live */}
       <input
         ref={snapInputRef}
         type="file"
@@ -891,37 +1007,39 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
       />
 
       {!open ? (
-        /* REFINED ANIMATED CIRCULAR ORBITAL ORB */
+        /* ELEVATED CIRCULAR ORBITAL ORB */
         <div
           style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
           onMouseEnter={() => setHoverTip(true)}
           onMouseLeave={() => setHoverTip(false)}
         >
-          {/* Frosted hover mini-tooltip pill on desktop */}
           {!isMobile && (
             <span
               className="sam-motion"
               style={{
                 position: 'absolute',
-                right: `${orbSize + 10}px`,
+                right: `${orbSize + 12}px`,
                 whiteSpace: 'nowrap',
-                padding: '6px 12px',
+                padding: '6px 14px',
                 borderRadius: '9999px',
-                backgroundColor: 'rgba(27, 5, 9, 0.86)',
-                backdropFilter: 'blur(12px)',
+                backgroundColor: 'rgba(24, 5, 9, 0.88)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
                 color: '#FBF5EC',
-                border: '1px solid rgba(212, 176, 94, 0.38)',
-                boxShadow: '0 8px 24px rgba(25, 4, 8, 0.35)',
-                fontSize: '12px',
+                border: '1px solid rgba(255, 248, 236, 0.14)',
+                boxShadow:
+                  '0 10px 28px rgba(20, 4, 8, 0.38), inset 0 1px 0 rgba(255,255,255,0.12)',
+                fontFamily: "'Cinzel', 'Playfair Display', Georgia, serif",
+                fontSize: '11.5px',
                 fontWeight: 600,
-                letterSpacing: '0.02em',
+                letterSpacing: '0.16em',
                 opacity: hoverTip ? 1 : 0,
                 transform: hoverTip ? 'translateX(0)' : 'translateX(8px)',
                 pointerEvents: 'none',
-                transition: 'opacity 200ms ease, transform 200ms ease',
+                transition: 'opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
-              Ask SAM
+              SAM
             </span>
           )}
 
@@ -933,17 +1051,19 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
             }}
             onFocus={() => setHoverTip(true)}
             onBlur={() => setHoverTip(false)}
-            aria-label="Ask SAM AI Assistant"
+            aria-label="Open SAM"
             style={{
               position: 'relative',
               width: `${orbSize}px`,
               height: `${orbSize}px`,
               borderRadius: '9999px',
-              backgroundColor: 'rgba(59, 9, 18, 0.92)',
-              backdropFilter: 'blur(14px)',
-              WebkitBackdropFilter: 'blur(14px)',
-              border: '1px solid rgba(212, 176, 94, 0.42)',
-              boxShadow: '0 12px 32px rgba(25, 4, 8, 0.42), inset 0 1px 0 rgba(255, 240, 210, 0.16)',
+              background:
+                'radial-gradient(circle at 32% 28%, rgba(104, 19, 34, 0.94), rgba(44, 7, 13, 0.96))',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              border: '1px solid rgba(223, 191, 114, 0.48)',
+              boxShadow:
+                '0 14px 36px rgba(24, 4, 8, 0.46), inset 0 1px 0 rgba(255, 248, 236, 0.22)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -951,7 +1071,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
               padding: 0,
             }}
           >
-            {/* Ambient breathing gold-rose halo */}
             <span
               className="sam-motion"
               style={{
@@ -959,13 +1078,12 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 inset: '-5px',
                 borderRadius: '9999px',
                 background:
-                  'radial-gradient(circle, rgba(212,176,94,0.28) 0%, rgba(168,46,68,0.16) 52%, transparent 74%)',
+                  'radial-gradient(circle, rgba(223,191,114,0.28) 0%, rgba(140,36,52,0.16) 52%, transparent 74%)',
                 animation: 'sam-orb-halo 4.2s ease-in-out infinite',
                 pointerEvents: 'none',
               }}
             />
 
-            {/* Delicate rotating partial orbital arc SVG */}
             <svg
               width={orbSize + 8}
               height={orbSize + 8}
@@ -983,7 +1101,7 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 cx="32"
                 cy="32"
                 r="30.5"
-                stroke="#D4B05E"
+                stroke="#DFBF72"
                 strokeOpacity="0.65"
                 strokeWidth="1.2"
                 strokeDasharray="48 144"
@@ -993,7 +1111,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
 
             <SamLogo size={isMobile ? 28 : 32} variant="maroon" />
 
-            {/* Live status dot on top-right rim */}
             <span
               style={{
                 position: 'absolute',
@@ -1002,28 +1119,30 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 width: '9px',
                 height: '9px',
                 borderRadius: '9999px',
-                backgroundColor: '#D4B05E',
+                backgroundColor: '#DFBF72',
                 border: '1.5px solid #2A080E',
-                boxShadow: '0 0 8px rgba(212,176,94,0.85)',
+                boxShadow: '0 0 8px rgba(223,191,114,0.9)',
               }}
             />
           </button>
         </div>
       ) : (
-        /* FUTURISTIC DARK-FROSTED GLASS PANEL WITH /sam-chat-bg.png */
+        /* APPLE-GRADE FROSTED GLASS PANEL WITH /sam-chat-bg.png */
         <div
-          className={`relative flex flex-col rounded-3xl overflow-hidden border border-[#D4B05E]/30 shadow-[0_28px_72px_rgba(12,2,4,0.62)] transition-all duration-200 max-w-[calc(100vw-20px)] h-[620px] max-h-[85vh] ${
+          className={`relative flex flex-col rounded-3xl overflow-hidden border border-[#FFF8EC]/[0.14] shadow-[0_28px_72px_rgba(10,2,4,0.66)] transition-all duration-200 max-w-[calc(100vw-20px)] h-[620px] max-h-[85vh] ${
             expanded ? 'w-[540px]' : 'w-[410px]'
           }`}
           style={{
             background:
               'linear-gradient(160deg, #2A080E 0%, #190408 55%, #120306 100%)',
-            color: '#FBF5EC',
+            boxShadow:
+              '0 28px 72px rgba(10, 2, 4, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+            color: '#FAF4EC',
           }}
           role="dialog"
-          aria-label="SAM AI Assistant"
+          aria-label="SAM"
         >
-          {/* Layer 0: Full-bleed Rose & Gold Orbital Wallpaper */}
+          {/* Layer 0: Rose & Gold Orbital Wallpaper */}
           <img
             src="/sam-chat-bg.png"
             alt=""
@@ -1031,61 +1150,75 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
             className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
           />
 
-          {/* Layer 1: Dark Translucent Velvet-Obsidian Glass Scrim */}
+          {/* Layer 1: Calibrated Dark Velvet-Obsidian Glass Scrim */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#1B0509]/55 via-[#180408]/68 to-[#120306]/88 backdrop-blur-[2px]"
+            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#1A0509]/52 via-[#170408]/68 to-[#110306]/88 backdrop-blur-[2px]"
           />
 
-          {/* Layer 2: Subtle CSS Floating Luminous Gold Micro-Particles */}
+          {/* Layer 2: Subtle Floating Luminous Gold Micro-Particles */}
           <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
             {AMBIENT_PARTICLES.map((p, idx) => (
               <span
                 key={idx}
-                className="sam-motion absolute rounded-full bg-[#E5C675]"
+                className="sam-motion absolute rounded-full bg-[#E5C77B]"
                 style={{
                   left: p.left,
                   top: p.top,
                   width: `${p.size}px`,
                   height: `${p.size}px`,
-                  boxShadow: '0 0 8px rgba(229,198,117,0.75)',
+                  boxShadow: '0 0 8px rgba(229,199,123,0.72)',
                   animation: `sam-float ${p.dur} ease-in-out ${p.delay} infinite`,
                 }}
               />
             ))}
           </div>
 
-          {/* Sleek Frosted Glass Header */}
-          <header className="relative z-10 flex items-center justify-between gap-2 px-4 py-3 bg-[#1B0509]/45 backdrop-blur-xl border-b border-[#D4B05E]/20 shrink-0">
+          {/* Frosted Glass Header */}
+          <header
+            className="relative z-10 flex items-center justify-between gap-2 px-4 py-3 bg-[#1A0509]/45 backdrop-blur-2xl border-b border-white/[0.1] shrink-0"
+            style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)' }}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
               <SamLogo
                 size={26}
                 variant="maroon"
                 state={mode === 'live' ? logoOrbState : loading ? 'thinking' : 'idle'}
               />
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="text-[15px] font-bold text-[#FFFDF9] leading-none"
-                  style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                  className="text-[15px] font-bold tracking-[0.14em] text-[#FBF5EC] leading-none"
+                  style={{ fontFamily: "'Cinzel', 'Playfair Display', Georgia, serif" }}
                 >
                   SAM
                 </span>
-                <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold tracking-wide bg-white/10 text-[#E6C778] border border-[#D4B05E]/25 truncate">
-                  {studioAuth ? `${studioAuth.roleLabel} Desk` : 'Sanrachna AI'}
-                </span>
+                {studioAuth ? (
+                  <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold tracking-wide bg-white/[0.08] text-[#E5C77B] border border-white/[0.12] truncate">
+                    {studioAuth.roleLabel}
+                  </span>
+                ) : (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#DFBF72] shrink-0" />
+                )}
               </div>
             </div>
 
             <div className="flex items-center gap-1">
-              {/* Glass Segmented Chat | Live Switcher */}
-              <div className="inline-flex p-0.5 rounded-full bg-black/30 border border-[#D4B05E]/25 text-[11px] font-semibold">
+              {/* Apple-Style Sliding Segmented Pill (Chat | Live) */}
+              <div className="relative inline-grid grid-cols-2 p-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] w-[108px]">
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full bg-[#DFBF72] shadow-sm"
+                  style={{
+                    left: '2px',
+                    transform: mode === 'live' ? 'translateX(100%)' : 'translateX(0)',
+                    transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
                 <button
                   type="button"
                   onClick={() => setMode('chat')}
-                  className={`px-2.5 py-1 rounded-full transition cursor-pointer ${
-                    mode === 'chat'
-                      ? 'bg-[#D4B05E] text-[#1D0509]'
-                      : 'text-[#E5D6CE] hover:text-white'
+                  className={`relative z-10 py-1 text-[11px] font-semibold rounded-full transition-colors cursor-pointer ${
+                    mode === 'chat' ? 'text-[#1D0509]' : 'text-[#E5D6CE] hover:text-white'
                   }`}
                 >
                   Chat
@@ -1093,10 +1226,8 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 <button
                   type="button"
                   onClick={() => setMode('live')}
-                  className={`px-2.5 py-1 rounded-full transition cursor-pointer ${
-                    mode === 'live'
-                      ? 'bg-[#D4B05E] text-[#1D0509]'
-                      : 'text-[#E5D6CE] hover:text-white'
+                  className={`relative z-10 py-1 text-[11px] font-semibold rounded-full transition-colors cursor-pointer ${
+                    mode === 'live' ? 'text-[#1D0509]' : 'text-[#E5D6CE] hover:text-white'
                   }`}
                 >
                   Live
@@ -1107,39 +1238,39 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 <button
                   type="button"
                   onClick={() => setMessages([])}
-                  className="p-1.5 rounded-lg text-[#DECFC8] hover:bg-white/10 cursor-pointer"
+                  className="p-1.5 rounded-full text-[#D8C7B8] hover:bg-white/10 active:scale-90 transition cursor-pointer"
                   title="Clear conversation"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
-                className="hidden sm:inline-flex p-1.5 rounded-lg text-[#DECFC8] hover:bg-white/10 cursor-pointer"
+                className="hidden sm:inline-flex p-1.5 rounded-full text-[#D8C7B8] hover:bg-white/10 active:scale-90 transition cursor-pointer"
                 title={expanded ? 'Compact panel' : 'Expand panel'}
               >
                 {expanded ? (
-                  <Minimize2 className="w-3.5 h-3.5" />
+                  <Minimize2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 ) : (
-                  <Maximize2 className="w-3.5 h-3.5" />
+                  <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 )}
               </button>
 
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1.5 rounded-lg text-[#DECFC8] hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-full text-[#D8C7B8] hover:bg-white/10 active:scale-90 transition cursor-pointer"
                 aria-label="Close SAM"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
           </header>
 
           {mode === 'chat' ? (
-            /* ==================== FROSTED CHAT VIEW ==================== */
+            /* ==================== CHAT VIEW ==================== */
             <>
               <div
                 ref={listRef}
@@ -1150,20 +1281,20 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                   <div className="h-full flex flex-col items-center justify-center text-center px-1">
                     <div
                       className="p-2 rounded-full"
-                      style={{ boxShadow: '0 0 36px rgba(212,176,94,0.28)' }}
+                      style={{ boxShadow: '0 0 40px rgba(223,191,114,0.24)' }}
                     >
                       <SamLogo size={46} variant="maroon" />
                     </div>
                     <h2
-                      className="mt-3.5 text-[20px] font-bold text-[#FFFDF9]"
-                      style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                      className="mt-3.5 text-[22px] font-bold tracking-[0.16em] text-[#FBF5EC]"
+                      style={{ fontFamily: "'Cinzel', 'Playfair Display', Georgia, serif" }}
                     >
-                      {studioAuth
-                        ? `Studio AI ready, ${studioAuth.roleLabel}.`
-                        : 'How can I help with Sanrachna?'}
+                      SAM
                     </h2>
-                    <p className="mt-1 text-[12px] text-[#DECFC8]/85 max-w-[280px]">
-                      Ask in English, Hindi, or Hinglish — or switch to Live for voice and screen vision.
+                    <p className="mt-1.5 text-[12.5px] text-[#D8C7B8] max-w-[270px] leading-[1.55]">
+                      {studioAuth
+                        ? `Ready for ${studioAuth.roleLabel}. Ask anything or switch to Live for voice and screen help.`
+                        : 'Ask in English, Hindi, or Hinglish — or switch to Live for voice and screen help.'}
                     </p>
 
                     <div className="mt-5 w-full grid grid-cols-2 gap-2 text-left">
@@ -1172,7 +1303,8 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                           key={item.label}
                           type="button"
                           onClick={() => void sendMessage(item.prompt)}
-                          className="p-3 rounded-2xl bg-white/[0.08] backdrop-blur-md border border-white/[0.14] hover:border-[#D4B05E]/55 hover:bg-white/[0.12] transition text-[12px] font-medium text-[#FBF5EC] leading-snug cursor-pointer"
+                          className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] hover:border-[#DFBF72]/50 hover:bg-white/[0.12] active:scale-[0.97] transition text-[12px] font-medium text-[#FAF4EC] leading-snug cursor-pointer"
+                          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)' }}
                         >
                           {item.label}
                         </button>
@@ -1188,11 +1320,17 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                       }`}
                     >
                       <div
-                        className={`max-w-[88%] px-4 py-2.5 text-[13px] leading-relaxed ${
+                        className={`max-w-[88%] px-4 py-2.5 text-[13px] leading-[1.55] tabular-nums ${
                           msg.role === 'user'
-                            ? 'bg-gradient-to-br from-[#7A182B]/90 to-[#520D19]/90 border border-[#D4B05E]/25 text-[#FFF8EF] rounded-2xl rounded-br-sm shadow-lg'
-                            : 'bg-white/[0.08] backdrop-blur-md border border-white/[0.12] text-[#F9F2E8] rounded-2xl rounded-bl-sm'
+                            ? 'bg-gradient-to-br from-[#7A182B]/90 to-[#520D19]/90 border border-[#DFBF72]/25 text-[#FFF8EF] rounded-2xl rounded-br-sm shadow-lg'
+                            : 'bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] text-[#FAF4EC] rounded-2xl rounded-bl-sm'
                         }`}
+                        style={{
+                          boxShadow:
+                            msg.role === 'assistant'
+                              ? 'inset 0 1px 0 rgba(255,255,255,0.08)'
+                              : undefined,
+                        }}
                       >
                         {msg.text ? (
                           msg.role === 'assistant' ? (
@@ -1201,16 +1339,30 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                             <span className="whitespace-pre-wrap">{msg.text}</span>
                           )
                         ) : (
-                          <div className="flex items-center gap-1.5 py-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#D4B05E] animate-bounce" />
+                          /* Apple-style calm undulating 3-dot glass capsule */
+                          <div className="flex items-center gap-1.5 py-1 px-0.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#E5C77B] animate-bounce" />
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#D4B05E] animate-bounce"
-                              style={{ animationDelay: '120ms' }}
+                              className="w-1.5 h-1.5 rounded-full bg-[#E5C77B] animate-bounce"
+                              style={{ animationDelay: '140ms' }}
                             />
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#D4B05E] animate-bounce"
-                              style={{ animationDelay: '240ms' }}
+                              className="w-1.5 h-1.5 rounded-full bg-[#E5C77B] animate-bounce"
+                              style={{ animationDelay: '280ms' }}
                             />
+                          </div>
+                        )}
+
+                        {msg.retryPrompt && (
+                          <div className="mt-2 pt-2 border-t border-white/10">
+                            <button
+                              type="button"
+                              onClick={() => void sendMessage(msg.retryPrompt || '')}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#DFBF72]/40 text-[11px] font-semibold text-[#F6E3B0] hover:bg-white/15 active:scale-95 transition cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" strokeWidth={1.75} />
+                              Retry
+                            </button>
                           </div>
                         )}
 
@@ -1228,51 +1380,54 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                                       setOpen(false);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D4B05E]/15 border border-[#D4B05E]/40 text-[11px] font-semibold text-[#F6E3B0] hover:bg-[#D4B05E]/25 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#DFBF72]/15 border border-[#DFBF72]/40 text-[11px] font-semibold text-[#F6E3B0] hover:bg-[#DFBF72]/25 active:scale-95 transition cursor-pointer"
                                 >
                                   {act.label}
-                                  <ArrowRight className="w-3 h-3" />
+                                  <ArrowRight className="w-3 h-3" strokeWidth={1.75} />
                                 </button>
                               ))}
                             </div>
                           )}
                       </div>
 
-                      {msg.role === 'assistant' && msg.text && !msg.isOfflineNotice && (
-                        <button
-                          type="button"
-                          onClick={() => void handleCopy(msg.id, msg.text)}
-                          className="mt-1 ml-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#D5C3BA]/75 hover:text-[#F6E3B0] transition cursor-pointer"
-                        >
-                          {copiedId === msg.id ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-300" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" /> Copy
-                            </>
-                          )}
-                        </button>
-                      )}
+                      {msg.role === 'assistant' &&
+                        msg.text &&
+                        !msg.isOfflineNotice &&
+                        !msg.retryPrompt && (
+                          <button
+                            type="button"
+                            onClick={() => void handleCopy(msg.id, msg.text)}
+                            className="mt-1 ml-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#D8C7B8]/70 hover:text-[#F6E3B0] transition cursor-pointer"
+                          >
+                            {copiedId === msg.id ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-300" strokeWidth={1.75} /> Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" strokeWidth={1.75} /> Copy
+                              </>
+                            )}
+                          </button>
+                        )}
                     </div>
                   ))
                 )}
               </div>
 
-              {/* Floating Glass Composer Bar */}
+              {/* Apple-Style Floating Frosted Composer Capsule */}
               <div className="relative z-10 p-3 shrink-0 space-y-2">
                 {hasVisualAttached && (
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#1A060B]/75 backdrop-blur-xl border border-[#D4B05E]/30 text-[11px] text-[#FBF5EC]">
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl bg-[#1A060B]/75 backdrop-blur-2xl border border-white/[0.14] text-[11px] text-[#FAF4EC]">
                     <div className="flex items-center gap-2 min-w-0">
                       {snappedPreviewUrl ? (
                         <img
                           src={snappedPreviewUrl}
                           alt="Attached"
-                          className="w-7 h-7 rounded object-cover border border-[#D4B05E]/40"
+                          className="w-7 h-7 rounded-lg object-cover border border-[#DFBF72]/40"
                         />
                       ) : (
-                        <Monitor className="w-4 h-4 text-[#D4B05E] shrink-0" />
+                        <Monitor className="w-4 h-4 text-[#DFBF72] shrink-0" strokeWidth={1.75} />
                       )}
                       <span className="truncate font-medium">
                         {screenStream ? 'Live screen attached' : 'Image attached'}
@@ -1285,14 +1440,20 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                         setSnappedFrame(null);
                         setSnappedPreviewUrl(null);
                       }}
-                      className="text-[11px] font-semibold text-[#E5C675] hover:text-white cursor-pointer"
+                      className="text-[11px] font-semibold text-[#E5C77B] hover:text-white cursor-pointer"
                     >
                       Remove
                     </button>
                   </div>
                 )}
 
-                <div className="flex items-end gap-1.5 px-2.5 py-2 rounded-2xl bg-[#1A060B]/70 backdrop-blur-xl border border-[#D4B05E]/30 focus-within:border-[#D4B05E]/70 shadow-lg transition">
+                <div
+                  className="flex items-end gap-1.5 px-3 py-2 rounded-[28px] bg-[#1A060B]/72 backdrop-blur-2xl border border-white/[0.14] focus-within:border-[#DFBF72]/65 transition"
+                  style={{
+                    boxShadow:
+                      '0 10px 28px rgba(10,2,4,0.42), inset 0 1px 0 rgba(255,255,255,0.12)',
+                  }}
+                >
                   <textarea
                     ref={textareaRef}
                     rows={1}
@@ -1308,8 +1469,8 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                         void sendMessage(input);
                       }
                     }}
-                    placeholder="Ask SAM in English, Hindi, or Hinglish..."
-                    className="flex-1 resize-none bg-transparent text-[13px] text-[#FFF8EF] placeholder:text-[#D5C3BA]/60 focus:outline-none py-1 px-1 max-h-24"
+                    placeholder="Message SAM..."
+                    className="flex-1 resize-none bg-transparent text-[13px] text-[#FAF4EC] placeholder:text-[#D8C7B8]/60 focus:outline-none py-1.5 px-1.5 max-h-24"
                   />
 
                   <button
@@ -1318,65 +1479,81 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                       if (displayMediaSupported) void handleToggleScreenShare();
                       else snapInputRef.current?.click();
                     }}
-                    className={`p-1.5 rounded-full transition cursor-pointer ${
+                    className={`w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition cursor-pointer ${
                       hasVisualAttached
-                        ? 'bg-[#D4B05E]/25 text-[#F6E3B0]'
-                        : 'text-[#D5C3BA] hover:bg-white/10 hover:text-white'
+                        ? 'bg-[#DFBF72]/25 text-[#F6E3B0]'
+                        : 'text-[#D8C7B8] hover:bg-white/10 hover:text-white'
                     }`}
-                    title={displayMediaSupported ? 'Share Screen' : 'Attach / Snap Photo'}
+                    title={displayMediaSupported ? 'Share Screen' : 'Attach Photo'}
                   >
                     {displayMediaSupported ? (
-                      <Monitor className="w-4 h-4" />
+                      <Monitor className="w-4 h-4" strokeWidth={1.75} />
                     ) : (
-                      <Camera className="w-4 h-4" />
+                      <Camera className="w-4 h-4" strokeWidth={1.75} />
                     )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setMode('live')}
-                    className="p-1.5 rounded-full text-[#D5C3BA] hover:bg-white/10 hover:text-white transition cursor-pointer"
-                    title="Switch to Live Voice"
+                    onClick={() => {
+                      setMode('live');
+                      void startListeningWithGesture();
+                    }}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#D8C7B8] hover:bg-white/10 hover:text-white active:scale-90 transition cursor-pointer"
+                    title="Start Live Voice"
                   >
-                    <Mic className="w-4 h-4" />
+                    <Mic className="w-4 h-4" strokeWidth={1.75} />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => void sendMessage(input)}
                     disabled={loading || !input.trim()}
-                    className="w-8 h-8 rounded-full bg-[#D4B05E] text-[#1E0509] flex items-center justify-center hover:bg-[#E5C675] disabled:opacity-35 shrink-0 cursor-pointer transition"
+                    className="w-8 h-8 rounded-full bg-[#DFBF72] text-[#1D0509] flex items-center justify-center hover:bg-[#EBD18E] active:scale-92 disabled:opacity-30 shrink-0 cursor-pointer transition"
                     aria-label="Send message"
                   >
-                    <Send className="w-3.5 h-3.5" />
+                    <Send className="w-3.5 h-3.5" strokeWidth={2} />
                   </button>
                 </div>
               </div>
             </>
           ) : (
-            /* ==================== MODERN ANIMATED LIVE STAGE ==================== */
+            /* ==================== INTEGRATED LIVE STAGE ==================== */
             <div className="relative z-10 flex-1 flex flex-col justify-between p-4 min-h-0">
-              {/* Top Translucent Status Pills */}
+              {/* Top Sliding Language Switcher + Live Status Pill */}
               <div className="flex items-center justify-between gap-2">
-                <select
-                  value={voiceLang}
-                  onChange={(e) => setVoiceLang(e.target.value as VoiceLang)}
-                  className="px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-[#D4B05E]/35 text-[11px] font-semibold text-[#F6E3B0] focus:outline-none"
-                  aria-label="Voice Language"
-                >
-                  <option value="hinglish" className="text-[#23181A]">
-                    Hinglish
-                  </option>
-                  <option value="hi-IN" className="text-[#23181A]">
-                    Hindi
-                  </option>
-                  <option value="en-IN" className="text-[#23181A]">
-                    English
-                  </option>
-                </select>
+                <div className="relative inline-grid grid-cols-3 p-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] w-[198px]">
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 bottom-0.5 w-[calc(33.333%-2px)] rounded-full bg-[#DFBF72]"
+                    style={{
+                      left: '2px',
+                      transform: `translateX(${langIndex * 100}%)`,
+                      transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  />
+                  {(
+                    [
+                      ['hinglish', 'Hinglish'],
+                      ['hi-IN', 'Hindi'],
+                      ['en-IN', 'English'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setVoiceLang(val)}
+                      className={`relative z-10 py-1 text-[10.5px] font-semibold rounded-full transition-colors cursor-pointer ${
+                        voiceLang === val ? 'text-[#1D0509]' : 'text-[#E5D6CE] hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
 
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-[#D4B05E]/35 text-[10.5px] font-bold tracking-wider text-[#F6E3B0]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D4B05E] animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] text-[10.5px] font-semibold tracking-wide text-[#F6E3B0]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#DFBF72] animate-pulse" />
                   {liveState === 'listening'
                     ? 'Listening'
                     : liveState === 'thinking'
@@ -1387,20 +1564,15 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 </span>
               </div>
 
-              {/* Active Screen Share Mini-Preview Chip */}
+              {/* Active Screen Share Mini-Preview */}
               {hasVisualAttached && (
-                <div className="mt-3 relative rounded-2xl overflow-hidden border border-[#D4B05E]/45 bg-black/50 backdrop-blur-md">
+                <div className="mt-3 relative rounded-2xl overflow-hidden border border-[#DFBF72]/40 bg-black/50 backdrop-blur-md">
                   <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600/90 text-white text-[9.5px] font-bold">
                     <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                     LIVE SCREEN
                   </span>
                   {screenStream ? (
-                    <video
-                      ref={videoRef}
-                      muted
-                      playsInline
-                      className="w-full h-24 object-cover"
-                    />
+                    <video ref={videoRef} muted playsInline className="w-full h-24 object-cover" />
                   ) : snappedPreviewUrl ? (
                     <img
                       src={snappedPreviewUrl}
@@ -1415,22 +1587,21 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                       setSnappedFrame(null);
                       setSnappedPreviewUrl(null);
                     }}
-                    className="absolute top-2 right-2 px-2.5 py-0.5 rounded-full bg-black/75 text-[#F6E3B0] text-[10px] font-semibold border border-[#D4B05E]/40 cursor-pointer"
+                    className="absolute top-2 right-2 px-2.5 py-0.5 rounded-full bg-black/75 text-[#F6E3B0] text-[10px] font-semibold border border-[#DFBF72]/40 cursor-pointer"
                   >
                     Stop
                   </button>
                 </div>
               )}
 
-              {/* Reactive Orbital Visualizer + Audio Waveform Bars */}
+              {/* Reactive Orbital Visualizer + Audio Waveform driven by AnalyserNode */}
               <div className="flex-1 flex flex-col items-center justify-center py-2 min-h-0">
                 <button
                   type="button"
                   onClick={handleLiveOrbPress}
                   className="relative flex items-center justify-center w-44 h-44 rounded-full cursor-pointer focus:outline-none"
-                  aria-label="Toggle listening or interrupt SAM"
+                  aria-label="Start listening, pause, or interrupt SAM"
                 >
-                  {/* Outer rotating gold arc */}
                   <svg
                     width="176"
                     height="176"
@@ -1439,13 +1610,14 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                     className="sam-motion absolute inset-0 pointer-events-none"
                     style={{
                       animation: `sam-orbit-slow ${liveState === 'thinking' ? '4s' : '11s'} linear infinite`,
+                      transform: `scale(${1 + audioLevel * 0.1})`,
                     }}
                   >
                     <circle
                       cx="88"
                       cy="88"
                       r="82"
-                      stroke="#D4B05E"
+                      stroke="#DFBF72"
                       strokeOpacity="0.52"
                       strokeWidth="1.2"
                       strokeDasharray="110 150 60 190"
@@ -1453,7 +1625,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                     />
                   </svg>
 
-                  {/* Counter-rotating rose-gold inner arc */}
                   <svg
                     width="148"
                     height="148"
@@ -1476,56 +1647,84 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                     />
                   </svg>
 
-                  {/* Glowing core */}
                   <span
-                    className="absolute w-24 h-24 rounded-full bg-[#360A12]/90 backdrop-blur-md border border-[#D4B05E]/55"
+                    className="absolute w-24 h-24 rounded-full bg-[#360A12]/90 backdrop-blur-md border border-[#DFBF72]/55 transition-transform duration-100"
                     style={{
+                      transform: `scale(${1 + audioLevel * 0.18})`,
                       boxShadow:
                         liveState === 'speaking' || liveState === 'listening'
-                          ? '0 0 52px rgba(212,176,94,0.34)'
-                          : '0 0 28px rgba(212,176,94,0.18)',
+                          ? `0 0 ${32 + Math.round(audioLevel * 36)}px rgba(223,191,114,${0.25 + audioLevel * 0.35})`
+                          : '0 0 28px rgba(223,191,114,0.18)',
                     }}
                   />
 
                   <SamLogo size={60} variant="maroon" state={logoOrbState} />
                 </button>
 
-                {/* Animated Audio Waveform Bars */}
-                <div className="mt-2 flex items-center justify-center gap-1 h-7" aria-hidden="true">
-                  {WAVEFORM_BARS.map((heightRatio, idx) => {
-                    const isActive = liveState === 'speaking' || liveState === 'listening';
+                {/* Waveform Bars driven directly by Web Audio AnalyserNode */}
+                <div className="mt-2 flex items-center justify-center gap-1.5 h-8" aria-hidden="true">
+                  {WAVEFORM_BASE.map((base, idx) => {
+                    const liveAmp =
+                      liveState === 'listening'
+                        ? Math.max(0.24, Math.min(1, base * 0.35 + audioLevel * (0.75 + (idx % 3) * 0.18)))
+                        : liveState === 'speaking'
+                          ? base
+                          : 0.22;
                     return (
                       <span
                         key={idx}
-                        className="sam-motion w-1 rounded-full bg-gradient-to-t from-[#B78B36] to-[#F4D993]"
+                        className="sam-motion w-1 rounded-full bg-gradient-to-t from-[#B78B36] to-[#F4D993] transition-transform duration-75"
                         style={{
-                          height: `${Math.round(heightRatio * 24)}px`,
+                          height: '24px',
                           transformOrigin: 'center',
-                          opacity: isActive ? 0.95 : liveState === 'thinking' ? 0.55 : 0.28,
-                          transform: isActive ? undefined : 'scaleY(0.28)',
-                          animation: isActive
-                            ? `sam-wave ${liveState === 'speaking' ? '0.65s' : '1.05s'} ease-in-out ${idx * 0.08}s infinite`
-                            : 'none',
+                          opacity:
+                            liveState === 'speaking' || liveState === 'listening'
+                              ? 0.95
+                              : liveState === 'thinking'
+                                ? 0.55
+                                : 0.28,
+                          transform:
+                            liveState === 'speaking' ? undefined : `scaleY(${liveAmp.toFixed(2)})`,
+                          animation:
+                            liveState === 'speaking'
+                              ? `sam-wave 0.65s ease-in-out ${idx * 0.07}s infinite`
+                              : 'none',
                         }}
                       />
                     );
                   })}
                 </div>
 
-                {/* Centered Translucent Caption Card */}
-                <div className="mt-4 w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.08] backdrop-blur-md border border-white/[0.12] text-center space-y-1">
-                  {liveError && (
-                    <p className="text-[11px] text-rose-200 leading-snug">{liveError}</p>
+                {/* Inline Caption & Mic Recovery Card */}
+                <div
+                  className="mt-3 w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] text-center space-y-2"
+                  style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)' }}
+                >
+                  {liveError ? (
+                    <>
+                      <p className="text-[11.5px] text-rose-200 leading-snug m-0">{liveError}</p>
+                      {micBlocked && (
+                        <button
+                          type="button"
+                          onClick={() => void startListeningWithGesture()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DFBF72] text-[#1D0509] text-[11px] font-bold active:scale-95 transition cursor-pointer"
+                        >
+                          <RefreshCw className="w-3 h-3" strokeWidth={2} />
+                          Retry Mic
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-[12px] text-[#FAF4EC] leading-relaxed line-clamp-3 m-0">
+                      {interimText
+                        ? `“${interimText}”`
+                        : liveState === 'speaking' && lastAssistantMsg?.text
+                          ? lastAssistantMsg.text
+                          : lastUserMsg?.text
+                            ? `You: ${lastUserMsg.text}`
+                            : 'Tap the Mic button or orb to speak naturally.'}
+                    </p>
                   )}
-                  <p className="text-[12px] text-[#F9F2E8] leading-relaxed line-clamp-3 m-0">
-                    {interimText
-                      ? `“${interimText}”`
-                      : liveState === 'speaking' && lastAssistantMsg?.text
-                        ? lastAssistantMsg.text
-                        : lastUserMsg?.text
-                          ? `You: ${lastUserMsg.text}`
-                          : 'Tap the orb or speak naturally in Hinglish, Hindi, or English.'}
-                  </p>
                 </div>
               </div>
 
@@ -1534,17 +1733,17 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                 <button
                   type="button"
                   onClick={handleLiveOrbPress}
-                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-md transition cursor-pointer ${
+                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-xl active:scale-92 transition cursor-pointer ${
                     liveState === 'listening'
-                      ? 'bg-[#D4B05E] text-[#1D0509] border-[#F6E4B4] shadow-[0_0_24px_rgba(212,176,94,0.45)]'
-                      : 'bg-white/10 text-[#FFFDF9] border-[#D4B05E]/45 hover:bg-white/15'
+                      ? 'bg-[#DFBF72] text-[#1D0509] border-[#F6E4B4] shadow-[0_0_24px_rgba(223,191,114,0.45)]'
+                      : 'bg-white/10 text-[#FFFDF9] border-[#DFBF72]/45 hover:bg-white/15'
                   }`}
-                  title={liveState === 'listening' ? 'Pause Mic' : 'Speak / Interrupt'}
+                  title={liveState === 'listening' ? 'Pause Mic' : 'Start Mic / Interrupt'}
                 >
                   {liveState === 'speaking' || liveState === 'thinking' ? (
-                    <MicOff className="w-5 h-5" />
+                    <MicOff className="w-5 h-5" strokeWidth={1.75} />
                   ) : (
-                    <Mic className="w-5 h-5" />
+                    <Mic className="w-5 h-5" strokeWidth={1.75} />
                   )}
                 </button>
 
@@ -1554,19 +1753,19 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                     if (displayMediaSupported) void handleToggleScreenShare();
                     else snapInputRef.current?.click();
                   }}
-                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-md transition cursor-pointer ${
+                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-xl active:scale-92 transition cursor-pointer ${
                     hasVisualAttached
-                      ? 'bg-[#D4B05E]/25 text-[#F6E4B4] border-[#D4B05E]'
+                      ? 'bg-[#DFBF72]/25 text-[#F6E4B4] border-[#DFBF72]'
                       : 'bg-white/10 text-[#FFFDF9] border-white/20 hover:bg-white/15'
                   }`}
                   title={displayMediaSupported ? 'Share Screen' : 'Snap Photo'}
                 >
                   {screenStream ? (
-                    <MonitorOff className="w-5 h-5" />
+                    <MonitorOff className="w-5 h-5" strokeWidth={1.75} />
                   ) : displayMediaSupported ? (
-                    <Monitor className="w-5 h-5" />
+                    <Monitor className="w-5 h-5" strokeWidth={1.75} />
                   ) : (
-                    <Camera className="w-5 h-5" />
+                    <Camera className="w-5 h-5" strokeWidth={1.75} />
                   )}
                 </button>
 
@@ -1578,23 +1777,27 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
                       return !m;
                     })
                   }
-                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-md transition cursor-pointer ${
+                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-xl active:scale-92 transition cursor-pointer ${
                     muted
                       ? 'bg-rose-900/50 text-rose-200 border-rose-400/50'
                       : 'bg-white/10 text-[#FFFDF9] border-white/20 hover:bg-white/15'
                   }`}
                   title={muted ? 'Unmute Voice' : 'Mute Voice'}
                 >
-                  {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+                  {muted ? (
+                    <VolumeX className="w-5 h-5" strokeWidth={1.75} />
+                  ) : (
+                    <Volume2 className="w-5 h-5" strokeWidth={1.75} />
+                  )}
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setMode('chat')}
-                  className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-md text-[#FFFDF9] border border-white/20 hover:bg-white/15 transition cursor-pointer"
-                  title="Switch to Chat"
+                  className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-xl text-[#FFFDF9] border border-white/20 hover:bg-white/15 active:scale-92 transition cursor-pointer"
+                  title="Back to Chat"
                 >
-                  <MessageSquare className="w-5 h-5" />
+                  <MessageSquare className="w-5 h-5" strokeWidth={1.75} />
                 </button>
               </div>
             </div>
