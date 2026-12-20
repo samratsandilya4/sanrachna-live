@@ -98,32 +98,89 @@ const AMBIENT_PARTICLES = [
 ];
 
 const WAVEFORM_BASE = [0.38, 0.72, 0.54, 0.96, 0.68, 0.88, 0.48, 0.76, 0.4];
+const ROUTE_LINK_REGEX = /^\/(?:[a-zA-Z0-9\-_]+(?:\/[a-zA-Z0-9\-_:]+)*)?$/;
 
-function renderFormattedText(text: string) {
+function renderFormattedText(text: string, onNavigate: (path: string) => void) {
   const lines = text.split('\n');
+
+  const renderTextWithLinks = (chunk: string, keyPrefix: string) =>
+    chunk.split(/(\[[^\]]+\]\(\/[^)\s]+\)|`[^`]+`)/g).map((tok, tIdx) => {
+      if (!tok) return null;
+
+      const mdLink = tok.match(/^\[([^\]]+)\]\((\/[^)\s]+)\)$/);
+      if (mdLink) {
+        const label = mdLink[1];
+        const path = mdLink[2];
+        return (
+          <button
+            key={`${keyPrefix}-md-${tIdx}`}
+            type="button"
+            onClick={() => onNavigate(path)}
+            className="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-full bg-[#DFBF72]/15 border border-[#DFBF72]/35 text-[#F6DE9C] text-[11.5px] font-medium hover:bg-[#DFBF72]/25 active:scale-[0.96] transition align-baseline"
+          >
+            <span>{label}</span>
+            <ArrowRight className="w-2.5 h-2.5 shrink-0" strokeWidth={2} />
+          </button>
+        );
+      }
+
+      if (tok.startsWith('`') && tok.endsWith('`') && tok.length > 2) {
+        const inner = tok.slice(1, -1).trim();
+        if (ROUTE_LINK_REGEX.test(inner)) {
+          return (
+            <button
+              key={`${keyPrefix}-rt-${tIdx}`}
+              type="button"
+              onClick={() => onNavigate(inner)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-full bg-[#DFBF72]/15 border border-[#DFBF72]/35 text-[#F6DE9C] text-[11.5px] font-medium hover:bg-[#DFBF72]/25 active:scale-[0.96] transition align-baseline"
+            >
+              <span>{inner}</span>
+              <ArrowRight className="w-2.5 h-2.5 shrink-0" strokeWidth={2} />
+            </button>
+          );
+        }
+        return (
+          <span
+            key={`${keyPrefix}-cd-${tIdx}`}
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-white/[0.1] border border-white/[0.12] text-[#F5E6C8] text-[11.5px] font-mono align-baseline"
+          >
+            {inner}
+          </span>
+        );
+      }
+
+      return <React.Fragment key={`${keyPrefix}-tx-${tIdx}`}>{tok}</React.Fragment>;
+    });
+
+  const renderInline = (segment: string, lineKey: number) =>
+    segment.split(/(\*\*[^*]+\*\*)/g).map((part, pIdx) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return (
+          <strong key={pIdx} className="font-semibold text-[#FFFDF9]">
+            {renderTextWithLinks(part.slice(2, -2), `l${lineKey}-b${pIdx}`)}
+          </strong>
+        );
+      }
+      return (
+        <React.Fragment key={pIdx}>
+          {renderTextWithLinks(part, `l${lineKey}-t${pIdx}`)}
+        </React.Fragment>
+      );
+    });
+
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2 text-left break-words">
       {lines.map((line, idx) => {
         const trimmed = line.trim();
-        if (!trimmed) return <div key={idx} className="h-1" />;
-
-        const renderInline = (segment: string) =>
-          segment.split(/(\*\*[^*]+\*\*)/g).map((part, pIdx) => {
-            if (part.startsWith('**') && part.endsWith('**')) {
-              return (
-                <strong key={pIdx} className="font-semibold text-[#FFFDF9]">
-                  {part.slice(2, -2)}
-                </strong>
-              );
-            }
-            return <React.Fragment key={pIdx}>{part}</React.Fragment>;
-          });
+        if (!trimmed) return <div key={idx} className="h-0.5" />;
 
         if (/^[-•*]\s+/.test(trimmed)) {
           return (
-            <div key={idx} className="flex items-start gap-2 pl-0.5">
-              <span className="mt-[8px] w-1 h-1 rounded-full bg-[#DFBF72] shrink-0" />
-              <span>{renderInline(trimmed.replace(/^[-•*]\s+/, ''))}</span>
+            <div key={idx} className="flex items-start gap-2.5 pl-0.5 text-left">
+              <span className="mt-[8.5px] w-1.5 h-1.5 rounded-full bg-[#DFBF72] shrink-0" />
+              <span className="flex-1 min-w-0 leading-[1.6]">
+                {renderInline(trimmed.replace(/^[-•*]\s+/, ''), idx)}
+              </span>
             </div>
           );
         }
@@ -131,18 +188,20 @@ function renderFormattedText(text: string) {
         const numMatch = trimmed.match(/^(\d+\.)\s+(.*)$/);
         if (numMatch) {
           return (
-            <div key={idx} className="flex items-start gap-2 pl-0.5">
-              <span className="font-semibold text-[#E5C77B] tabular-nums shrink-0">
+            <div key={idx} className="flex items-start gap-2 pl-0.5 text-left">
+              <span className="font-semibold text-[#E5C77B] tabular-nums shrink-0 leading-[1.6]">
                 {numMatch[1]}
               </span>
-              <span>{renderInline(numMatch[2])}</span>
+              <span className="flex-1 min-w-0 leading-[1.6]">
+                {renderInline(numMatch[2], idx)}
+              </span>
             </div>
           );
         }
 
         return (
-          <p key={idx} className="m-0">
-            {renderInline(line)}
+          <p key={idx} className="m-0 text-left leading-[1.6]">
+            {renderInline(line, idx)}
           </p>
         );
       })}
@@ -184,7 +243,7 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
   const [interimText, setInterimText] = useState('');
   const [liveError, setLiveError] = useState('');
   const [micBlocked, setMicBlocked] = useState(false);
-  const [audioLevel, setAudioLevel] = useState(0); // 0..1 from AnalyserNode
+  const [audioLevel, setAudioLevel] = useState(0);
 
   // Shared Screen Share / Mobile Snap state
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
@@ -443,7 +502,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
       return;
     }
 
-    // Safely query current permission state if supported
     try {
       if (navigator.permissions?.query) {
         const status = await navigator.permissions.query({
@@ -468,7 +526,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
       return;
     }
 
-    // Explicitly call getUserMedia inside the click gesture so browser displays Allow/Block popup
     stopMicAnalyser();
     let stream: MediaStream;
     try {
@@ -491,7 +548,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
 
     micStreamRef.current = stream;
 
-    // Connect stream to lightweight Web Audio AnalyserNode for reactive rings & waveform bars
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioCtx) {
@@ -561,7 +617,6 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
           setLiveError('Voice service network interruption. Tap mic to retry.');
           setLiveState('paused');
         }
-        // Ignore 'no-speech' silently so listening remains calm
       };
 
       rec.onend = () => {
@@ -753,24 +808,27 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
             if (!trimmedLine.startsWith('data:')) continue;
             const rawJson = trimmedLine.slice(5).trim();
             if (!rawJson) continue;
+
+            let evt: {
+              token?: string;
+              suggestedActions?: Array<{ label: string; path: string }>;
+              error?: string;
+            };
             try {
-              const evt = JSON.parse(rawJson) as {
-                token?: string;
-                suggestedActions?: Array<{ label: string; path: string }>;
-                error?: string;
-              };
-              if (evt.error) throw new Error(cleanUserFacingError(evt.error));
-              if (evt.token) {
-                accumulated += evt.token;
-                setMessages((prev) =>
-                  prev.map((m) => (m.id === assistantId ? { ...m, text: accumulated } : m))
-                );
-              }
-              if (evt.suggestedActions && Array.isArray(evt.suggestedActions)) {
-                finalActions = evt.suggestedActions;
-              }
-            } catch (e) {
-              if (e instanceof Error && e.message !== 'Unexpected end of JSON input') throw e;
+              evt = JSON.parse(rawJson);
+            } catch {
+              continue;
+            }
+
+            if (evt.error) throw new Error(cleanUserFacingError(evt.error));
+            if (evt.token) {
+              accumulated += evt.token;
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, text: accumulated } : m))
+              );
+            }
+            if (evt.suggestedActions && Array.isArray(evt.suggestedActions)) {
+              finalActions = evt.suggestedActions;
             }
           }
         }
@@ -794,14 +852,10 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
         }
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
-        const friendly = cleanUserFacingError(
-          err instanceof Error ? err.message : ''
-        );
+        const friendly = cleanUserFacingError(err instanceof Error ? err.message : '');
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === assistantId
-              ? { ...m, text: friendly, retryPrompt: trimmed }
-              : m
+            m.id === assistantId ? { ...m, text: friendly, retryPrompt: trimmed } : m
           )
         );
         if (isVoice) {
@@ -940,872 +994,4 @@ export const SamCapsule = React.memo(function SamCapsule({ hidden = false }: Sam
     if (liveState === 'listening') {
       stopRecognition();
       stopMicAnalyser();
-      setLiveState('paused');
-      return;
-    }
-    void startListeningWithGesture();
-  };
-
-  const handleCopy = useCallback(async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 1500);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const shouldHide = hidden || introActive || workbenchOpen || isFullscreen;
-
-  const bottomOffset = (() => {
-    if (open) return isMobile ? '12px' : '20px';
-    if (isSubmitRoute && isMobile) return '84px';
-    if (isSubmitRoute) return '24px';
-    if (isStudioRoute && isMobile) return '64px';
-    if (isStudioRoute) return '24px';
-    if (footerVisible) return isMobile ? '72px' : '82px';
-    return isMobile ? '16px' : '20px';
-  })();
-  const rightOffset = isSubmitRoute && !isMobile ? '24px' : isMobile ? '16px' : '20px';
-
-  const quickPrompts = studioAuth ? STUDIO_PROMPTS : PUBLIC_PROMPTS;
-  const lastAssistantMsg = [...messages].reverse().find((m) => m.role === 'assistant');
-  const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
-  const hasVisualAttached = Boolean(screenStream || snappedFrame);
-  const orbSize = isMobile ? 50 : 56;
-  const logoOrbState = liveState === 'paused' ? 'idle' : liveState;
-  const langIndex = voiceLang === 'hinglish' ? 0 : voiceLang === 'hi-IN' ? 1 : 2;
-
-  return (
-    <div
-      className="no-print sam-motion"
-      style={{
-        position: 'fixed',
-        bottom: bottomOffset,
-        right: rightOffset,
-        zIndex: 9990,
-        opacity: shouldHide ? 0 : !open && scrollingDown ? 0.78 : 1,
-        transform: shouldHide
-          ? 'scale(0.75)'
-          : !open && scrollingDown
-            ? 'scale(0.95)'
-            : 'scale(1)',
-        pointerEvents: shouldHide ? 'none' : 'auto',
-        transition:
-          'opacity 260ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1), bottom 260ms ease, right 260ms ease',
-      }}
-      aria-hidden={shouldHide}
-    >
-      <input
-        ref={snapInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleSnapImageChange}
-        className="hidden"
-      />
-
-      {!open ? (
-        /* ELEVATED CIRCULAR ORBITAL ORB */
-        <div
-          style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
-          onMouseEnter={() => setHoverTip(true)}
-          onMouseLeave={() => setHoverTip(false)}
-        >
-          {!isMobile && (
-            <span
-              className="sam-motion"
-              style={{
-                position: 'absolute',
-                right: `${orbSize + 12}px`,
-                whiteSpace: 'nowrap',
-                padding: '6px 14px',
-                borderRadius: '9999px',
-                backgroundColor: 'rgba(24, 5, 9, 0.88)',
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
-                color: '#FBF5EC',
-                border: '1px solid rgba(255, 248, 236, 0.14)',
-                boxShadow:
-                  '0 10px 28px rgba(20, 4, 8, 0.38), inset 0 1px 0 rgba(255,255,255,0.12)',
-                fontFamily: "'Cinzel', 'Playfair Display', Georgia, serif",
-                fontSize: '11.5px',
-                fontWeight: 600,
-                letterSpacing: '0.16em',
-                opacity: hoverTip ? 1 : 0,
-                transform: hoverTip ? 'translateX(0)' : 'translateX(8px)',
-                pointerEvents: 'none',
-                transition: 'opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            >
-              SAM
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setHoverTip(false);
-              setOpen(true);
-            }}
-            onFocus={() => setHoverTip(true)}
-            onBlur={() => setHoverTip(false)}
-            aria-label="Open SAM"
-            style={{
-              position: 'relative',
-              width: `${orbSize}px`,
-              height: `${orbSize}px`,
-              borderRadius: '9999px',
-              background:
-                'radial-gradient(circle at 32% 28%, rgba(104, 19, 34, 0.94), rgba(44, 7, 13, 0.96))',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              border: '1px solid rgba(223, 191, 114, 0.48)',
-              boxShadow:
-                '0 14px 36px rgba(24, 4, 8, 0.46), inset 0 1px 0 rgba(255, 248, 236, 0.22)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              padding: 0,
-            }}
-          >
-            <span
-              className="sam-motion"
-              style={{
-                position: 'absolute',
-                inset: '-5px',
-                borderRadius: '9999px',
-                background:
-                  'radial-gradient(circle, rgba(223,191,114,0.28) 0%, rgba(140,36,52,0.16) 52%, transparent 74%)',
-                animation: 'sam-orb-halo 4.2s ease-in-out infinite',
-                pointerEvents: 'none',
-              }}
-            />
-
-            <svg
-              width={orbSize + 8}
-              height={orbSize + 8}
-              viewBox="0 0 64 64"
-              fill="none"
-              className="sam-motion"
-              style={{
-                position: 'absolute',
-                inset: '-4px',
-                pointerEvents: 'none',
-                animation: 'sam-orbit-slow 9s linear infinite',
-              }}
-            >
-              <circle
-                cx="32"
-                cy="32"
-                r="30.5"
-                stroke="#DFBF72"
-                strokeOpacity="0.65"
-                strokeWidth="1.2"
-                strokeDasharray="48 144"
-                strokeLinecap="round"
-              />
-            </svg>
-
-            <SamLogo size={isMobile ? 28 : 32} variant="maroon" />
-
-            <span
-              style={{
-                position: 'absolute',
-                top: '2px',
-                right: '2px',
-                width: '9px',
-                height: '9px',
-                borderRadius: '9999px',
-                backgroundColor: '#DFBF72',
-                border: '1.5px solid #2A080E',
-                boxShadow: '0 0 8px rgba(223,191,114,0.9)',
-              }}
-            />
-          </button>
-        </div>
-      ) : (
-        /* APPLE-GRADE FROSTED GLASS PANEL WITH /sam-chat-bg.png */
-        <div
-          className={`relative flex flex-col rounded-3xl overflow-hidden border border-[#FFF8EC]/[0.14] shadow-[0_28px_72px_rgba(10,2,4,0.66)] transition-all duration-200 max-w-[calc(100vw-20px)] h-[620px] max-h-[85vh] ${
-            expanded ? 'w-[540px]' : 'w-[410px]'
-          }`}
-          style={{
-            background:
-              'linear-gradient(160deg, #2A080E 0%, #190408 55%, #120306 100%)',
-            boxShadow:
-              '0 28px 72px rgba(10, 2, 4, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
-            color: '#FAF4EC',
-          }}
-          role="dialog"
-          aria-label="SAM"
-        >
-          {/* Layer 0: Rose & Gold Orbital Wallpaper */}
-          <img
-            src="/sam-chat-bg.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
-          />
-
-          {/* Layer 1: Calibrated Dark Velvet-Obsidian Glass Scrim */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#1A0509]/52 via-[#170408]/68 to-[#110306]/88 backdrop-blur-[2px]"
-          />
-
-          {/* Layer 2: Subtle Floating Luminous Gold Micro-Particles */}
-          <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
-            {AMBIENT_PARTICLES.map((p, idx) => (
-              <span
-                key={idx}
-                className="sam-motion absolute rounded-full bg-[#E5C77B]"
-                style={{
-                  left: p.left,
-                  top: p.top,
-                  width: `${p.size}px`,
-                  height: `${p.size}px`,
-                  boxShadow: '0 0 8px rgba(229,199,123,0.72)',
-                  animation: `sam-float ${p.dur} ease-in-out ${p.delay} infinite`,
-                }}
-              />
-            ))}
-          </div>
-
-          {/* Frosted Glass Header */}
-          <header
-            className="relative z-10 flex items-center justify-between gap-2 px-4 py-3 bg-[#1A0509]/45 backdrop-blur-2xl border-b border-white/[0.1] shrink-0"
-            style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)' }}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <SamLogo
-                size={26}
-                variant="maroon"
-                state={mode === 'live' ? logoOrbState : loading ? 'thinking' : 'idle'}
-              />
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="text-[15px] font-bold tracking-[0.14em] text-[#FBF5EC] leading-none"
-                  style={{ fontFamily: "'Cinzel', 'Playfair Display', Georgia, serif" }}
-                >
-                  SAM
-                </span>
-                {studioAuth ? (
-                  <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold tracking-wide bg-white/[0.08] text-[#E5C77B] border border-white/[0.12] truncate">
-                    {studioAuth.roleLabel}
-                  </span>
-                ) : (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#DFBF72] shrink-0" />
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1">
-              {/* Apple-Style Sliding Segmented Pill (Chat | Live) */}
-              <div className="relative inline-grid grid-cols-2 p-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] w-[108px]">
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full bg-[#DFBF72] shadow-sm"
-                  style={{
-                    left: '2px',
-                    transform: mode === 'live' ? 'translateX(100%)' : 'translateX(0)',
-                    transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setMode('chat')}
-                  className={`relative z-10 py-1 text-[11px] font-semibold rounded-full transition-colors cursor-pointer ${
-                    mode === 'chat' ? 'text-[#1D0509]' : 'text-[#E5D6CE] hover:text-white'
-                  }`}
-                >
-                  Chat
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('live')}
-                  className={`relative z-10 py-1 text-[11px] font-semibold rounded-full transition-colors cursor-pointer ${
-                    mode === 'live' ? 'text-[#1D0509]' : 'text-[#E5D6CE] hover:text-white'
-                  }`}
-                >
-                  Live
-                </button>
-              </div>
-
-              {messages.length > 0 && mode === 'chat' && (
-                <button
-                  type="button"
-                  onClick={() => setMessages([])}
-                  className="p-1.5 rounded-full text-[#D8C7B8] hover:bg-white/10 active:scale-90 transition cursor-pointer"
-                  title="Clear conversation"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setExpanded((e) => !e)}
-                className="hidden sm:inline-flex p-1.5 rounded-full text-[#D8C7B8] hover:bg-white/10 active:scale-90 transition cursor-pointer"
-                title={expanded ? 'Compact panel' : 'Expand panel'}
-              >
-                {expanded ? (
-                  <Minimize2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="p-1.5 rounded-full text-[#D8C7B8] hover:bg-white/10 active:scale-90 transition cursor-pointer"
-                aria-label="Close SAM"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
-          </header>
-
-          {mode === 'chat' ? (
-            /* ==================== CHAT VIEW ==================== */
-            <>
-              <div
-                ref={listRef}
-                data-lenis-prevent
-                className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-3.5"
-              >
-                {messages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center px-1">
-                    <div
-                      className="p-2 rounded-full"
-                      style={{ boxShadow: '0 0 40px rgba(223,191,114,0.24)' }}
-                    >
-                      <SamLogo size={46} variant="maroon" />
-                    </div>
-                    <h2
-                      className="mt-3.5 text-[22px] font-bold tracking-[0.16em] text-[#FBF5EC]"
-                      style={{ fontFamily: "'Cinzel', 'Playfair Display', Georgia, serif" }}
-                    >
-                      SAM
-                    </h2>
-                    <p className="mt-1.5 text-[12.5px] text-[#D8C7B8] max-w-[270px] leading-[1.55]">
-                      {studioAuth
-                        ? `Ready for ${studioAuth.roleLabel}. Ask anything or switch to Live for voice and screen help.`
-                        : 'Ask in English, Hindi, or Hinglish — or switch to Live for voice and screen help.'}
-                    </p>
-
-                    <div className="mt-5 w-full grid grid-cols-2 gap-2 text-left">
-                      {quickPrompts.map((item) => (
-                        <button
-                          key={item.label}
-                          type="button"
-                          onClick={() => void sendMessage(item.prompt)}
-                          className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] hover:border-[#DFBF72]/50 hover:bg-white/[0.12] active:scale-[0.97] transition text-[12px] font-medium text-[#FAF4EC] leading-snug cursor-pointer"
-                          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)' }}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`group flex flex-col ${
-                        msg.role === 'user' ? 'items-end' : 'items-start'
-                      }`}
-                    >
-                      <div
-                        className={`max-w-[88%] px-4 py-2.5 text-[13px] leading-[1.55] tabular-nums ${
-                          msg.role === 'user'
-                            ? 'bg-gradient-to-br from-[#7A182B]/90 to-[#520D19]/90 border border-[#DFBF72]/25 text-[#FFF8EF] rounded-2xl rounded-br-sm shadow-lg'
-                            : 'bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] text-[#FAF4EC] rounded-2xl rounded-bl-sm'
-                        }`}
-                        style={{
-                          boxShadow:
-                            msg.role === 'assistant'
-                              ? 'inset 0 1px 0 rgba(255,255,255,0.08)'
-                              : undefined,
-                        }}
-                      >
-                        {msg.text ? (
-                          msg.role === 'assistant' ? (
-                            renderFormattedText(msg.text)
-                          ) : (
-                            <span className="whitespace-pre-wrap">{msg.text}</span>
-                          )
-                        ) : (
-                          /* Apple-style calm undulating 3-dot glass capsule */
-                          <div className="flex items-center gap-1.5 py-1 px-0.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#E5C77B] animate-bounce" />
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#E5C77B] animate-bounce"
-                              style={{ animationDelay: '140ms' }}
-                            />
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#E5C77B] animate-bounce"
-                              style={{ animationDelay: '280ms' }}
-                            />
-                          </div>
-                        )}
-
-                        {msg.retryPrompt && (
-                          <div className="mt-2 pt-2 border-t border-white/10">
-                            <button
-                              type="button"
-                              onClick={() => void sendMessage(msg.retryPrompt || '')}
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#DFBF72]/40 text-[11px] font-semibold text-[#F6E3B0] hover:bg-white/15 active:scale-95 transition cursor-pointer"
-                            >
-                              <RefreshCw className="w-3 h-3" strokeWidth={1.75} />
-                              Retry
-                            </button>
-                          </div>
-                        )}
-
-                        {msg.role === 'assistant' &&
-                          msg.suggestedActions &&
-                          msg.suggestedActions.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-white/10">
-                              {msg.suggestedActions.map((act) => (
-                                <button
-                                  key={`${act.path}-${act.label}`}
-                                  type="button"
-                                  onClick={() => {
-                                    if (act.path.startsWith('/')) {
-                                      navigate(act.path);
-                                      setOpen(false);
-                                    }
-                                  }}
-                                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#DFBF72]/15 border border-[#DFBF72]/40 text-[11px] font-semibold text-[#F6E3B0] hover:bg-[#DFBF72]/25 active:scale-95 transition cursor-pointer"
-                                >
-                                  {act.label}
-                                  <ArrowRight className="w-3 h-3" strokeWidth={1.75} />
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                      </div>
-
-                      {msg.role === 'assistant' &&
-                        msg.text &&
-                        !msg.isOfflineNotice &&
-                        !msg.retryPrompt && (
-                          <button
-                            type="button"
-                            onClick={() => void handleCopy(msg.id, msg.text)}
-                            className="mt-1 ml-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#D8C7B8]/70 hover:text-[#F6E3B0] transition cursor-pointer"
-                          >
-                            {copiedId === msg.id ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-300" strokeWidth={1.75} /> Copied
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3" strokeWidth={1.75} /> Copy
-                              </>
-                            )}
-                          </button>
-                        )}
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Apple-Style Floating Frosted Composer Capsule */}
-              <div className="relative z-10 p-3 shrink-0 space-y-2">
-                {hasVisualAttached && (
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl bg-[#1A060B]/75 backdrop-blur-2xl border border-white/[0.14] text-[11px] text-[#FAF4EC]">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {snappedPreviewUrl ? (
-                        <img
-                          src={snappedPreviewUrl}
-                          alt="Attached"
-                          className="w-7 h-7 rounded-lg object-cover border border-[#DFBF72]/40"
-                        />
-                      ) : (
-                        <Monitor className="w-4 h-4 text-[#DFBF72] shrink-0" strokeWidth={1.75} />
-                      )}
-                      <span className="truncate font-medium">
-                        {screenStream ? 'Live screen attached' : 'Image attached'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopScreenShare();
-                        setSnappedFrame(null);
-                        setSnappedPreviewUrl(null);
-                      }}
-                      className="text-[11px] font-semibold text-[#E5C77B] hover:text-white cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                )}
-
-                <div
-                  className="flex items-end gap-1.5 px-3 py-2 rounded-[28px] bg-[#1A060B]/72 backdrop-blur-2xl border border-white/[0.14] focus-within:border-[#DFBF72]/65 transition"
-                  style={{
-                    boxShadow:
-                      '0 10px 28px rgba(10,2,4,0.42), inset 0 1px 0 rgba(255,255,255,0.12)',
-                  }}
-                >
-                  <textarea
-                    ref={textareaRef}
-                    rows={1}
-                    value={input}
-                    onChange={(e) => {
-                      setInput(e.target.value);
-                      e.target.style.height = 'auto';
-                      e.target.style.height = `${Math.min(96, e.target.scrollHeight)}px`;
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        void sendMessage(input);
-                      }
-                    }}
-                    placeholder="Message SAM..."
-                    className="flex-1 resize-none bg-transparent text-[13px] text-[#FAF4EC] placeholder:text-[#D8C7B8]/60 focus:outline-none py-1.5 px-1.5 max-h-24"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (displayMediaSupported) void handleToggleScreenShare();
-                      else snapInputRef.current?.click();
-                    }}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition cursor-pointer ${
-                      hasVisualAttached
-                        ? 'bg-[#DFBF72]/25 text-[#F6E3B0]'
-                        : 'text-[#D8C7B8] hover:bg-white/10 hover:text-white'
-                    }`}
-                    title={displayMediaSupported ? 'Share Screen' : 'Attach Photo'}
-                  >
-                    {displayMediaSupported ? (
-                      <Monitor className="w-4 h-4" strokeWidth={1.75} />
-                    ) : (
-                      <Camera className="w-4 h-4" strokeWidth={1.75} />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('live');
-                      void startListeningWithGesture();
-                    }}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#D8C7B8] hover:bg-white/10 hover:text-white active:scale-90 transition cursor-pointer"
-                    title="Start Live Voice"
-                  >
-                    <Mic className="w-4 h-4" strokeWidth={1.75} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void sendMessage(input)}
-                    disabled={loading || !input.trim()}
-                    className="w-8 h-8 rounded-full bg-[#DFBF72] text-[#1D0509] flex items-center justify-center hover:bg-[#EBD18E] active:scale-92 disabled:opacity-30 shrink-0 cursor-pointer transition"
-                    aria-label="Send message"
-                  >
-                    <Send className="w-3.5 h-3.5" strokeWidth={2} />
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : (
-            /* ==================== INTEGRATED LIVE STAGE ==================== */
-            <div className="relative z-10 flex-1 flex flex-col justify-between p-4 min-h-0">
-              {/* Top Sliding Language Switcher + Live Status Pill */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="relative inline-grid grid-cols-3 p-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] w-[198px]">
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0.5 bottom-0.5 w-[calc(33.333%-2px)] rounded-full bg-[#DFBF72]"
-                    style={{
-                      left: '2px',
-                      transform: `translateX(${langIndex * 100}%)`,
-                      transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    }}
-                  />
-                  {(
-                    [
-                      ['hinglish', 'Hinglish'],
-                      ['hi-IN', 'Hindi'],
-                      ['en-IN', 'English'],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setVoiceLang(val)}
-                      className={`relative z-10 py-1 text-[10.5px] font-semibold rounded-full transition-colors cursor-pointer ${
-                        voiceLang === val ? 'text-[#1D0509]' : 'text-[#E5D6CE] hover:text-white'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] text-[10.5px] font-semibold tracking-wide text-[#F6E3B0]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#DFBF72] animate-pulse" />
-                  {liveState === 'listening'
-                    ? 'Listening'
-                    : liveState === 'thinking'
-                      ? 'Thinking'
-                      : liveState === 'speaking'
-                        ? 'Speaking'
-                        : 'Ready'}
-                </span>
-              </div>
-
-              {/* Active Screen Share Mini-Preview */}
-              {hasVisualAttached && (
-                <div className="mt-3 relative rounded-2xl overflow-hidden border border-[#DFBF72]/40 bg-black/50 backdrop-blur-md">
-                  <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600/90 text-white text-[9.5px] font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                    LIVE SCREEN
-                  </span>
-                  {screenStream ? (
-                    <video ref={videoRef} muted playsInline className="w-full h-24 object-cover" />
-                  ) : snappedPreviewUrl ? (
-                    <img
-                      src={snappedPreviewUrl}
-                      alt="Snapped frame"
-                      className="w-full h-24 object-cover"
-                    />
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      stopScreenShare();
-                      setSnappedFrame(null);
-                      setSnappedPreviewUrl(null);
-                    }}
-                    className="absolute top-2 right-2 px-2.5 py-0.5 rounded-full bg-black/75 text-[#F6E3B0] text-[10px] font-semibold border border-[#DFBF72]/40 cursor-pointer"
-                  >
-                    Stop
-                  </button>
-                </div>
-              )}
-
-              {/* Reactive Orbital Visualizer + Audio Waveform driven by AnalyserNode */}
-              <div className="flex-1 flex flex-col items-center justify-center py-2 min-h-0">
-                <button
-                  type="button"
-                  onClick={handleLiveOrbPress}
-                  className="relative flex items-center justify-center w-44 h-44 rounded-full cursor-pointer focus:outline-none"
-                  aria-label="Start listening, pause, or interrupt SAM"
-                >
-                  <svg
-                    width="176"
-                    height="176"
-                    viewBox="0 0 176 176"
-                    fill="none"
-                    className="sam-motion absolute inset-0 pointer-events-none"
-                    style={{
-                      animation: `sam-orbit-slow ${liveState === 'thinking' ? '4s' : '11s'} linear infinite`,
-                      transform: `scale(${1 + audioLevel * 0.1})`,
-                    }}
-                  >
-                    <circle
-                      cx="88"
-                      cy="88"
-                      r="82"
-                      stroke="#DFBF72"
-                      strokeOpacity="0.52"
-                      strokeWidth="1.2"
-                      strokeDasharray="110 150 60 190"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-
-                  <svg
-                    width="148"
-                    height="148"
-                    viewBox="0 0 148 148"
-                    fill="none"
-                    className="sam-motion absolute pointer-events-none"
-                    style={{
-                      animation: `sam-orbit-rev ${liveState === 'speaking' ? '5s' : '14s'} linear infinite`,
-                    }}
-                  >
-                    <circle
-                      cx="74"
-                      cy="74"
-                      r="68"
-                      stroke="#D98B98"
-                      strokeOpacity="0.45"
-                      strokeWidth="1"
-                      strokeDasharray="70 120 40 190"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-
-                  <span
-                    className="absolute w-24 h-24 rounded-full bg-[#360A12]/90 backdrop-blur-md border border-[#DFBF72]/55 transition-transform duration-100"
-                    style={{
-                      transform: `scale(${1 + audioLevel * 0.18})`,
-                      boxShadow:
-                        liveState === 'speaking' || liveState === 'listening'
-                          ? `0 0 ${32 + Math.round(audioLevel * 36)}px rgba(223,191,114,${0.25 + audioLevel * 0.35})`
-                          : '0 0 28px rgba(223,191,114,0.18)',
-                    }}
-                  />
-
-                  <SamLogo size={60} variant="maroon" state={logoOrbState} />
-                </button>
-
-                {/* Waveform Bars driven directly by Web Audio AnalyserNode */}
-                <div className="mt-2 flex items-center justify-center gap-1.5 h-8" aria-hidden="true">
-                  {WAVEFORM_BASE.map((base, idx) => {
-                    const liveAmp =
-                      liveState === 'listening'
-                        ? Math.max(0.24, Math.min(1, base * 0.35 + audioLevel * (0.75 + (idx % 3) * 0.18)))
-                        : liveState === 'speaking'
-                          ? base
-                          : 0.22;
-                    return (
-                      <span
-                        key={idx}
-                        className="sam-motion w-1 rounded-full bg-gradient-to-t from-[#B78B36] to-[#F4D993] transition-transform duration-75"
-                        style={{
-                          height: '24px',
-                          transformOrigin: 'center',
-                          opacity:
-                            liveState === 'speaking' || liveState === 'listening'
-                              ? 0.95
-                              : liveState === 'thinking'
-                                ? 0.55
-                                : 0.28,
-                          transform:
-                            liveState === 'speaking' ? undefined : `scaleY(${liveAmp.toFixed(2)})`,
-                          animation:
-                            liveState === 'speaking'
-                              ? `sam-wave 0.65s ease-in-out ${idx * 0.07}s infinite`
-                              : 'none',
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-
-                {/* Inline Caption & Mic Recovery Card */}
-                <div
-                  className="mt-3 w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/[0.12] text-center space-y-2"
-                  style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)' }}
-                >
-                  {liveError ? (
-                    <>
-                      <p className="text-[11.5px] text-rose-200 leading-snug m-0">{liveError}</p>
-                      {micBlocked && (
-                        <button
-                          type="button"
-                          onClick={() => void startListeningWithGesture()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DFBF72] text-[#1D0509] text-[11px] font-bold active:scale-95 transition cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" strokeWidth={2} />
-                          Retry Mic
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-[12px] text-[#FAF4EC] leading-relaxed line-clamp-3 m-0">
-                      {interimText
-                        ? `“${interimText}”`
-                        : liveState === 'speaking' && lastAssistantMsg?.text
-                          ? lastAssistantMsg.text
-                          : lastUserMsg?.text
-                            ? `You: ${lastUserMsg.text}`
-                            : 'Tap the Mic button or orb to speak naturally.'}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Floating Circular Glass Bottom Dock */}
-              <div className="flex items-center justify-center gap-3 pb-1">
-                <button
-                  type="button"
-                  onClick={handleLiveOrbPress}
-                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-xl active:scale-92 transition cursor-pointer ${
-                    liveState === 'listening'
-                      ? 'bg-[#DFBF72] text-[#1D0509] border-[#F6E4B4] shadow-[0_0_24px_rgba(223,191,114,0.45)]'
-                      : 'bg-white/10 text-[#FFFDF9] border-[#DFBF72]/45 hover:bg-white/15'
-                  }`}
-                  title={liveState === 'listening' ? 'Pause Mic' : 'Start Mic / Interrupt'}
-                >
-                  {liveState === 'speaking' || liveState === 'thinking' ? (
-                    <MicOff className="w-5 h-5" strokeWidth={1.75} />
-                  ) : (
-                    <Mic className="w-5 h-5" strokeWidth={1.75} />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (displayMediaSupported) void handleToggleScreenShare();
-                    else snapInputRef.current?.click();
-                  }}
-                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-xl active:scale-92 transition cursor-pointer ${
-                    hasVisualAttached
-                      ? 'bg-[#DFBF72]/25 text-[#F6E4B4] border-[#DFBF72]'
-                      : 'bg-white/10 text-[#FFFDF9] border-white/20 hover:bg-white/15'
-                  }`}
-                  title={displayMediaSupported ? 'Share Screen' : 'Snap Photo'}
-                >
-                  {screenStream ? (
-                    <MonitorOff className="w-5 h-5" strokeWidth={1.75} />
-                  ) : displayMediaSupported ? (
-                    <Monitor className="w-5 h-5" strokeWidth={1.75} />
-                  ) : (
-                    <Camera className="w-5 h-5" strokeWidth={1.75} />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setMuted((m) => {
-                      if (!m) stopSpeechOutput();
-                      return !m;
-                    })
-                  }
-                  className={`w-12 h-12 rounded-full flex items-center justify-center border backdrop-blur-xl active:scale-92 transition cursor-pointer ${
-                    muted
-                      ? 'bg-rose-900/50 text-rose-200 border-rose-400/50'
-                      : 'bg-white/10 text-[#FFFDF9] border-white/20 hover:bg-white/15'
-                  }`}
-                  title={muted ? 'Unmute Voice' : 'Mute Voice'}
-                >
-                  {muted ? (
-                    <VolumeX className="w-5 h-5" strokeWidth={1.75} />
-                  ) : (
-                    <Volume2 className="w-5 h-5" strokeWidth={1.75} />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMode('chat')}
-                  className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-xl text-[#FFFDF9] border border-white/20 hover:bg-white/15 active:scale-92 transition cursor-pointer"
-                  title="Back to Chat"
-                >
-                  <MessageSquare className="w-5 h-5" strokeWidth={1.75} />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-});
-
-export default SamCapsule;
+      setLive
