@@ -1,6 +1,11 @@
-import React, { lazy, Suspense, useEffect, useState, useRef } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from './lib/supabase';
+import {
+  DEFAULT_MAINTENANCE_SETTINGS,
+  parseMaintenanceSettings,
+  type MaintenanceSettings,
+} from './lib/maintenance';
 import './App.css';
 import Navbar from './components/home/Navbar';
 import HeroSection from './components/home/HeroSection';
@@ -10,6 +15,7 @@ import Footer from './components/home/Footer';
 import ScrollInkThread from './components/home/ScrollInkThread';
 import EditorialAtmosphere, { EditorialHairline } from './components/EditorialAtmosphere';
 import SeasonalAmbience from './components/SeasonalAmbience';
+import MaintenanceScreen from './components/MaintenanceScreen';
 import NotFoundPage from './components/NotFoundPage';
 import useSmoothScroll, { lockSmoothScroll, unlockSmoothScroll } from './hooks/useSmoothScroll';
 import useSeasonalAmbiencePreference from './hooks/useSeasonalAmbiencePreference';
@@ -34,11 +40,78 @@ const VerifyCertificatePage = lazy(() => import('./components/VerifyCertificateP
 export default function App() {
   const lenis = useSmoothScroll();
   const location = useLocation();
+  const [maintenance, setMaintenance] = useState<MaintenanceSettings>(
+    DEFAULT_MAINTENANCE_SETTINGS
+  );
+  const isMaintenanceBypass =
+    location.pathname === '/review' ||
+    location.pathname.startsWith('/review/') ||
+    location.pathname === '/studio' ||
+    location.pathname.startsWith('/studio/') ||
+    location.pathname.startsWith('/verify/');
+  const showMaintenance = maintenance.maintenance_mode && !isMaintenanceBypass;
   const excludeAtmosphere =
+    showMaintenance ||
     location.pathname.startsWith('/review') ||
     location.pathname.startsWith('/studio') ||
     location.pathname.startsWith('/submit') ||
     location.pathname.startsWith('/track');
+
+  const fetchMaintenanceSettings = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('portal_settings')
+        .select('maintenance_mode, maintenance_title, maintenance_message, maintenance_eta')
+        .eq('id', 'sanrachna_2026')
+        .order('id', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (error || !data) {
+        setMaintenance(DEFAULT_MAINTENANCE_SETTINGS);
+        return;
+      }
+      setMaintenance(parseMaintenanceSettings(data));
+    } catch {
+      setMaintenance(DEFAULT_MAINTENANCE_SETTINGS);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const sync = async () => {
+      if (!active) return;
+      await fetchMaintenanceSettings();
+    };
+    void sync();
+
+    const channel = supabase
+      .channel('public-maintenance-setting')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'portal_settings',
+          filter: 'id=eq.sanrachna_2026',
+        },
+        (payload) => {
+          if (!active) return;
+          setMaintenance(parseMaintenanceSettings(payload.new));
+        }
+      )
+      .subscribe();
+
+    const handleWindowFocus = () => {
+      if (active) void fetchMaintenanceSettings();
+    };
+    window.addEventListener('focus', handleWindowFocus);
+
+    return () => {
+      active = false;
+      window.removeEventListener('focus', handleWindowFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [fetchMaintenanceSettings]);
 
   useEffect(() => {
     const prefetchRoutes = () => {
@@ -60,6 +133,15 @@ export default function App() {
       if (fallbackTimerId !== null) window.clearTimeout(fallbackTimerId);
     };
   }, []);
+
+  if (showMaintenance) {
+    return (
+      <MaintenanceScreen
+        settings={maintenance}
+        onRetry={fetchMaintenanceSettings}
+      />
+    );
+  }
 
   return (
     <>

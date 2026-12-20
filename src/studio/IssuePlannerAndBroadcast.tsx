@@ -51,6 +51,18 @@ interface IssuePlannerAndBroadcastProps {
   publicCertificatesEnabled: boolean;
   publicCertificatesSaving: boolean;
   onTogglePublicCertificates: (enabled: boolean) => void | Promise<void>;
+  maintenanceMode: boolean;
+  maintenanceTitle: string;
+  maintenanceMessage: string;
+  maintenanceEta: string;
+  maintenanceSaving: boolean;
+  maintenanceColumnsReady: boolean;
+  onToggleMaintenanceMode: (enabled: boolean) => Promise<{ ok: boolean; error?: string }>;
+  onSaveMaintenanceCopy: (payload: {
+    maintenance_title: string;
+    maintenance_message: string;
+    maintenance_eta: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export default function IssuePlannerAndBroadcast({
@@ -82,6 +94,14 @@ export default function IssuePlannerAndBroadcast({
   publicCertificatesEnabled,
   publicCertificatesSaving,
   onTogglePublicCertificates,
+  maintenanceMode,
+  maintenanceTitle,
+  maintenanceMessage,
+  maintenanceEta,
+  maintenanceSaving,
+  maintenanceColumnsReady,
+  onToggleMaintenanceMode,
+  onSaveMaintenanceCopy,
 }: IssuePlannerAndBroadcastProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -98,6 +118,12 @@ export default function IssuePlannerAndBroadcast({
   const [scheduleClosedNote, setScheduleClosedNote] = useState(submissionClosedNote);
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [scheduleNow, setScheduleNow] = useState(Date.now());
+  const [maintTitleDraft, setMaintTitleDraft] = useState(maintenanceTitle);
+  const [maintMessageDraft, setMaintMessageDraft] = useState(maintenanceMessage);
+  const [maintEtaDraft, setMaintEtaDraft] = useState(maintenanceEta);
+  const [confirmingMaintOn, setConfirmingMaintOn] = useState(false);
+  const [maintMsg, setMaintMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [savingMaintCopy, setSavingMaintCopy] = useState(false);
   const [roleMembers, setRoleMembers] = useState<EditorialRoleRow[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
   const [roleName, setRoleName] = useState('');
@@ -122,6 +148,18 @@ export default function IssuePlannerAndBroadcast({
   useEffect(() => {
     setScheduleClosedNote(submissionClosedNote);
   }, [submissionClosedNote]);
+
+  useEffect(() => {
+    setMaintTitleDraft(maintenanceTitle);
+  }, [maintenanceTitle]);
+
+  useEffect(() => {
+    setMaintMessageDraft(maintenanceMessage);
+  }, [maintenanceMessage]);
+
+  useEffect(() => {
+    setMaintEtaDraft(maintenanceEta);
+  }, [maintenanceEta]);
 
   useEffect(() => {
     if (!submissionDeadline) {
@@ -862,6 +900,226 @@ export default function IssuePlannerAndBroadcast({
           )}
         </div>
       </div>
+
+      {canManageControls && (
+        <div
+          className="sx2-panel"
+          style={{
+            maxWidth: '980px',
+            marginTop: '20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+            borderColor: maintenanceMode ? 'rgba(139, 30, 36, 0.45)' : undefined,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: '220px', flex: '1 1 420px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="sx2-kicker">SITE AVAILABILITY</span>
+                <span
+                  style={{
+                    fontSize: '9.5px',
+                    fontWeight: 800,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    padding: '3px 9px',
+                    borderRadius: '999px',
+                    color: maintenanceMode ? '#991B1B' : '#15803D',
+                    border: `1px solid ${maintenanceMode ? 'rgba(153,27,27,0.4)' : 'rgba(21,128,61,0.35)'}`,
+                    background: maintenanceMode ? 'rgba(153,27,27,0.09)' : 'rgba(21,128,61,0.08)',
+                  }}
+                >
+                  {maintenanceMode ? 'MAINTENANCE ON' : 'LIVE'}
+                </span>
+              </div>
+              <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px', margin: '5px 0 4px' }}>
+                Maintenance Mode
+              </h2>
+              <p className="sx2-muted" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.55 }}>
+                Temporarily show a branded maintenance notice on public pages (<code>/</code>, <code>/submit</code>, <code>/track</code>). Editorial Studio (<code>/review</code>) and Certificate Verification (<code>/verify/:refId</code>) always remain accessible.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={maintenanceMode}
+              aria-label="Toggle Maintenance Mode"
+              disabled={maintenanceSaving}
+              onClick={async () => {
+                if (!maintenanceMode) {
+                  setConfirmingMaintOn(true);
+                  return;
+                }
+                setConfirmingMaintOn(false);
+                const result = await onToggleMaintenanceMode(false);
+                setMaintMsg(
+                  result.ok
+                    ? { type: 'ok', text: '✓ Site is now LIVE.' }
+                    : { type: 'err', text: result.error || 'Unable to update maintenance mode.' }
+                );
+                setTimeout(() => setMaintMsg(null), 4000);
+              }}
+              style={{
+                width: '54px',
+                height: '30px',
+                flexShrink: 0,
+                borderRadius: '999px',
+                border: `1px solid ${maintenanceMode ? 'rgba(153,27,27,0.5)' : 'var(--sx-border)'}`,
+                background: maintenanceMode ? '#8B1E24' : 'var(--sx-muted)',
+                position: 'relative',
+                cursor: maintenanceSaving ? 'wait' : 'pointer',
+                padding: 0,
+                transition: 'background 180ms ease, border-color 180ms ease',
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  width: '22px',
+                  height: '22px',
+                  top: '3px',
+                  left: maintenanceMode ? '27px' : '3px',
+                  borderRadius: '50%',
+                  background: '#fff',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+                  transition: 'left 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              />
+            </button>
+          </div>
+
+          {!maintenanceColumnsReady && (
+            <div
+              style={{
+                padding: '10px 13px',
+                borderRadius: '10px',
+                border: '1px solid rgba(182, 134, 33, 0.45)',
+                background: 'rgba(212, 175, 55, 0.1)',
+                fontSize: '12px',
+                lineHeight: 1.5,
+                color: 'var(--sx-text)',
+              }}
+            >
+              <strong>Setup note:</strong> Maintenance columns were not detected in <code>portal_settings</code> yet. Run the Phase C SQL migration in Supabase SQL Editor to enable saving and toggling.
+            </div>
+          )}
+
+          {confirmingMaintOn && !maintenanceMode && (
+            <div
+              role="alertdialog"
+              aria-label="Confirm enabling Maintenance Mode"
+              style={{
+                padding: '14px 16px',
+                borderRadius: '12px',
+                border: '1px solid rgba(153, 27, 27, 0.4)',
+                background: 'rgba(139, 30, 36, 0.08)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div style={{ fontSize: '13px', lineHeight: 1.55 }}>
+                <strong style={{ color: '#991B1B' }}>Enable Maintenance Mode?</strong>{' '}
+                Public visitors on <code>/</code>, <code>/submit</code>, and <code>/track</code> will immediately see the maintenance screen. You will NOT be locked out — <code>/review</code> and <code>/verify/:refId</code> always stay online.
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="sx2-btn-maroon"
+                  disabled={maintenanceSaving}
+                  onClick={async () => {
+                    const result = await onToggleMaintenanceMode(true);
+                    setConfirmingMaintOn(false);
+                    setMaintMsg(
+                      result.ok
+                        ? { type: 'ok', text: '✓ Maintenance Mode enabled. Studio & /verify stay online.' }
+                        : { type: 'err', text: result.error || 'Unable to enable maintenance mode.' }
+                    );
+                    setTimeout(() => setMaintMsg(null), 4200);
+                  }}
+                >
+                  {maintenanceSaving ? 'Enabling...' : 'Confirm & Enable'}
+                </button>
+                <button
+                  type="button"
+                  className="sx2-btn-ghost"
+                  disabled={maintenanceSaving}
+                  onClick={() => setConfirmingMaintOn(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              MAINTENANCE TITLE
+              <input
+                type="text"
+                className="sx2-input"
+                value={maintTitleDraft}
+                onChange={(event) => setMaintTitleDraft(event.target.value)}
+                placeholder="We’ll Be Right Back"
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+              OPTIONAL ETA
+              <input
+                type="text"
+                className="sx2-input"
+                value={maintEtaDraft}
+                onChange={(event) => setMaintEtaDraft(event.target.value)}
+                placeholder="e.g. Back online by 8:00 PM IST"
+              />
+            </label>
+          </div>
+
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
+            MAINTENANCE MESSAGE
+            <textarea
+              className="sx2-input"
+              rows={3}
+              style={{ resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }}
+              value={maintMessageDraft}
+              onChange={(event) => setMaintMessageDraft(event.target.value)}
+              placeholder="We are currently performing scheduled updates to bring you a better संRACHNA experience. Please check back shortly."
+            />
+          </label>
+
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="sx2-btn-maroon"
+              disabled={savingMaintCopy || maintenanceSaving}
+              onClick={async () => {
+                setSavingMaintCopy(true);
+                const result = await onSaveMaintenanceCopy({
+                  maintenance_title: maintTitleDraft,
+                  maintenance_message: maintMessageDraft,
+                  maintenance_eta: maintEtaDraft,
+                });
+                setSavingMaintCopy(false);
+                setMaintMsg(
+                  result.ok
+                    ? { type: 'ok', text: '✓ Maintenance notice saved.' }
+                    : { type: 'err', text: result.error || 'Unable to save maintenance notice.' }
+                );
+                setTimeout(() => setMaintMsg(null), 3600);
+              }}
+            >
+              {savingMaintCopy ? 'Saving...' : 'Save Maintenance Notice'}
+            </button>
+            {maintMsg && (
+              <span style={{ fontSize: '12.5px', fontWeight: 700, color: maintMsg.type === 'ok' ? '#15803D' : '#B91C1C' }}>
+                {maintMsg.text}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {canManageControls && (
         <div

@@ -37,6 +37,7 @@ export default function CommandPalette({
       { id: 'tab-sub', label: 'Go to Manuscripts', tag: 'Navigation', run: () => onSwitchTab('submissions') },
       { id: 'tab-toc', label: 'Go to Issue Planner (TOC)', tag: 'Navigation', run: () => onSwitchTab('toc') },
       { id: 'tab-ann', label: 'Go to Marquee & Notice Board', tag: 'Navigation', run: () => onSwitchTab('announcements') },
+      { id: 'tab-wait', label: 'Go to Edition Waitlist', tag: 'Navigation', run: () => onSwitchTab('waitlist') },
       { id: 'tab-ana', label: 'Go to Issue Insights & Analytics', tag: 'Navigation', run: () => onSwitchTab('analytics') },
       { id: 'theme', label: 'Switch Parchment / Espresso Theme', tag: 'Appearance', run: onToggleTheme },
       { id: 'dir', label: 'Print Full Submission Directory', tag: 'Export', run: () => onOpenPrint('shortlist') },

@@ -139,12 +139,84 @@ async function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+async function waitForTwoFrames(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
+function hasZeroBackgroundSize(backgroundSize: string): boolean {
+  if (!backgroundSize || backgroundSize === 'auto' || backgroundSize === 'cover' || backgroundSize === 'contain') {
+    return false;
+  }
+  return backgroundSize
+    .split(',')
+    .some((layer) =>
+      layer
+        .trim()
+        .split(/\s+/)
+        .some((token) => /^0+(?:\.0+)?(?:px|%|em|rem|vw|vh|mm|cm|pt)?$/i.test(token))
+    );
+}
+
+function hasExplicitSvgDimensions(uri: string): boolean {
+  let decoded = uri;
+  try {
+    decoded = decodeURIComponent(uri);
+  } catch {
+    // Keep raw string if URI decoding fails.
+  }
+  const openTag = decoded.match(/<svg\b[^>]*>/i)?.[0] ?? '';
+  if (!openTag) return false;
+  const hasPositiveWidth = /\swidth\s*=\s*["']?[1-9]\d*(?:\.\d+)?(?:px)?["']?(?=[\s/>])/i.test(openTag);
+  const hasPositiveHeight = /\sheight\s*=\s*["']?[1-9]\d*(?:\.\d+)?(?:px)?["']?(?=[\s/>])/i.test(openTag);
+  return hasPositiveWidth && hasPositiveHeight;
+}
+
+function isFragileBackgroundImage(backgroundImage: string): boolean {
+  if (!backgroundImage || backgroundImage === 'none') return false;
+  const lower = backgroundImage.toLowerCase();
+  if (
+    lower.includes('repeating-linear-gradient') ||
+    lower.includes('repeating-radial-gradient') ||
+    lower.includes('repeating-conic-gradient')
+  ) {
+    return true;
+  }
+  if (lower.includes('data:image/svg+xml') && !hasExplicitSvgDimensions(backgroundImage)) {
+    return true;
+  }
+  return false;
+}
+
+function hideBrokenImage(image: HTMLImageElement): void {
+  image.dataset.brokenCertImg = 'true';
+  image.style.display = 'none';
+  image.style.visibility = 'hidden';
+  image.removeAttribute('crossorigin');
+  image.removeAttribute('src');
+}
+
 async function embedImageAsDataUrl(image: HTMLImageElement): Promise<void> {
-  if (!image.src) {
-    image.src = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E';
+  if (!image.getAttribute('src') || !image.src) {
+    hideBrokenImage(image);
     return;
   }
-  if (image.src.startsWith('data:')) return;
+  if (image.src.startsWith('data:')) {
+    if (
+      image.src.toLowerCase().startsWith('data:image/svg+xml') &&
+      !hasExplicitSvgDimensions(image.src)
+    ) {
+      hideBrokenImage(image);
+      return;
+    }
+    if (image.complete && (image.naturalWidth === 0 || image.naturalHeight === 0)) {
+      hideBrokenImage(image);
+    }
+    return;
+  }
 
   image.crossOrigin = 'anonymous';
   try {
@@ -153,10 +225,24 @@ async function embedImageAsDataUrl(image: HTMLImageElement): Promise<void> {
       credentials: 'omit',
     });
     if (!response.ok) throw new Error(`Image request failed (${response.status}).`);
-    image.src = await blobToDataUrl(await response.blob());
+    const dataUrl = await blobToDataUrl(await response.blob());
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      image.addEventListener('load', done, { once: true });
+      image.addEventListener('error', done, { once: true });
+      image.src = dataUrl;
+      window.setTimeout(done, 2500);
+    });
+    if (!image.complete || image.naturalWidth === 0 || image.naturalHeight === 0) {
+      hideBrokenImage(image);
+    }
   } catch {
-    image.removeAttribute('crossorigin');
-    image.src = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E';
+    hideBrokenImage(image);
   }
 }
 
@@ -362,7 +448,7 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
 
   const host = document.createElement('div');
   host.style.cssText =
-    'position:fixed;left:-9999px;top:0;width:1122px;height:793px;overflow:hidden;pointer-events:none;';
+    'position:fixed;left:-10000px;top:0;width:1122px;height:793px;overflow:hidden;pointer-events:none;';
   document.body.appendChild(host);
 
   const root = createRoot(host);
@@ -389,27 +475,55 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
     await waitForExportAssets(stage);
 
     const images = Array.from(stage.querySelectorAll<HTMLImageElement>('img'));
-    await Promise.all(images.map((image) => {
-      image.crossOrigin = 'anonymous';
-      return embedImageAsDataUrl(image);
-    }));
+    await Promise.all(images.map((image) => embedImageAsDataUrl(image)));
+
+    // Verify all remaining images have non-zero intrinsic dimensions; hide any broken ones.
+    for (const image of Array.from(stage.querySelectorAll<HTMLImageElement>('img'))) {
+      if (image.dataset.brokenCertImg === 'true') continue;
+      if (!image.complete || image.naturalWidth === 0 || image.naturalHeight === 0) {
+        hideBrokenImage(image);
+      }
+    }
+
+    // Ensure layout & fonts are fully painted before html2canvas measures elements.
+    await waitForTwoFrames();
 
     try {
       return await html2canvas(stage, {
         scale: 2,
         width: 1122,
         height: 793,
+        windowWidth: 1122,
+        windowHeight: 793,
         backgroundColor: '#FFFDF7',
         useCORS: true,
         allowTaint: false,
         logging: false,
         imageTimeout: 15000,
         onclone: (clonedDocument) => {
-          clonedDocument.querySelectorAll('img').forEach((image) => {
-            image.crossOrigin = 'anonymous';
-          });
           const captureOverrides = clonedDocument.createElement('style');
           captureOverrides.textContent = `
+            .lux-stage {
+              width: 1122px !important;
+              height: 793px !important;
+              max-width: 1122px !important;
+              margin: 0 !important;
+              border-radius: 0 !important;
+              overflow: hidden !important;
+            }
+            .lux-sheet {
+              width: 1122px !important;
+              height: 793px !important;
+              background-color: #FAF5EB !important;
+            }
+            /* Prevent 0x0 createPattern crashes from SVG noise data-URIs & repeating gradients */
+            .lux-grain,
+            .lux-qr-texture,
+            .sx2-paper-grain {
+              background: none !important;
+              background-image: none !important;
+            }
+            /* Preserve solid maroon text fix (no gradient-text boxes in html2canvas) */
             .lux-college,
             .lux-title,
             .lux-name {
@@ -423,6 +537,36 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
             .lux-name {
               color: #6B1220 !important;
             }
+            /* Ensure gradient decorative dividers never collapse to 0px */
+            .lux-ribbon-line {
+              width: 72px !important;
+              min-width: 48px !important;
+              height: 1px !important;
+              min-height: 1px !important;
+            }
+            .lux-sub-bar {
+              width: 64px !important;
+              min-width: 64px !important;
+              height: 2px !important;
+              min-height: 2px !important;
+            }
+            .lux-nf-line {
+              width: 120px !important;
+              min-width: 120px !important;
+              height: 2px !important;
+              min-height: 2px !important;
+            }
+            .lux-spine-vline {
+              width: 1px !important;
+              min-width: 1px !important;
+              height: 44px !important;
+              min-height: 44px !important;
+            }
+            .lux-meta-bar {
+              width: 3px !important;
+              min-width: 3px !important;
+              min-height: 28px !important;
+            }
             .lux-canvas {
               padding-bottom: 18px !important;
             }
@@ -432,6 +576,54 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
             }
           `;
           clonedDocument.head.appendChild(captureOverrides);
+
+          const clonedView = clonedDocument.defaultView;
+          const clonedRoot = clonedDocument.querySelector<HTMLElement>('.lux-stage') || clonedDocument.body;
+          const allElements = [
+            clonedRoot,
+            ...Array.from(clonedRoot.querySelectorAll<HTMLElement>('*')),
+          ];
+
+          for (const el of allElements) {
+            if (el.tagName === 'CANVAS') {
+              const canvasEl = el as HTMLCanvasElement;
+              if (canvasEl.width === 0 || canvasEl.height === 0) {
+                canvasEl.style.display = 'none';
+                canvasEl.remove();
+              }
+              continue;
+            }
+
+            if (el.tagName === 'IMG') {
+              const imgEl = el as HTMLImageElement;
+              imgEl.crossOrigin = 'anonymous';
+              if (
+                imgEl.dataset.brokenCertImg === 'true' ||
+                !imgEl.getAttribute('src') ||
+                (imgEl.complete && (imgEl.naturalWidth === 0 || imgEl.naturalHeight === 0))
+              ) {
+                imgEl.style.display = 'none';
+                imgEl.style.visibility = 'hidden';
+                imgEl.removeAttribute('src');
+              }
+              continue;
+            }
+
+            if (!clonedView) continue;
+            const computed = clonedView.getComputedStyle(el);
+            const bgImage = computed.backgroundImage;
+            if (bgImage && bgImage !== 'none') {
+              const rect = el.getBoundingClientRect();
+              if (
+                rect.width <= 0 ||
+                rect.height <= 0 ||
+                hasZeroBackgroundSize(computed.backgroundSize) ||
+                isFragileBackgroundImage(bgImage)
+              ) {
+                el.style.backgroundImage = 'none';
+              }
+            }
+          }
         },
       });
     } catch (error) {

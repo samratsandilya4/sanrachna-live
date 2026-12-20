@@ -2,6 +2,7 @@ export type StudioTab =
   | 'submissions'
   | 'toc'
   | 'announcements'
+  | 'waitlist'
   | 'analytics'
   | 'controls';
 
@@ -98,6 +99,16 @@ export interface AnnouncementItem {
   is_active: boolean;
   is_pinned: boolean;
   created_at: string;
+}
+
+export interface WaitlistEntry {
+  id?: string | number;
+  name?: string | null;
+  email: string;
+  edition?: string | null;
+  department?: string | null;
+  created_at?: string | null;
+  [key: string]: unknown;
 }
 
 export interface LiveToast {

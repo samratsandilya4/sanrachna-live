@@ -3,11 +3,13 @@ import type {
   PrePressChecklist,
   SubmissionMetaLocal,
   SubmissionRow,
+  WaitlistEntry,
 } from './types';
 
 export interface EditorialRolePermissions {
   canManageControls: boolean;
   canDeleteSubmissions: boolean;
+  canDeleteWaitlist: boolean;
   canManageAnnouncements: boolean;
   canEditSubmissions: boolean;
   canPrintCertificates: boolean;
@@ -17,6 +19,7 @@ export interface EditorialRolePermissions {
 export const getRolePermissions = (role: EditorialRole): EditorialRolePermissions => ({
   canManageControls: role === 'webmaster' || role === 'chief_editor',
   canDeleteSubmissions: role === 'webmaster' || role === 'chief_editor',
+  canDeleteWaitlist: role === 'webmaster' || role === 'chief_editor',
   canManageAnnouncements:
     role === 'webmaster' || role === 'chief_editor' || role === 'pr',
   canEditSubmissions:
@@ -178,5 +181,62 @@ export const exportSubmissionsCsv = (rows: SubmissionRow[]) => {
   a.href = url;
   a.download = `sanrachna-2026-submissions-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
+  URL.revokeObjectURL(url);
+};
+
+export const exportWaitlistCsv = (rows: WaitlistEntry[]) => {
+  const knownKeys = ['name', 'email', 'edition', 'department', 'created_at', 'id'];
+  const extraKeys = Array.from(
+    new Set(
+      rows.flatMap((row) =>
+        Object.keys(row).filter(
+          (key) => !knownKeys.includes(key) && row[key] !== undefined && row[key] !== null
+        )
+      )
+    )
+  ).sort();
+  const hasDepartment = rows.some(
+    (row) => typeof row.department === 'string' && row.department.trim().length > 0
+  );
+
+  const columns: { header: string; get: (row: WaitlistEntry) => unknown }[] = [
+    { header: 'Name', get: (r) => r.name ?? '' },
+    { header: 'Email', get: (r) => r.email ?? '' },
+    { header: 'Edition', get: (r) => r.edition ?? '' },
+    ...(hasDepartment
+      ? [{ header: 'Department', get: (r: WaitlistEntry) => r.department ?? '' }]
+      : []),
+    { header: 'Joined At', get: (r) => r.created_at ?? '' },
+    ...extraKeys.map((key) => ({
+      header: key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      get: (r: WaitlistEntry) => r[key] ?? '',
+    })),
+  ];
+
+  const esc = (v: unknown) => {
+    const raw =
+      v === null || v === undefined
+        ? ''
+        : typeof v === 'object'
+          ? JSON.stringify(v)
+          : String(v);
+    return `"${raw.replace(/"/g, '""')}"`;
+  };
+
+  const lines = [
+    columns.map((c) => esc(c.header)).join(','),
+    ...rows.map((r) => columns.map((c) => esc(c.get(r))).join(',')),
+  ];
+
+  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sanrachna-waitlist-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
   URL.revokeObjectURL(url);
 };

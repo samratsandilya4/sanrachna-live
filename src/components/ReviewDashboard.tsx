@@ -12,10 +12,18 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isSafeExternalResourceUrl } from '../lib/utils';
+import {
+  DEFAULT_MAINTENANCE_SETTINGS,
+  isMissingColumnError,
+  isMissingTableError,
+  isPermissionDeniedError,
+  parseMaintenanceSettings,
+} from '../lib/maintenance';
 import type {
   AnnouncementItem,
   LiveToast,
@@ -27,12 +35,14 @@ import type {
   PrePressChecklist,
   SubmissionMetaLocal,
   SubmissionRow,
+  WaitlistEntry,
 } from '../studio/types';
 import { DEFAULT_META, getRolePermissions } from '../studio/helpers';
 import PrintViews from '../studio/PrintViews';
 import CommandPalette from '../studio/CommandPalette';
 import ManuscriptWorkspace from '../studio/ManuscriptWorkspace';
 import IssuePlannerAndBroadcast from '../studio/IssuePlannerAndBroadcast';
+import WaitlistViewer, { getWaitlistEntryKey } from '../studio/WaitlistViewer';
 import '../studio/studioThemes.css';
 
 interface ReviewDashboardProps {
@@ -431,6 +441,22 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [secretPageSaving, setSecretPageSaving] = useState(false);
   const [publicCertificatesEnabled, setPublicCertificatesEnabled] = useState(false);
   const [publicCertificatesSaving, setPublicCertificatesSaving] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceTitle, setMaintenanceTitle] = useState(
+    DEFAULT_MAINTENANCE_SETTINGS.maintenance_title
+  );
+  const [maintenanceMessage, setMaintenanceMessage] = useState(
+    DEFAULT_MAINTENANCE_SETTINGS.maintenance_message
+  );
+  const [maintenanceEta, setMaintenanceEta] = useState('');
+  const [maintenanceSaving, setMaintenanceSaving] = useState(false);
+  const [maintenanceColumnsReady, setMaintenanceColumnsReady] = useState(true);
+
+  // Edition Waitlist
+  const [waitlistEntries, setWaitlistEntries] = useState<WaitlistEntry[]>([]);
+  const [waitlistLoading, setWaitlistLoading] = useState(false);
+  const [waitlistError, setWaitlistError] = useState('');
+  const [waitlistDeletingKey, setWaitlistDeletingKey] = useState<string | null>(null);
 
   const isDarkMode = theme === 'espresso';
 
@@ -751,6 +777,47 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     }
   }, []);
 
+  const fetchWaitlist = useCallback(async () => {
+    setWaitlistLoading(true);
+    setWaitlistError('');
+    try {
+      let { data, error } = await supabase
+        .from('edition_waitlist')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error && isMissingColumnError(error)) {
+        const retry = await supabase.from('edition_waitlist').select('*');
+        data = retry.data;
+        error = retry.error;
+      }
+
+      if (error) {
+        setWaitlistEntries([]);
+        if (isPermissionDeniedError(error)) {
+          setWaitlistError(
+            'Your account does not have permission to view the edition waitlist. Check Supabase RLS policies for edition_waitlist.'
+          );
+        } else if (isMissingTableError(error)) {
+          setWaitlistError(
+            'The edition_waitlist table was not found in Supabase yet.'
+          );
+        } else {
+          setWaitlistError(error.message || 'Unable to load waitlist subscribers.');
+        }
+      } else {
+        setWaitlistEntries((data as WaitlistEntry[]) || []);
+      }
+    } catch (err) {
+      setWaitlistEntries([]);
+      setWaitlistError(
+        err instanceof Error ? err.message : 'Unable to load waitlist subscribers.'
+      );
+    } finally {
+      setWaitlistLoading(false);
+    }
+  }, []);
+
   const loadInitialStudioData = useCallback(async () => {
     setLoadingSub(true);
     setSubError('');
@@ -886,10 +953,19 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           ? String(portalData.edition_page_count)
           : ''
       );
+      const hasMaintColumns =
+        Object.prototype.hasOwnProperty.call(portalData, 'maintenance_mode');
+      setMaintenanceColumnsReady(hasMaintColumns);
+      const parsedMaint = parseMaintenanceSettings(portalData);
+      setMaintenanceMode(parsedMaint.maintenance_mode);
+      setMaintenanceTitle(parsedMaint.maintenance_title);
+      setMaintenanceMessage(parsedMaint.maintenance_message);
+      setMaintenanceEta(parsedMaint.maintenance_eta);
     }
 
+    void fetchWaitlist();
     setLoadingSub(false);
-  }, []);
+  }, [fetchWaitlist]);
 
   useEffect(() => {
     if (!userEmail) return;
@@ -989,6 +1065,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       { id: 'submissions', label: 'Manuscripts', icon: Inbox, badge: submissions.length },
       { id: 'toc', label: 'Issue TOC', icon: ListOrdered },
       { id: 'announcements', label: 'Marquee & Board', icon: Megaphone, badge: activeAnnouncementsCount },
+      { id: 'waitlist', label: 'Waitlist', icon: Users, badge: waitlistEntries.length || undefined },
       { id: 'analytics', label: 'Insights', icon: BarChart3 },
       ];
       if (permissions.canManageControls) {
@@ -996,7 +1073,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       }
       return items;
     },
-    [submissions.length, activeAnnouncementsCount, permissions.canManageControls]
+    [submissions.length, activeAnnouncementsCount, waitlistEntries.length, permissions.canManageControls]
   );
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -1305,6 +1382,152 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       );
     } finally {
       setPublicCertificatesSaving(false);
+    }
+  };
+
+  const handleToggleMaintenanceMode = async (nextEnabled: boolean) => {
+    if (!permissions.canManageControls) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+
+    const previousEnabled = maintenanceMode;
+    setMaintenanceMode(nextEnabled);
+    setMaintenanceSaving(true);
+    try {
+      const { data: updatedSetting, error } = await supabase
+        .from('portal_settings')
+        .update({
+          maintenance_mode: nextEnabled,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 'sanrachna_2026')
+        .select('id')
+        .maybeSingle();
+
+      if (error) {
+        setMaintenanceMode(previousEnabled);
+        if (isMissingColumnError(error)) {
+          setMaintenanceColumnsReady(false);
+          return {
+            ok: false,
+            error: 'Run the Phase C SQL migration in Supabase to add maintenance_mode columns first.',
+          };
+        }
+        return { ok: false, error: getMutationErrorMessage(error) };
+      }
+      if (!updatedSetting) {
+        setMaintenanceMode(previousEnabled);
+        return { ok: false, error: 'portal_settings row sanrachna_2026 was not found.' };
+      }
+      setMaintenanceColumnsReady(true);
+      pushToast(
+        nextEnabled ? 'Maintenance Mode ON' : 'Portal Back Live',
+        nextEnabled
+          ? 'Public routes show the maintenance screen. /review and /verify stay accessible.'
+          : 'All public pages are now live again.',
+        nextEnabled ? 'maroon' : 'emerald'
+      );
+      return { ok: true };
+    } catch (error) {
+      setMaintenanceMode(previousEnabled);
+      return {
+        ok: false,
+        error: error instanceof Error ? getMutationErrorMessage(error) : 'Unable to update maintenance mode.',
+      };
+    } finally {
+      setMaintenanceSaving(false);
+    }
+  };
+
+  const handleSaveMaintenanceCopy = async (payload: {
+    maintenance_title: string;
+    maintenance_message: string;
+    maintenance_eta: string;
+  }) => {
+    if (!permissions.canManageControls) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const cleanTitle =
+      payload.maintenance_title.trim() || DEFAULT_MAINTENANCE_SETTINGS.maintenance_title;
+    const cleanMessage =
+      payload.maintenance_message.trim() || DEFAULT_MAINTENANCE_SETTINGS.maintenance_message;
+    const cleanEta = payload.maintenance_eta.trim();
+
+    setMaintenanceSaving(true);
+    try {
+      const { data: updatedSetting, error } = await supabase
+        .from('portal_settings')
+        .update({
+          maintenance_title: cleanTitle,
+          maintenance_message: cleanMessage,
+          maintenance_eta: cleanEta || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 'sanrachna_2026')
+        .select('id')
+        .maybeSingle();
+
+      if (error) {
+        if (isMissingColumnError(error)) {
+          setMaintenanceColumnsReady(false);
+          return {
+            ok: false,
+            error: 'Run the Phase C SQL migration in Supabase to add maintenance columns first.',
+          };
+        }
+        return { ok: false, error: getMutationErrorMessage(error) };
+      }
+      if (!updatedSetting) {
+        return { ok: false, error: 'portal_settings row sanrachna_2026 was not found.' };
+      }
+      setMaintenanceColumnsReady(true);
+      setMaintenanceTitle(cleanTitle);
+      setMaintenanceMessage(cleanMessage);
+      setMaintenanceEta(cleanEta);
+      pushToast('Maintenance Notice Saved', 'Custom title, message, and ETA updated.');
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? getMutationErrorMessage(error) : 'Unable to save maintenance notice.',
+      };
+    } finally {
+      setMaintenanceSaving(false);
+    }
+  };
+
+  const handleDeleteWaitlistEntry = async (entry: WaitlistEntry) => {
+    if (!permissions.canDeleteWaitlist) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const key = getWaitlistEntryKey(entry);
+    setWaitlistDeletingKey(key);
+    try {
+      let query = supabase.from('edition_waitlist').delete();
+      if (entry.id !== undefined && entry.id !== null && String(entry.id).trim() !== '') {
+        query = query.eq('id', entry.id);
+      } else {
+        query = query.eq('email', entry.email);
+        if (entry.edition) {
+          query = query.eq('edition', entry.edition);
+        }
+      }
+      const { error } = await query;
+      if (error) {
+        return { ok: false, error: getMutationErrorMessage(error) };
+      }
+      setWaitlistEntries((prev) =>
+        prev.filter((item, idx) => getWaitlistEntryKey(item, idx) !== key)
+      );
+      pushToast('Waitlist Entry Removed', entry.email);
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? getMutationErrorMessage(error) : 'Unable to delete waitlist entry.',
+      };
+    } finally {
+      setWaitlistDeletingKey(null);
     }
   };
 
@@ -2977,6 +3200,16 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onRefresh={fetchSubmissions}
               onOpenPrint={(m) => setPrintMode(m)}
             />
+          ) : activeTab === 'waitlist' ? (
+            <WaitlistViewer
+              entries={waitlistEntries}
+              loading={waitlistLoading}
+              error={waitlistError}
+              canDelete={permissions.canDeleteWaitlist}
+              deletingKey={waitlistDeletingKey}
+              onRefresh={fetchWaitlist}
+              onDeleteEntry={handleDeleteWaitlistEntry}
+            />
           ) : (
             <>
               <IssuePlannerAndBroadcast
@@ -3008,6 +3241,14 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 publicCertificatesEnabled={publicCertificatesEnabled}
                 publicCertificatesSaving={publicCertificatesSaving}
                 onTogglePublicCertificates={(enabled) => void handleTogglePublicCertificates(enabled)}
+                maintenanceMode={maintenanceMode}
+                maintenanceTitle={maintenanceTitle}
+                maintenanceMessage={maintenanceMessage}
+                maintenanceEta={maintenanceEta}
+                maintenanceSaving={maintenanceSaving}
+                maintenanceColumnsReady={maintenanceColumnsReady}
+                onToggleMaintenanceMode={handleToggleMaintenanceMode}
+                onSaveMaintenanceCopy={handleSaveMaintenanceCopy}
               />
               {activeTab === 'controls' && (
                 <section className="sx2-panel st-luxury-sheet editions-admin-panel">
