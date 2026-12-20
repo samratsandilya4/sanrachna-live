@@ -35,29 +35,121 @@ function formatDisplayName(raw: string): string {
     .join(' ');
 }
 
-function CornerFlourish({ className }: { className: string }) {
+function GuillocheBackgroundArtwork() {
+  const cx = 520;
+  const cy = 408;
+  const outerPetals = Array.from({ length: 18 }, (_, i) => i * 10);
+  const innerPetals = Array.from({ length: 12 }, (_, i) => i * 15);
+  const waveOffsets = [0, 7, 14];
+
   return (
-    <svg
-      className={className}
-      width="46"
-      height="46"
-      viewBox="0 0 46 46"
-      fill="none"
-      aria-hidden="true"
-      style={{
-        width: '46px',
-        height: '46px',
-        maxWidth: '46px',
-        maxHeight: '46px',
-        pointerEvents: 'none',
-      }}
-    >
-      <path d="M2 44V12C2 6.5 6.5 2 12 2H44" stroke="#B88622" strokeWidth="1.8" />
-      <path d="M8 38V15C8 11.1 11.1 8 15 8H38" stroke="#6E1423" strokeWidth="1" strokeOpacity="0.65" />
-      <path d="M12 12L17 14.5L14.5 17L12 12Z" fill="#B88622" />
-      <circle cx="14.5" cy="14.5" r="2.2" fill="#6E1423" />
-      <path d="M2 24H10M24 2V10" stroke="#B88622" strokeWidth="1" strokeOpacity="0.7" />
-    </svg>
+    <div className="lux-bg-art" aria-hidden="true">
+      <svg
+        className="lux-guilloche-svg"
+        width="1040"
+        height="793"
+        viewBox="0 0 1040 793"
+        fill="none"
+        preserveAspectRatio="xMidYMid slice"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        {/* Subtle sweeping security wave curves along top and bottom inner zones */}
+        {waveOffsets.map((offset) => (
+          <path
+            key={`tw-${offset}`}
+            d={`M 36 ${136 + offset} C 220 ${106 + offset}, 360 ${164 + offset}, 520 ${136 + offset} C 680 ${108 + offset}, 820 ${164 + offset}, 1004 ${136 + offset}`}
+            stroke={offset === 7 ? '#8B2635' : '#C59B43'}
+            strokeOpacity={offset === 7 ? '0.06' : '0.12'}
+            strokeWidth="0.9"
+            fill="none"
+          />
+        ))}
+        {waveOffsets.map((offset) => (
+          <path
+            key={`bw-${offset}`}
+            d={`M 36 ${646 + offset} C 210 ${676 + offset}, 365 ${618 + offset}, 520 ${646 + offset} C 675 ${674 + offset}, 830 ${618 + offset}, 1004 ${646 + offset}`}
+            stroke={offset === 7 ? '#8B2635' : '#C59B43'}
+            strokeOpacity={offset === 7 ? '0.06' : '0.12'}
+            strokeWidth="0.9"
+            fill="none"
+          />
+        ))}
+
+        {/* Fine concentric antique-gold guilloché circles */}
+        <circle cx={cx} cy={cy} r="158" stroke="#C59B43" strokeOpacity="0.16" strokeWidth="0.9" />
+        <circle cx={cx} cy={cy} r="186" stroke="#C59B43" strokeOpacity="0.14" strokeWidth="0.9" />
+        <circle cx={cx} cy={cy} r="212" stroke="#C59B43" strokeOpacity="0.17" strokeWidth="0.9" strokeDasharray="5 4" />
+        <circle cx={cx} cy={cy} r="236" stroke="#C59B43" strokeOpacity="0.14" strokeWidth="0.9" />
+        <circle cx={cx} cy={cy} r="256" stroke="#8B2635" strokeOpacity="0.06" strokeWidth="0.9" />
+
+        {/* Delicate geometric spirograph rosette petals */}
+        {outerPetals.map((angle) => (
+          <ellipse
+            key={`op-${angle}`}
+            cx={cx}
+            cy={cy}
+            rx="198"
+            ry="70"
+            transform={`rotate(${angle} ${cx} ${cy})`}
+            stroke="#C59B43"
+            strokeOpacity="0.14"
+            strokeWidth="0.9"
+            fill="none"
+          />
+        ))}
+        {innerPetals.map((angle) => (
+          <ellipse
+            key={`ip-${angle}`}
+            cx={cx}
+            cy={cy}
+            rx="140"
+            ry="42"
+            transform={`rotate(${angle} ${cx} ${cy})`}
+            stroke="#C59B43"
+            strokeOpacity="0.18"
+            strokeWidth="0.9"
+            fill="none"
+          />
+        ))}
+
+        {/* Refined symmetrical classical corner filigree ornaments tucked inside the 4 corners */}
+        {/* Top-left corner */}
+        <g stroke="#C59B43" strokeOpacity="0.55" strokeWidth="1" fill="none">
+          <path d="M 30 58 L 30 30 L 58 30" />
+          <path d="M 35 50 C 35 40, 40 35, 50 35" stroke="#5C0F1B" strokeOpacity="0.34" />
+          <path d="M 30 42 L 38 42 M 42 30 L 42 38" />
+          <circle cx="38" cy="38" r="2.2" fill="#C59B43" fillOpacity="0.45" stroke="none" />
+        </g>
+        {/* Top-right corner */}
+        <g stroke="#C59B43" strokeOpacity="0.55" strokeWidth="1" fill="none" transform="translate(1040, 0) scale(-1, 1)">
+          <path d="M 30 58 L 30 30 L 58 30" />
+          <path d="M 35 50 C 35 40, 40 35, 50 35" stroke="#5C0F1B" strokeOpacity="0.34" />
+          <path d="M 30 42 L 38 42 M 42 30 L 42 38" />
+          <circle cx="38" cy="38" r="2.2" fill="#C59B43" fillOpacity="0.45" stroke="none" />
+        </g>
+        {/* Bottom-left corner */}
+        <g stroke="#C59B43" strokeOpacity="0.55" strokeWidth="1" fill="none" transform="translate(0, 793) scale(1, -1)">
+          <path d="M 30 58 L 30 30 L 58 30" />
+          <path d="M 35 50 C 35 40, 40 35, 50 35" stroke="#5C0F1B" strokeOpacity="0.34" />
+          <path d="M 30 42 L 38 42 M 42 30 L 42 38" />
+          <circle cx="38" cy="38" r="2.2" fill="#C59B43" fillOpacity="0.45" stroke="none" />
+        </g>
+        {/* Bottom-right corner */}
+        <g stroke="#C59B43" strokeOpacity="0.55" strokeWidth="1" fill="none" transform="translate(1040, 793) scale(-1, -1)">
+          <path d="M 30 58 L 30 30 L 58 30" />
+          <path d="M 35 50 C 35 40, 40 35, 50 35" stroke="#5C0F1B" strokeOpacity="0.34" />
+          <path d="M 30 42 L 38 42 M 42 30 L 42 38" />
+          <circle cx="38" cy="38" r="2.2" fill="#C59B43" fillOpacity="0.45" stroke="none" />
+        </g>
+      </svg>
+
+      <img
+        src="/sanrachna-official-logo.png"
+        alt=""
+        aria-hidden="true"
+        className="lux-watermark-emblem"
+      />
+    </div>
   );
 }
 
@@ -94,7 +186,7 @@ function VintageDiaryStamp() {
           fontFamily="'Cinzel', Georgia, serif"
         >
           <textPath href="#luxStampTopArc" startOffset="50%" textAnchor="middle">
-            ✦ OFFICIAL ARCHIVAL FOLIO ✦
+            • OFFICIAL ARCHIVAL FOLIO •
           </textPath>
         </text>
 
@@ -200,7 +292,6 @@ function DesignerQrCode({ payload }: { payload: string }) {
 
   return (
     <div className="lux-qr-shell">
-      <div className="lux-qr-texture" aria-hidden="true" />
       <span className="lux-qr-b tl" />
       <span className="lux-qr-b tr" />
       <span className="lux-qr-b bl" />
@@ -383,9 +474,6 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
 
         <div className="lux-stage">
           <div className="lux-sheet">
-            <div className="lux-grain" aria-hidden="true" />
-            <div className="lux-aura" aria-hidden="true" />
-
             <aside className="lux-spine">
               <div className="lux-spine-inner-rule" />
               <div className="lux-spine-top">
@@ -397,139 +485,117 @@ export default function PrintViews({ mode, entry, allRows, onClose }: PrintViews
                   संRACHNA • COLLECTORS’ EDITION I • 2026 • THE ZERO (शून्य)
                 </div>
               </div>
-              <div className="lux-spine-star">✦</div>
+              <div className="lux-spine-bar" aria-hidden="true" />
             </aside>
 
             <main className="lux-canvas">
+              <GuillocheBackgroundArtwork />
               <div className="lux-border-outer" aria-hidden="true" />
               <div className="lux-border-inner" aria-hidden="true" />
 
-              <CornerFlourish className="lux-corner tl" />
-              <CornerFlourish className="lux-corner tr" />
-              <CornerFlourish className="lux-corner bl" />
-              <CornerFlourish className="lux-corner br" />
-
-              <div className="lux-bg-motif" aria-hidden="true">
-                <div className="lux-ring r1" />
-                <div className="lux-ring r2" />
-                <div className="lux-ring r3" />
-                <span>शून्य</span>
-              </div>
-
-              <header className="lux-header">
-                <div className="lux-logo-medallion">
-                  <img
-  src="/gec-logo.png"
-  alt="GEC Godda"
-  style={{ width: '76px', height: '76px', objectFit: 'contain', borderRadius: '50%', transform: 'scale(1.12)' }}
-/>
-                </div>
-
-                <div className="lux-header-mid">
-                  <div className="lux-dept">
-                    DEPARTMENT OF HIGHER, TECHNICAL EDUCATION &amp; SKILL DEVELOPMENT
+              <div className="lux-foreground">
+                <header className="lux-header">
+                  <div className="lux-logo-medallion">
+                    <img
+                      src="/gec-logo.png"
+                      alt="GEC Godda"
+                      className="lux-logo-img"
+                    />
                   </div>
-                  <div className="lux-college">GOVERNMENT ENGINEERING COLLEGE, GODDA</div>
-                  <div className="lux-mag-ribbon">
-                    <span className="lux-ribbon-line" />
-                    <span className="lux-ribbon-text">
+
+                  <div className="lux-header-mid">
+                    <div className="lux-dept">
+                      DEPARTMENT OF HIGHER, TECHNICAL EDUCATION &amp; SKILL DEVELOPMENT
+                    </div>
+                    <div className="lux-college">GOVERNMENT ENGINEERING COLLEGE, GODDA</div>
+                    <div className="lux-ribbon-text">
                       संRACHNA • OFFICIAL ANNUAL MAGAZINE • सृजन से निर्माण तक
+                    </div>
+                  </div>
+
+                  <div className="lux-logo-medallion">
+                    <img
+                      src="/sanrachna-official-logo.png"
+                      alt="संRACHNA"
+                      className="lux-logo-img"
+                    />
+                  </div>
+                </header>
+                <div className="lux-header-divider" aria-hidden="true" />
+
+                <section className="lux-hero">
+                  <div className="lux-category-badge">{categoryVariant}</div>
+                  <h1 className="lux-title">Certificate</h1>
+                  <div className="lux-subtitle-row">
+                    <span className="lux-sub-bar" />
+                    <span className="lux-subtitle">
+                      {isPub ? 'OF PUBLICATION' : 'OF PARTICIPATION'}
                     </span>
-                    <span className="lux-ribbon-line" />
+                    <span className="lux-sub-bar" />
                   </div>
-                </div>
+                </section>
 
-                <div className="lux-logo-medallion">
-                  <img
-  src="/sanrachna-official-logo.png"
-  alt="संRACHNA"
-  style={{
-    width: '78px',
-    height: '78px',
-    objectFit: 'contain',
-    borderRadius: '50%',
-    transform: 'scale(1.18)',
-  }}
-/>
-                </div>
-              </header>
+                <section className="lux-recipient">
+                  <div className="lux-presented">This editorial distinction is proudly conferred upon</div>
+                  <div className="lux-name">{displayName}</div>
+                  <div className="lux-name-underline" aria-hidden="true" />
+                </section>
 
-              <section className="lux-hero">
-                <h1 className="lux-title">Certificate</h1>
-                <div className="lux-category-badge">{categoryVariant}</div>
-                <div className="lux-subtitle-row">
-                  <span className="lux-sub-bar" />
-                  <span className="lux-subtitle">
-                    {isPub ? 'OF PUBLICATION' : 'OF PARTICIPATION'}
-                  </span>
-                  <span className="lux-sub-bar" />
-                </div>
-              </section>
+                <section className="lux-citation">
+                  <p className="lux-citation-text">
+                    {isPub ? (
+                      <>
+                        {variantCitation} titled{' '}
+                        <strong className="lux-work-quote">“{workTitle}”</strong>,
+                        selected and immortalised in the inaugural collectors’ edition of{' '}
+                        <strong>संRACHNA (2026)</strong> — celebrating the timeless confluence of
+                        imagination, intellect, and creative voice under the theme{' '}
+                        <em>The Zero (शून्य)</em>.
+                      </>
+                    ) : (
+                      <>
+                        {variantCitation} titled{' '}
+                        <strong className="lux-work-quote">“{workTitle}”</strong>,
+                        honoured in the archival curation of the inaugural edition of{' '}
+                        <strong>संRACHNA (2026)</strong> — celebrating literary craft, artistic
+                        vision, and campus expression under the theme <em>The Zero (शून्य)</em>.
+                      </>
+                    )}
+                  </p>
+                  <div className="lux-cat-line">
+                    {entry.submission_category} &nbsp;•&nbsp; {entry.submission_type}
+                  </div>
+                </section>
 
-              <section className="lux-recipient">
-                <div className="lux-presented">This editorial distinction is proudly conferred upon</div>
-                <div className="lux-name">{displayName}</div>
-                <div className="lux-name-flourish">
-                  <span className="lux-nf-line" />
-                  <span className="lux-nf-diamond">❖</span>
-                  <span className="lux-nf-line" />
-                </div>
-              </section>
-
-              <section className="lux-citation">
-                <p className="lux-citation-text">
-                  {isPub ? (
-                    <>
-                      {variantCitation} titled{' '}
-                      <strong className="lux-work-quote">“{workTitle}”</strong>,
-                      selected and immortalised in the inaugural collectors’ edition of{' '}
-                      <strong>संRACHNA (2026)</strong> — celebrating the timeless confluence of
-                      imagination, intellect, and creative voice under the theme{' '}
-                      <em>The Zero (शून्य)</em>.
-                    </>
-                  ) : (
-                    <>
-                      {variantCitation} titled{' '}
-                      <strong className="lux-work-quote">“{workTitle}”</strong>,
-                      honoured in the archival curation of the inaugural edition of{' '}
-                      <strong>संRACHNA (2026)</strong> — celebrating literary craft, artistic
-                      vision, and campus expression under the theme <em>The Zero (शून्य)</em>.
-                    </>
-                  )}
-                </p>
-                <div className="lux-cat-line">
-                  {entry.submission_category} &nbsp;✦&nbsp; {entry.submission_type}
-                </div>
-              </section>
-
-              <footer className="lux-footer">
-                <div className="lux-meta-group">
-                  <div className="lux-meta-bar" />
-                  <div className="lux-meta-items">
-                    <div className="lux-meta-entry">
-                      <span>ARCHIVE REFERENCE</span>
-                      <strong>{entry.reference_id}</strong>
-                      <span className="lux-verification-serial">{verificationSerial}</span>
-                    </div>
-                    <div className="lux-meta-entry">
-                      <span>DATE OF ISSUE</span>
-                      <strong>
-                        {new Date().toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </strong>
+                <footer className="lux-footer">
+                  <div className="lux-meta-group">
+                    <div className="lux-meta-bar" />
+                    <div className="lux-meta-items">
+                      <div className="lux-meta-entry">
+                        <span>ARCHIVE REFERENCE</span>
+                        <strong>{entry.reference_id}</strong>
+                        <span className="lux-verification-serial">{verificationSerial}</span>
+                      </div>
+                      <div className="lux-meta-entry">
+                        <span>DATE OF ISSUE</span>
+                        <strong>
+                          {new Date().toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </strong>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <VintageDiaryStamp />
+                  <VintageDiaryStamp />
 
-                <div className="lux-qr-align">
-                  <DesignerQrCode payload={qrPayload} />
-                </div>
-              </footer>
+                  <div className="lux-qr-align">
+                    <DesignerQrCode payload={qrPayload} />
+                  </div>
+                </footer>
+              </div>
             </main>
           </div>
         </div>

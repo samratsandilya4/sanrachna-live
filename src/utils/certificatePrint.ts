@@ -413,60 +413,43 @@ export async function printCertificate(
         break-inside: avoid !important;
       }
       .lux-canvas {
-        padding: 10mm 14mm 6mm !important;
-        justify-content: space-between !important;
-        gap: 1mm !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+      }
+      .lux-foreground {
+        padding: 40px 56px 46px !important;
+        box-sizing: border-box !important;
       }
       .lux-header {
-        padding-bottom: 10px !important;
-        margin: 0 4px !important;
-      }
-      .lux-hero,
-      .lux-recipient,
-      .lux-citation,
-      .lux-footer {
-        margin-top: 0 !important;
-      }
-      .lux-title {
-        font-size: 42pt !important;
-      }
-      .lux-presented {
-        margin: 12px 0 14px !important;
-      }
-      .lux-name {
-        font-size: 46pt !important;
-        line-height: 1.25 !important;
+        padding: 0 18px !important;
         margin: 0 !important;
-        padding-top: 2px !important;
-        padding-bottom: 2px !important;
       }
-      .lux-name-flourish {
-        margin-top: 4px !important;
-      }
-      .lux-citation {
-        margin: 0 auto 2mm !important;
-      }
-      .lux-citation-text {
-        font-size: 11pt !important;
-        line-height: 1.38 !important;
+      .lux-college,
+      .lux-title,
+      .lux-name {
+        background: none !important;
+        background-image: none !important;
+        -webkit-text-fill-color: initial !important;
+        color: #5C0F1B !important;
       }
       .lux-footer {
         display: grid !important;
         grid-template-columns: 1fr auto 1fr !important;
         align-items: center !important;
-        padding: 3mm 24px 0 !important;
+        padding: 16px 18px 0 !important;
       }
       .lux-stamp-wrap svg {
-        width: 96px !important;
-        height: 96px !important;
-        max-width: 96px !important;
-        max-height: 96px !important;
+        width: 108px !important;
+        height: 108px !important;
+        max-width: 108px !important;
+        max-height: 108px !important;
       }
       .lux-qr-shell > svg {
-        width: 78px !important;
-        height: 78px !important;
-        max-width: 78px !important;
-        max-height: 78px !important;
+        width: 84px !important;
+        height: 84px !important;
+        max-width: 84px !important;
+        max-height: 84px !important;
       }
       .lux-spine-label {
         position: static !important;
@@ -609,11 +592,19 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
               .lux-sheet {
                 width: 1122px !important;
                 height: 793px !important;
-                background-color: #FAF5EB !important;
+                background: #FEFBF4 !important;
+                background-color: #FEFBF4 !important;
               }
-              /* Prevent 0x0 createPattern crashes from SVG noise data-URIs & repeating gradients */
-              .lux-grain,
-              .lux-qr-texture,
+              .lux-canvas {
+                padding: 0 !important;
+                margin: 0 !important;
+                background: linear-gradient(145deg, #FEFBF4 0%, #FAF3E3 55%, #F4E9D2 100%) !important;
+              }
+              .lux-foreground {
+                padding: 40px 56px 46px !important;
+                box-sizing: border-box !important;
+              }
+              /* Prevent 0x0 createPattern crashes from any inherited SVG noise / repeating gradients */
               .sx2-paper-grain {
                 background: none !important;
                 background-image: none !important;
@@ -633,16 +624,20 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
                 background-image: none !important;
                 content: none !important;
               }
-              /* Solid border fallbacks to avoid border-image pattern canvas bugs */
+              /* Clean solid borders (never border-image) */
               .lux-spine {
+                background: #5C0F1B !important;
                 border-image: none !important;
-                border-right: 3px solid #D4A437 !important;
+                border-right: 2px solid #C8A24A !important;
               }
               .lux-border-outer {
                 border-image: none !important;
-                border: 2px solid #9E6B24 !important;
+                border: 1.5px solid #C59D45 !important;
               }
-              /* Preserve solid maroon text fix (no gradient-text boxes in html2canvas) */
+              .lux-border-inner {
+                border: 1px solid rgba(92, 15, 27, 0.28) !important;
+              }
+              /* Solid maroon text (no gradient-text boxes in preview or html2canvas) */
               .lux-college,
               .lux-title,
               .lux-name {
@@ -651,57 +646,51 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
                 background-clip: border-box !important;
                 -webkit-background-clip: border-box !important;
                 -webkit-text-fill-color: initial !important;
-                color: #5A0E19 !important;
+                color: #5C0F1B !important;
               }
-              .lux-name {
-                color: #6B1220 !important;
-              }
-              /* Ensure decorative dividers have explicit integer >= 1px dimensions & solid fallback */
-              .lux-ribbon-line {
-                width: 72px !important;
-                min-width: 72px !important;
+              /* Explicit integer >= 1px solid gold rules */
+              .lux-header-divider {
+                width: 82% !important;
                 height: 1px !important;
                 min-height: 1px !important;
-                background: #B88622 !important;
+                background: #D9BE7D !important;
                 background-image: none !important;
               }
               .lux-sub-bar {
-                width: 64px !important;
-                min-width: 64px !important;
+                width: 48px !important;
+                min-width: 48px !important;
                 height: 2px !important;
                 min-height: 2px !important;
-                background: #B88622 !important;
+                background: #C8A24A !important;
                 background-image: none !important;
               }
-              .lux-nf-line {
-                width: 120px !important;
-                min-width: 120px !important;
+              .lux-name-underline {
+                width: 240px !important;
+                min-width: 240px !important;
                 height: 2px !important;
                 min-height: 2px !important;
-                background: #C4962C !important;
+                background: #C8A24A !important;
                 background-image: none !important;
               }
-              .lux-spine-vline {
-                width: 2px !important;
-                min-width: 2px !important;
-                height: 44px !important;
-                min-height: 44px !important;
-                background: #E6C364 !important;
+              .lux-spine-bar {
+                width: 18px !important;
+                min-width: 18px !important;
+                height: 2px !important;
+                min-height: 2px !important;
+                background: #C8A24A !important;
                 background-image: none !important;
               }
               .lux-meta-bar {
                 width: 3px !important;
                 min-width: 3px !important;
-                min-height: 28px !important;
-                background: #B88622 !important;
+                min-height: 36px !important;
+                background: #C8A24A !important;
                 background-image: none !important;
-              }
-              .lux-canvas {
-                padding-bottom: 18px !important;
               }
               .lux-footer {
                 min-height: 112px !important;
-                padding-bottom: 8px !important;
+                padding: 16px 18px 0 !important;
+                align-items: center !important;
               }
             `;
             clonedDocument.head.appendChild(captureOverrides);
