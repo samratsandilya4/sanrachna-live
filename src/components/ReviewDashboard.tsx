@@ -3306,6 +3306,159 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           .st-bento-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .st-curated-inline { display: none; }
         }
+      
+        /* ===== Mobile Viewport Lock & Alignment ===== */
+        .sx2-root.st-awwwards {
+          width: 100% !important;
+          max-width: 100% !important;
+          box-sizing: border-box !important;
+        }
+        .sx2-root.st-awwwards .st-capsule-wrap {
+          width: 100% !important;
+          flex-shrink: 0 !important;
+          box-sizing: border-box !important;
+        }
+        .sx2-root.st-awwwards .st-shell {
+          width: 100% !important;
+          max-width: 1360px !important;
+          min-width: 0 !important;
+          align-self: center !important;
+          box-sizing: border-box !important;
+        }
+        .sx2-root.st-awwwards .st-mobile-tabs {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          overflow: hidden !important;
+          margin-bottom: 8px !important;
+          box-sizing: border-box !important;
+        }
+        .sx2-root.st-awwwards .st-mobile-tabs .st-tabs-scroll-outer {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          overflow-x: auto !important;
+          overflow-y: hidden !important;
+          scrollbar-width: none !important;
+          -ms-overflow-style: none !important;
+          -webkit-overflow-scrolling: touch;
+          -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
+        }
+        .sx2-root.st-awwwards .st-mobile-tabs .st-tabs-scroll-outer::-webkit-scrollbar {
+          display: none;
+        }
+        .sx2-root.st-awwwards .st-mobile-tabs button {
+          white-space: nowrap !important;
+          flex-shrink: 0 !important;
+        }
+        .sx2-root.st-awwwards .st-pulse-strip,
+        .sx2-root.st-awwwards .sx2-content,
+        .sx2-root.st-awwwards .st-manuscript-workspace,
+        .sx2-root.st-awwwards .st-sam-inline,
+        .sx2-root.st-awwwards .st-bento-kpi-grid,
+        .sx2-root.st-awwwards .st-bento-toolbar,
+        .sx2-root.st-awwwards .st-manuscript-split {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          box-sizing: border-box !important;
+        }
+        .sx2-root.st-awwwards .st-manuscript-workspace > header {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          box-sizing: border-box !important;
+          padding: 4px 0 8px 0 !important;
+          gap: 8px !important;
+        }
+        .sx2-root.st-awwwards .st-bento-kpi-tile {
+          width: 100% !important;
+          min-width: 0 !important;
+          box-sizing: border-box !important;
+        }
+        .sx2-root.st-awwwards .st-bento-toolbar {
+          -webkit-overflow-scrolling: touch;
+        }
+
+        @media (max-width: 720px) {
+          .sx2-root.st-awwwards .st-shell {
+            padding: 8px 10px 10px 10px !important;
+          }
+          .sx2-root.st-awwwards .st-pulse-strip {
+            padding: 7px 10px !important;
+            gap: 6px !important;
+            margin-bottom: 6px !important;
+            flex-wrap: wrap !important;
+          }
+          .sx2-root.st-awwwards .st-pulse-id {
+            flex: 1 1 100% !important;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+          }
+          .sx2-root.st-awwwards .st-pulse-right {
+            width: 100% !important;
+            flex-wrap: wrap !important;
+            justify-content: space-between !important;
+            gap: 6px !important;
+          }
+          .sx2-root.st-awwwards .st-pulse-actions {
+            flex: 1 1 auto;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            gap: 4px;
+          }
+          .sx2-root.st-awwwards .st-refresh-compact {
+            margin-left: auto;
+          }
+          .sx2-root.st-awwwards .st-bento-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 6px !important;
+          }
+          .sx2-root.st-awwwards .st-bento-kpi-tile {
+            height: 36px !important;
+            padding: 0 10px !important;
+            gap: 6px !important;
+          }
+          .sx2-root.st-awwwards .st-bento-kpi-label {
+            font-size: 9px !important;
+            letter-spacing: 0.06em !important;
+            gap: 5px !important;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .sx2-root.st-awwwards .st-bento-kpi-val {
+            font-size: 16.5px !important;
+            flex-shrink: 0;
+          }
+          .sx2-root.st-awwwards .st-bento-toolbar .sx2-input {
+            flex: 0 0 175px !important;
+            min-width: 150px !important;
+          }
+          .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-split {
+            grid-template-columns: minmax(0, 1fr) !important;
+            grid-template-rows: minmax(150px, 46%) minmax(0, 1fr) !important;
+          }
+          .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-list-scroll {
+            padding: 8px 0 14px 0 !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+          }
+          .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-list-scroll > div {
+            max-width: 100%;
+            box-sizing: border-box;
+          }
+          .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-split > div:nth-child(2) {
+            padding: 12px 2px 84px 2px !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            box-sizing: border-box !important;
+          }
+          .sx2-root.st-awwwards.is-submissions-scroll .st-manuscript-split > div:nth-child(2) > div[style*="70px"] {
+            padding: 28px 16px !important;
+          }
+        }
       `}</style>
 
       {/* Cinematic Radial Theme Curtain */}
