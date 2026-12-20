@@ -22,6 +22,7 @@ import EditorialAtmosphere, { EditorialHairline } from './components/EditorialAt
 import SeasonalAmbience from './components/SeasonalAmbience';
 import MaintenanceScreen from './components/MaintenanceScreen';
 import NotFoundPage from './components/NotFoundPage';
+import SamCapsule from './components/SamCapsule';
 import { SamSuggestions } from './components/SamSuggestions';
 import { ThemePromptGenerator } from './components/ThemePromptGenerator';
 import useSmoothScroll, { lockSmoothScroll, unlockSmoothScroll } from './hooks/useSmoothScroll';
@@ -45,7 +46,6 @@ const TermsPage = lazy(() => import('./pages/TermsPage'));
 const VerifyCertificatePage = lazy(() => import('./components/VerifyCertificatePage'));
 const RevisionResubmitPage = lazy(() => import('./pages/RevisionResubmitPage'));
 const AuthorProfilePage = lazy(() => import('./pages/AuthorProfilePage'));
-const SamCapsule = lazy(() => import('./components/SamCapsule'));
 
 export default function App() {
   const lenis = useSmoothScroll();
@@ -241,9 +241,7 @@ export default function App() {
         <Route path="/studio/" element={<Navigate to="/review" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      <Suspense fallback={null}>
-        <SamCapsule />
-      </Suspense>
+      <SamCapsule />
     </>
   );
 }

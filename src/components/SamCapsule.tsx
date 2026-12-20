@@ -298,14 +298,31 @@ export const SamCapsule = React.memo(function SamCapsule() {
 
   return (
     <>
-      <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[8500] no-print">
+      <div
+        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[9990] no-print"
+        style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 9990 }}
+      >
         {!open ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
               onClick={() => setLiveOpen(true)}
               aria-label="Start SAM Live Voice and Screen Mode"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#1E080D] text-[#F4D993] border border-[#C8A24A]/70 shadow-xl hover:scale-[1.03] transition-all cursor-pointer text-xs font-bold"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '9px 14px',
+                borderRadius: '9999px',
+                backgroundColor: '#1E080D',
+                color: '#F4D993',
+                border: '1.5px solid #C8A24A',
+                boxShadow: '0 10px 28px rgba(0,0,0,0.32)',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
             >
               <Mic className="w-3.5 h-3.5" />
               <span>Go Live</span>
@@ -315,11 +332,34 @@ export const SamCapsule = React.memo(function SamCapsule() {
               type="button"
               onClick={() => setOpen(true)}
               aria-label="Ask SAM AI Assistant"
-              className="group inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 rounded-full bg-[#5C0F1B] text-[#FFFDF9] border border-[#C8A24A]/70 shadow-xl hover:scale-[1.02] transition-all cursor-pointer"
+              className="group inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 rounded-full bg-[#5C0F1B] text-[#FFFDF9] border-2 border-[#C8A24A] shadow-2xl hover:scale-[1.02] transition-all cursor-pointer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '8px 16px 8px 10px',
+                borderRadius: '9999px',
+                backgroundColor: '#5C0F1B',
+                color: '#FFFDF9',
+                border: '2px solid #C8A24A',
+                boxShadow: '0 12px 32px rgba(45, 10, 18, 0.42)',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
             >
               <SamLogo size={24} variant="gold" />
               <span className="text-xs sm:text-sm font-bold tracking-wide">Ask SAM</span>
-              <span className="w-2 h-2 rounded-full bg-[#E3C26D] shadow-[0_0_8px_rgba(227,194,109,0.9)]" />
+              <span
+                className="w-2 h-2 rounded-full bg-[#E3C26D] shadow-[0_0_8px_rgba(227,194,109,0.9)]"
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '9999px',
+                  backgroundColor: '#E3C26D',
+                  boxShadow: '0 0 8px rgba(227,194,109,0.9)',
+                }}
+              />
             </button>
           </div>
         ) : (
