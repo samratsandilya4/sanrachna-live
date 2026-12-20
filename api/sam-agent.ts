@@ -381,8 +381,8 @@ export default async function handler(req: any, res: any) {
   const keys = getGeminiApiKeys();
   if (keys.length === 0) {
     return res.status(503).json({
-      error:
-        'SAM AI is not configured yet. Please ask the Webmaster to add GEMINI_API_KEY (or GEMINI_API_KEYS) in Vercel Environment Variables.',
+      code: 'SAM_UNCONFIGURED',
+      error: 'SAM is temporarily offline for maintenance.',
     });
   }
 

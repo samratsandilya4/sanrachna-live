@@ -200,3 +200,36 @@ code {
     -webkit-backdrop-filter: blur(8px) !important;
   }
 }
+
+/* ===== SAM Orbital & Ambient Motion ===== */
+@keyframes sam-orbit-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sam-orbit-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes sam-orb-halo {
+  0%, 100% { transform: scale(1); opacity: 0.42; }
+  50% { transform: scale(1.16); opacity: 0.72; }
+}
+
+@keyframes sam-float {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.2; }
+  50% { transform: translate3d(6px, -18px, 0); opacity: 0.65; }
+}
+
+@keyframes sam-wave {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sam-motion {
+    animation: none !important;
+    transition: none !important;
+  }
+}

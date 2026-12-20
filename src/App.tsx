@@ -241,7 +241,7 @@ export default function App() {
         <Route path="/studio/" element={<Navigate to="/review" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      <SamCapsule />
+      <SamCapsule hidden={showMaintenance} />
     </>
   );
 }
@@ -1191,6 +1191,17 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const [selectedTeamFilter, setSelectedTeamFilter] = useState<string>('all');
   const [scrollY, setScrollY] = useState(0);
   const [hasEntered, setHasEntered] = useState(false);
+
+  // Strictly hide SAM while the homepage intro/splash video is visible
+  useEffect(() => {
+    const introActive = route === 'home' && !hasEntered;
+    document.body.dataset.samIntroActive = introActive ? '1' : '0';
+    window.dispatchEvent(new Event('sam-visibility-sync'));
+    return () => {
+      document.body.dataset.samIntroActive = '0';
+      window.dispatchEvent(new Event('sam-visibility-sync'));
+    };
+  }, [hasEntered, route]);
   const [showFloatingActions, setShowFloatingActions] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(
     () => window.matchMedia('(max-width: 767px)').matches

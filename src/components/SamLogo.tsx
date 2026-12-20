@@ -1,9 +1,12 @@
 import React from 'react';
 
+export type SamLogoState = 'idle' | 'listening' | 'speaking' | 'thinking';
+
 export interface SamLogoProps {
   size?: number;
-  variant?: 'maroon' | 'gold' | 'ivory';
+  variant?: 'maroon' | 'ivory' | 'gold';
   pulse?: boolean;
+  state?: SamLogoState;
   className?: string;
 }
 
@@ -11,31 +14,36 @@ export const SamLogo = React.memo(function SamLogo({
   size = 28,
   variant = 'maroon',
   pulse = false,
+  state = 'idle',
   className = '',
 }: SamLogoProps) {
+  const effectiveState: SamLogoState = pulse ? 'thinking' : state;
+  const active = effectiveState !== 'idle';
+  const gradId = `sam-medallion-${variant}`;
+
   const palette =
-    variant === 'gold'
+    variant === 'ivory'
       ? {
-          outerRing: '#F4D993',
-          discFill: '#C8A24A',
-          innerRing: '#5C0F1B',
-          glyphStroke: '#5C0F1B',
-          nibAccent: '#FFFDF9',
+          gradStart: '#FFFFFF',
+          gradEnd: '#F2E7D5',
+          ring: '#C8A24A',
+          glyph: '#4E0D18',
+          dot: '#C8A24A',
         }
-      : variant === 'ivory'
+      : variant === 'gold'
         ? {
-            outerRing: '#C8A24A',
-            discFill: '#FFFDF9',
-            innerRing: '#5C0F1B',
-            glyphStroke: '#5C0F1B',
-            nibAccent: '#C8A24A',
+            gradStart: '#DFBF72',
+            gradEnd: '#B8913A',
+            ring: '#F6E4B4',
+            glyph: '#3D0912',
+            dot: '#FFFDF9',
           }
         : {
-            outerRing: '#C8A24A',
-            discFill: '#5C0F1B',
-            innerRing: '#E3C26D',
-            glyphStroke: '#FFFDF9',
-            nibAccent: '#C8A24A',
+            gradStart: '#681322',
+            gradEnd: '#440A14',
+            ring: '#C8A24A',
+            glyph: '#FFFDF9',
+            dot: '#D8B45E',
           };
 
   return (
@@ -44,10 +52,14 @@ export const SamLogo = React.memo(function SamLogo({
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      {pulse && (
+      {active && (
         <span
-          className="absolute inset-0 rounded-full animate-ping opacity-40"
-          style={{ border: `2px solid ${palette.outerRing}` }}
+          className="absolute inset-0 rounded-full animate-ping"
+          style={{
+            border: `1.5px solid ${palette.ring}`,
+            opacity: effectiveState === 'speaking' ? 0.55 : 0.35,
+            animationDuration: effectiveState === 'thinking' ? '1.3s' : '1.9s',
+          }}
         />
       )}
       <svg
@@ -57,54 +69,45 @@ export const SamLogo = React.memo(function SamLogo({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        {/* Outer precision concentric Zero ring */}
+        <defs>
+          <radialGradient id={gradId} cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stopColor={palette.gradStart} />
+            <stop offset="100%" stopColor={palette.gradEnd} />
+          </radialGradient>
+        </defs>
+
+        {/* Outer medallion fill */}
+        <circle cx="32" cy="32" r="29" fill={`url(#${gradId})`} />
+
+        {/* Brushed gold architectural hairline */}
         <circle
           cx="32"
           cy="32"
-          r="29.5"
-          stroke={palette.outerRing}
-          strokeWidth="1.75"
-        />
-        {/* Inner emblem disc */}
-        <circle cx="32" cy="32" r="25" fill={palette.discFill} />
-        {/* Hairline inner Zero ring */}
-        <circle
-          cx="32"
-          cy="32"
-          r="22.5"
-          stroke={palette.innerRing}
-          strokeOpacity="0.45"
-          strokeWidth="0.9"
+          r="29"
+          stroke={palette.ring}
+          strokeOpacity="0.88"
+          strokeWidth="1.25"
         />
 
-        {/* Minimalist fountain-pen nib slit axis */}
-        <path
-          d="M32 12L36.5 22.5L32 26.5L27.5 22.5L32 12Z"
-          fill={palette.nibAccent}
-          fillOpacity="0.9"
-        />
-        <line
-          x1="32"
-          y1="14.5"
-          x2="32"
-          y2="24"
-          stroke={palette.discFill}
-          strokeWidth="1.2"
-          strokeLinecap="round"
-        />
-        <circle cx="32" cy="21" r="1.25" fill={palette.discFill} />
+        {/* Ultra-crisp editorial serif "S" optically centered */}
+        <text
+          x="31.5"
+          y="44.5"
+          textAnchor="middle"
+          fill={palette.glyph}
+          style={{
+            fontFamily: "'Playfair Display', Georgia, 'Times New Roman', serif",
+            fontSize: '36px',
+            fontWeight: 600,
+            letterSpacing: '-0.02em',
+            userSelect: 'none',
+          }}
+        >
+          S
+        </text>
 
-        {/* Geometric literary S intertwined with the nib */}
-        <path
-          d="M39.5 24.5C37.8 22.6 35.1 21.8 32 21.8C27.2 21.8 23.8 24.3 23.8 27.6C23.8 31.1 27.4 32.3 32.2 33.4C37.1 34.5 40.4 35.8 40.4 39.5C40.4 43.3 36.8 45.8 31.7 45.8C27.9 45.8 24.9 44.5 23.1 42.1"
-          stroke={palette.glyphStroke}
-          strokeWidth="3.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        {/* Subtle bottom nib tail / editorial punctuation dot */}
-        <circle cx="32" cy="50.5" r="1.6" fill={palette.nibAccent} />
+        {/* Single refined Shunya dot accent at upper-right */}
+        <circle cx="44.5" cy="18.5" r="2.2" fill={palette.dot} />
       </svg>
     </span>
   );
