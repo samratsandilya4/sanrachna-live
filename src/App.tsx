@@ -2084,7 +2084,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
               overflow-wrap: break-word;
             }
             .header-logos { gap: 2px; }
-            .header-separator { display: none; }
+            .header-separator { display: block; width: 1.5px; height: 24px; margin: 0 4px; flex-shrink: 0; }
             .floating-action-dock { gap: 6px; }
             .floating-action-dock button { width: 38px; height: 38px; }
           }
