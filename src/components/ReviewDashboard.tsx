@@ -55,6 +55,8 @@ import IssuePlannerAndBroadcast from '../studio/IssuePlannerAndBroadcast';
 import WaitlistViewer, { getWaitlistEntryKey } from '../studio/WaitlistViewer';
 import EditorialBoardManager from '../studio/EditorialBoardManager';
 import EditionsManager from '../studio/EditionsManager';
+import AnalyticsDashboard from '../studio/AnalyticsDashboard';
+import BlindAndBackupControls from '../studio/BlindAndBackupControls';
 import '../studio/studioThemes.css';
 
 interface ReviewDashboardProps {
@@ -463,6 +465,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [maintenanceEta, setMaintenanceEta] = useState('');
   const [maintenanceSaving, setMaintenanceSaving] = useState(false);
   const [maintenanceColumnsReady, setMaintenanceColumnsReady] = useState(true);
+  const [blindReviewMode, setBlindReviewMode] = useState(false);
+  const [blindReviewSaving, setBlindReviewSaving] = useState(false);
+  const [blindReviewColumnsReady, setBlindReviewColumnsReady] = useState(true);
 
   // Edition Waitlist
   const [waitlistEntries, setWaitlistEntries] = useState<WaitlistEntry[]>([]);
@@ -1053,6 +1058,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setMaintenanceTitle(parsedMaint.maintenance_title);
       setMaintenanceMessage(parsedMaint.maintenance_message);
       setMaintenanceEta(parsedMaint.maintenance_eta);
+      const hasBlindCol = Object.prototype.hasOwnProperty.call(portalData, 'blind_review_mode');
+      setBlindReviewColumnsReady(hasBlindCol);
+      setBlindReviewMode(portalData.blind_review_mode === true);
     }
 
     void fetchWaitlist();
@@ -1633,6 +1641,68 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setWaitlistDeletingKey(null);
     }
   };
+
+  const handleToggleBlindReviewMode = useCallback(
+    async (nextEnabled: boolean) => {
+      if (!permissions.canManageControls) {
+        return { ok: false, error: 'Your current role does not have permission for this action.' };
+      }
+      const prev = blindReviewMode;
+      setBlindReviewMode(nextEnabled);
+      setBlindReviewSaving(true);
+      try {
+        const { data: updated, error } = await supabase
+          .from('portal_settings')
+          .update({
+            blind_review_mode: nextEnabled,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', 'sanrachna_2026')
+          .select('id')
+          .maybeSingle();
+
+        if (error) {
+          setBlindReviewMode(prev);
+          if (isMissingColumnError(error)) {
+            setBlindReviewColumnsReady(false);
+            return {
+              ok: false,
+              error: 'Run the Phase D SQL migration in Supabase to add blind_review_mode first.',
+            };
+          }
+          return { ok: false, error: getMutationErrorMessage(error) };
+        }
+        if (!updated) {
+          setBlindReviewMode(prev);
+          return { ok: false, error: 'portal_settings row sanrachna_2026 was not found.' };
+        }
+        setBlindReviewColumnsReady(true);
+        pushToast(
+          nextEnabled ? 'Blind Review Mode ON' : 'Blind Review Mode OFF',
+          nextEnabled
+            ? 'Contributor identities are now hidden for unbiased judging.'
+            : 'Contributor identities are visible again.'
+        );
+        return { ok: true };
+      } catch (err) {
+        setBlindReviewMode(prev);
+        return {
+          ok: false,
+          error: err instanceof Error ? getMutationErrorMessage(err) : 'Unable to update setting.',
+        };
+      } finally {
+        setBlindReviewSaving(false);
+      }
+    },
+    [permissions.canManageControls, blindReviewMode, getMutationErrorMessage, pushToast]
+  );
+
+  const handleBackupComplete = useCallback(
+    (summary: string) => {
+      pushToast('Backup Downloaded', summary, 'emerald');
+    },
+    [pushToast]
+  );
 
   // Editorial Board CMS Handlers (memoized so typing/editing stays instant)
   const handleCreateBoardMember = useCallback(
@@ -3500,6 +3570,15 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onBulkStatusChange={handleBulkStatusChange}
               onRefresh={fetchSubmissions}
               onOpenPrint={(m) => setPrintMode(m)}
+              blindReviewGlobal={blindReviewMode}
+              canOverrideBlindReview={permissions.canManageControls}
+            />
+          ) : activeTab === 'analytics' ? (
+            <AnalyticsDashboard
+              submissions={submissions}
+              waitlistEntries={waitlistEntries}
+              boardMembers={boardMembers}
+              editions={magazineEditions}
             />
           ) : activeTab === 'waitlist' ? (
             <WaitlistViewer
@@ -3577,6 +3656,16 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 onToggleMaintenanceMode={handleToggleMaintenanceMode}
                 onSaveMaintenanceCopy={handleSaveMaintenanceCopy}
               />
+              {activeTab === 'controls' && permissions.canManageControls && (
+                <BlindAndBackupControls
+                  blindReviewMode={blindReviewMode}
+                  blindReviewSaving={blindReviewSaving}
+                  blindReviewColumnsReady={blindReviewColumnsReady}
+                  currentUserEmail={userEmail}
+                  onToggleBlindReviewMode={handleToggleBlindReviewMode}
+                  onBackupComplete={handleBackupComplete}
+                />
+              )}
               {activeTab === 'controls' && (
                 <section className="sx2-panel st-luxury-sheet editions-admin-panel">
                   <div className="editions-admin-panel-heading">

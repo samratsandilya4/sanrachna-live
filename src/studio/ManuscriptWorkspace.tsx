@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import type {
   PrePressChecklist,
   PrintMode,
@@ -39,7 +40,15 @@ interface ManuscriptWorkspaceProps {
   canDeleteSubmissions: boolean;
   canEditSubmissions: boolean;
   canPrintCertificates: boolean;
+  blindReviewGlobal?: boolean;
+  canOverrideBlindReview?: boolean;
 }
+
+const getMaskedAuthorName = (referenceId: string): string => {
+  const clean = (referenceId || '').trim();
+  const last4 = clean.length >= 4 ? clean.slice(-4).toUpperCase() : clean.toUpperCase() || 'ANON';
+  return `Anonymous Contributor (#${last4})`;
+};
 
 export default function ManuscriptWorkspace({
   submissions,
@@ -59,6 +68,8 @@ export default function ManuscriptWorkspace({
   canDeleteSubmissions,
   canEditSubmissions,
   canPrintCertificates,
+  blindReviewGlobal = false,
+  canOverrideBlindReview = false,
 }: ManuscriptWorkspaceProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [searchQuery, setSearchQuery] = useState('');
@@ -66,6 +77,20 @@ export default function ManuscriptWorkspace({
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
   const [paperReader, setPaperReader] = useState(false);
+  const [localBlindPreview, setLocalBlindPreview] = useState(false);
+  const [revealedRefs, setRevealedRefs] = useState<Record<string, boolean>>({});
+
+  const blindModeActive = blindReviewGlobal || (canOverrideBlindReview && localBlindPreview);
+  const isEntryBlind = (refId: string): boolean => {
+    if (!blindModeActive) return false;
+    if (canOverrideBlindReview && blindReviewGlobal && revealedRefs[refId]) return false;
+    return true;
+  };
+  const displayAuthor = (item: SubmissionRow): string =>
+    isEntryBlind(item.reference_id) ? getMaskedAuthorName(item.reference_id) : item.full_name;
+  const toggleRevealRef = (refId: string) => {
+    setRevealedRefs((prev) => ({ ...prev, [refId]: !prev[refId] }));
+  };
 
   const selectedEntry = useMemo(
     () => submissions.find((s) => s.reference_id === selectedRef) || null,
@@ -120,15 +145,16 @@ export default function ManuscriptWorkspace({
       if (typeFilter !== 'ALL' && item.submission_type !== typeFilter) return false;
       if (onlyDuplicates && !duplicateMap[item.reference_id]) return false;
       if (!q) return true;
+      const blind = isEntryBlind(item.reference_id);
       return (
         item.reference_id.toLowerCase().includes(q) ||
-        item.full_name.toLowerCase().includes(q) ||
-        item.email.toLowerCase().includes(q) ||
+        (!blind && item.full_name.toLowerCase().includes(q)) ||
+        (!blind && item.email.toLowerCase().includes(q)) ||
         item.submission_type.toLowerCase().includes(q) ||
         (item.title_description || '').toLowerCase().includes(q)
       );
     });
-  }, [submissions, searchQuery, statusFilter, typeFilter, onlyDuplicates, duplicateMap]);
+  }, [submissions, searchQuery, statusFilter, typeFilter, onlyDuplicates, duplicateMap, blindModeActive, canOverrideBlindReview, blindReviewGlobal, revealedRefs]);
 
   const activeMeta: SubmissionMetaLocal = selectedEntry
     ? { ...DEFAULT_META, ...(metaMap[selectedEntry.reference_id] || {}) }
@@ -212,6 +238,49 @@ export default function ManuscriptWorkspace({
           gap: '10px',
         }}
       >
+        {blindModeActive && (
+          <div
+            role="status"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+              padding: '8px 14px',
+              borderRadius: '10px',
+              background: 'rgba(200, 162, 74, 0.14)',
+              border: '1px solid rgba(182, 134, 33, 0.45)',
+              color: '#7A540E',
+              fontSize: '12px',
+              fontWeight: 700,
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+              <EyeOff size={14} />
+              Blind Review Mode Active — Contributor identities are hidden
+            </span>
+            {canOverrideBlindReview && !blindReviewGlobal && localBlindPreview && (
+              <button
+                type="button"
+                onClick={() => setLocalBlindPreview(false)}
+                style={{
+                  border: '1px solid rgba(182, 134, 33, 0.45)',
+                  background: '#FFFDF9',
+                  color: '#5C0F1B',
+                  borderRadius: '999px',
+                  padding: '3px 10px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Exit Preview
+              </button>
+            )}
+          </div>
+        )}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
           {[
             { label: 'TOTAL ENTRIES', val: stats.total, filter: 'ALL', color: 'var(--sx-text)' },
@@ -246,7 +315,11 @@ export default function ManuscriptWorkspace({
             type="text"
             className="sx2-input"
             style={{ flex: 1, minWidth: '190px' }}
-            placeholder="Search author, SAN-2026-XXXX, email, title... (↑ ↓ keys)"
+            placeholder={
+              blindModeActive
+                ? 'Search SAN-2026-XXXX, format, title... (Blind mode hides names/emails)'
+                : 'Search author, SAN-2026-XXXX, email, title... (↑ ↓ keys)'
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -293,10 +366,33 @@ export default function ManuscriptWorkspace({
             ))}
           </div>
 
-          <button type="button" className="sx2-btn-ghost" onClick={() => exportSubmissionsCsv(filtered)}>
+          {canOverrideBlindReview && !blindReviewGlobal && (
+            <button
+              type="button"
+              className={`sx2-btn-ghost ${localBlindPreview ? 'active-pill' : ''}`}
+              onClick={() => setLocalBlindPreview((v) => !v)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              title="Locally preview Blind Review Mode"
+            >
+              <EyeOff size={13} />
+              <span>{localBlindPreview ? 'Blind Preview ON' : 'Preview Blind'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="sx2-btn-ghost"
+            onClick={() => exportSubmissionsCsv(filtered)}
+            disabled={blindModeActive && !canOverrideBlindReview}
+            title={blindModeActive && !canOverrideBlindReview ? 'Disabled during Blind Review Mode' : 'Export CSV'}
+          >
             ⬇ CSV
           </button>
-          <button type="button" className="sx2-btn-ghost" onClick={() => onOpenPrint('shortlist')}>
+          <button
+            type="button"
+            className="sx2-btn-ghost"
+            onClick={() => onOpenPrint('shortlist')}
+            disabled={blindModeActive && !canOverrideBlindReview}
+          >
             🖨 List
           </button>
           <button type="button" className="sx2-btn-ghost" onClick={onRefresh} title="Refresh">
@@ -424,7 +520,9 @@ export default function ManuscriptWorkspace({
                         {item.status || 'Received'}
                       </span>
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: '14.5px', marginTop: '5px' }}>{item.full_name}</div>
+                    <div style={{ fontWeight: 700, fontSize: '14.5px', marginTop: '5px' }}>
+                      {displayAuthor(item)}
+                    </div>
                     <div style={{ fontSize: '12px', color: 'var(--sx-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {item.title_description}
                     </div>
@@ -479,20 +577,35 @@ export default function ManuscriptWorkspace({
                   >
                     📖 Focus Paper
                   </button>
-                  {canPrintCertificates && (
+                  {canOverrideBlindReview && blindReviewGlobal && (
+                    <button
+                      type="button"
+                      className="sx2-btn-ghost"
+                      onClick={() => toggleRevealRef(selectedEntry.reference_id)}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      {isEntryBlind(selectedEntry.reference_id) ? <Eye size={14} /> : <EyeOff size={14} />}
+                      <span>
+                        {isEntryBlind(selectedEntry.reference_id) ? 'Reveal Identity' : 'Re-mask Identity'}
+                      </span>
+                    </button>
+                  )}
+                  {canPrintCertificates && !isEntryBlind(selectedEntry.reference_id) && (
                     <button type="button" className="sx2-btn-maroon" onClick={() => onOpenPrint('certificate')}>
                       🎓 E-Certificate
                     </button>
                   )}
-                  <button type="button" className="sx2-btn-gold" onClick={() => onOpenPrint('author_card')}>
-                    🪪 Author Card
-                  </button>
+                  {!isEntryBlind(selectedEntry.reference_id) && (
+                    <button type="button" className="sx2-btn-gold" onClick={() => onOpenPrint('author_card')}>
+                      🪪 Author Card
+                    </button>
+                  )}
                 </div>
 
                 <div className="sx2-panel">
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
                     <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
-                      {selectedEntry.author_photo_url && (
+                      {!isEntryBlind(selectedEntry.reference_id) && selectedEntry.author_photo_url && (
                         <img
                           src={selectedEntry.author_photo_url}
                           alt={selectedEntry.full_name}
@@ -518,44 +631,52 @@ export default function ManuscriptWorkspace({
                           </button>
                         </div>
                         <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '23px', margin: '2px 0' }}>
-                          {selectedEntry.full_name}
+                          {displayAuthor(selectedEntry)}
                         </h2>
-                        <div className="sx2-muted">
-                          {selectedEntry.contributed_by}
-                          {selectedEntry.semester_class ? ` • ${selectedEntry.semester_class}` : ''}
-                          {selectedEntry.designation ? ` • ${selectedEntry.designation}` : ''} • {selectedEntry.institution_name}
-                        </div>
+                        {isEntryBlind(selectedEntry.reference_id) ? (
+                          <div className="sx2-muted" style={{ fontSize: '12px' }}>
+                            Personal identifiers, email, phone, and portrait are masked for unbiased review.
+                          </div>
+                        ) : (
+                          <div className="sx2-muted">
+                            {selectedEntry.contributed_by}
+                            {selectedEntry.semester_class ? ` • ${selectedEntry.semester_class}` : ''}
+                            {selectedEntry.designation ? ` • ${selectedEntry.designation}` : ''} • {selectedEntry.institution_name}
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <a
-                        href={`mailto:${selectedEntry.email}?subject=${encodeURIComponent(
-                          `संRACHNA 2026 — ${selectedEntry.reference_id}`
-                        )}&body=${encodeURIComponent(waMessage)}`}
-                        className="sx2-btn-ghost"
-                      >
-                        ✉ Email
-                      </a>
-                      {selectedEntry.phone && (
-                        <>
-                          <button type="button" className="sx2-btn-ghost" onClick={() => setShowWaBox((v) => !v)}>
-                            ✎ Templates
-                          </button>
-                          <a
-                            href={buildWhatsAppHref(selectedEntry.phone, waMessage)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="sx2-btn-wa"
-                          >
-                            WhatsApp ↗
-                          </a>
-                        </>
-                      )}
-                    </div>
+                    {!isEntryBlind(selectedEntry.reference_id) && (
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <a
+                          href={`mailto:${selectedEntry.email}?subject=${encodeURIComponent(
+                            `संRACHNA 2026 — ${selectedEntry.reference_id}`
+                          )}&body=${encodeURIComponent(waMessage)}`}
+                          className="sx2-btn-ghost"
+                        >
+                          ✉ Email
+                        </a>
+                        {selectedEntry.phone && (
+                          <>
+                            <button type="button" className="sx2-btn-ghost" onClick={() => setShowWaBox((v) => !v)}>
+                              ✎ Templates
+                            </button>
+                            <a
+                              href={buildWhatsAppHref(selectedEntry.phone, waMessage)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="sx2-btn-wa"
+                            >
+                              WhatsApp ↗
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
 
-                  {showWaBox && (
+                  {!isEntryBlind(selectedEntry.reference_id) && showWaBox && (
                     <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--sx-border)' }}>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
                         {COMMS_TEMPLATES.map((tpl) => (
@@ -606,7 +727,7 @@ export default function ManuscriptWorkspace({
                         📄 File 02 ↗
                       </a>
                     )}
-                    {selectedEntry.author_photo_url && (
+                    {!isEntryBlind(selectedEntry.reference_id) && selectedEntry.author_photo_url && (
                       <a href={selectedEntry.author_photo_url} target="_blank" rel="noopener noreferrer" className="sx2-btn-ghost">
                         🖼 Portrait ↗
                       </a>
@@ -807,7 +928,7 @@ export default function ManuscriptWorkspace({
                       }}
                     >
                       <div style={{ fontFamily: 'monospace', fontSize: '10.5px', color: 'var(--sx-accent)' }}>{item.reference_id}</div>
-                      <div style={{ fontWeight: 700, fontSize: '13px', marginTop: '2px' }}>{item.full_name}</div>
+                      <div style={{ fontWeight: 700, fontSize: '13px', marginTop: '2px' }}>{displayAuthor(item)}</div>
                       <div style={{ fontSize: '11.5px', color: 'var(--sx-muted)' }}>{item.title_description}</div>
                     </button>
                   ))}
@@ -824,7 +945,9 @@ export default function ManuscriptWorkspace({
           style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '18px 22px 64px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '14px' }}
         >
           {filtered.map((item) => {
-            const imgSrc = item.content_file_1_url || item.author_photo_url;
+            const imgSrc = isEntryBlind(item.reference_id)
+              ? item.content_file_1_url
+              : item.content_file_1_url || item.author_photo_url;
             return (
               <div
                 key={item.reference_id}
@@ -843,7 +966,7 @@ export default function ManuscriptWorkspace({
                   />
                 )}
                 <div style={{ fontFamily: 'monospace', fontSize: '10.5px', color: 'var(--sx-accent)' }}>{item.reference_id}</div>
-                <div style={{ fontWeight: 700, fontSize: '14px' }}>{item.full_name}</div>
+                <div style={{ fontWeight: 700, fontSize: '14px' }}>{displayAuthor(item)}</div>
                 <div style={{ fontSize: '12px', color: 'var(--sx-muted)' }}>{item.title_description}</div>
               </div>
             );
