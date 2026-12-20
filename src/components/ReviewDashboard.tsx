@@ -484,7 +484,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        pushToast('Status Email Failed', result.error || 'Unable to send status email.', 'maroon');
+        pushToast(
+          'Status Email Failed',
+          `${result.step || 'resend_send'}: ${result.error || 'Unable to send status email.'}`,
+          'maroon'
+        );
       } else if (result.skipped === 'no_resend_key') {
         pushToast('Email Skipped', 'No mail key configured', 'gold');
       } else if (result.skipped === 'already_notified') {

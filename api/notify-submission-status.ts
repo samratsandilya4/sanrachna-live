@@ -42,30 +42,55 @@ export default async function handler(req: any, res: any) {
   const serviceRoleKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY || ''
   ).trim().replace(/^['"]|['"]$/g, '');
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (!supabaseUrl) {
     return res.status(500).json({
-      error: '[configuration] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on Vercel',
+      ok: false,
+      step: 'env_check',
+      error: 'Missing Supabase URL env var',
+    });
+  }
+  if (!serviceRoleKey) {
+    return res.status(500).json({
+      ok: false,
+      step: 'env_check',
+      error: 'Missing service role key env var',
     });
   }
   if (!supabaseUrl.startsWith('https://')) {
     return res.status(500).json({
-      error: '[configuration] SUPABASE_URL must start with https://',
+      ok: false,
+      step: 'env_check',
+      error: 'SUPABASE_URL must start with https://',
     });
   }
 
   const authorization = req.headers?.authorization;
   if (typeof authorization !== 'string' || !authorization.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Authentication required.' });
+    return res.status(401).json({
+      ok: false,
+      step: 'auth_check',
+      error: 'Authentication required.',
+    });
   }
   const token = authorization.slice('Bearer '.length).trim();
-  if (!token) return res.status(401).json({ error: 'Authentication required.' });
+  if (!token) {
+    return res.status(401).json({
+      ok: false,
+      step: 'auth_check',
+      error: 'Authentication required.',
+    });
+  }
 
   let body: any = req.body || {};
   if (typeof body === 'string') {
     try {
       body = JSON.parse(body);
     } catch {
-      return res.status(400).json({ error: 'Invalid JSON request body.' });
+      return res.status(400).json({
+        ok: false,
+        step: 'auth_check',
+        error: 'Invalid JSON request body.',
+      });
     }
   }
 
@@ -76,7 +101,13 @@ export default async function handler(req: any, res: any) {
   const editorialNote = typeof body.editorial_note === 'string'
     ? body.editorial_note.trim()
     : '';
-  if (!referenceId) return res.status(400).json({ error: 'Reference ID is required.' });
+  if (!referenceId) {
+    return res.status(400).json({
+      ok: false,
+      step: 'db_read',
+      error: 'Reference ID is required.',
+    });
+  }
 
   if (!eligibleStatuses.has(status)) {
     return res.status(200).json({ skipped: 'not_eligible' });
@@ -90,7 +121,11 @@ export default async function handler(req: any, res: any) {
     const { data: authData, error: authError } =
       await supabaseAdmin.auth.getUser(token);
     if (authError || !authData?.user?.email) {
-      return res.status(401).json({ error: 'Invalid or expired session.' });
+      return res.status(401).json({
+        ok: false,
+        step: 'auth_check',
+        error: authError?.message || 'Invalid or expired session.',
+      });
     }
 
     const callerEmail = authData.user.email.trim().toLowerCase();
@@ -100,13 +135,21 @@ export default async function handler(req: any, res: any) {
       .ilike('email', callerEmail)
       .limit(1);
     if (callerRoleError) {
-      return res.status(500).json({ error: callerRoleError.message });
+      return res.status(500).json({
+        ok: false,
+        step: 'auth_check',
+        error: callerRoleError.message,
+      });
     }
     const callerAllowed = (callerRoles || []).some((row: { role?: string }) =>
       allowedRoles.has(String(row.role || '').trim().toLowerCase())
     );
     if (!callerAllowed) {
-      return res.status(403).json({ error: 'Editorial Studio access is required.' });
+      return res.status(403).json({
+        ok: false,
+        step: 'auth_check',
+        error: 'Editorial Studio access is required.',
+      });
     }
 
     const { data: submission, error: submissionError } = await supabaseAdmin
@@ -117,10 +160,18 @@ export default async function handler(req: any, res: any) {
       .eq('reference_id', referenceId)
       .maybeSingle();
     if (submissionError) {
-      return res.status(400).json({ error: submissionError.message });
+      return res.status(400).json({
+        ok: false,
+        step: 'db_read',
+        error: submissionError.message,
+      });
     }
     if (!submission) {
-      return res.status(404).json({ error: 'Submission not found.' });
+      return res.status(404).json({
+        ok: false,
+        step: 'db_read',
+        error: 'Submission not found.',
+      });
     }
 
     let trackingColumnAvailable = true;
@@ -133,7 +184,11 @@ export default async function handler(req: any, res: any) {
       if (isMissingOptionalColumnError(trackingError)) {
         trackingColumnAvailable = false;
       } else {
-        return res.status(400).json({ error: trackingError.message });
+        return res.status(400).json({
+          ok: false,
+          step: 'db_read',
+          error: trackingError.message,
+        });
       }
     } else if (tracking?.last_notified_status === status) {
       return res.status(200).json({ skipped: 'already_notified' });
@@ -141,14 +196,22 @@ export default async function handler(req: any, res: any) {
 
     const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
     if (!resendApiKey) {
-      return res.status(200).json({ skipped: 'no_resend_key' });
+      return res.status(200).json({
+        ok: true,
+        step: 'resend_send',
+        skipped: 'no_resend_key',
+      });
     }
 
     const recipientEmail = typeof submission.email === 'string'
       ? submission.email.trim()
       : '';
     if (!recipientEmail) {
-      return res.status(200).json({ skipped: 'missing_recipient' });
+      return res.status(200).json({
+        ok: true,
+        step: 'db_read',
+        skipped: 'missing_recipient',
+      });
     }
 
     const encodedRef = encodeURIComponent(referenceId);
@@ -198,6 +261,8 @@ export default async function handler(req: any, res: any) {
     if (!resendResponse.ok) {
       const resendError = await resendResponse.text();
       return res.status(502).json({
+        ok: false,
+        step: 'resend_send',
         error: `Resend rejected the message: ${resendError.slice(0, 300)}`,
       });
     }
@@ -212,15 +277,20 @@ export default async function handler(req: any, res: any) {
         !isMissingOptionalColumnError(notifiedUpdate.error)
       ) {
         return res.status(200).json({
+          ok: true,
           sent: true,
+          step: 'db_update',
           duplicate_guard: 'update_failed',
+          error: notifiedUpdate.error.message,
         });
       }
     }
 
-    return res.status(200).json({ sent: true });
+    return res.status(200).json({ ok: true, sent: true, step: 'db_update' });
   } catch (error) {
     return res.status(500).json({
+      ok: false,
+      step: 'db_read',
       error: error instanceof Error ? error.message : 'Unable to send status email.',
     });
   }
