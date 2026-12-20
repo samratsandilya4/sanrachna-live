@@ -23,7 +23,6 @@ import SeasonalAmbience from './components/SeasonalAmbience';
 import MaintenanceScreen from './components/MaintenanceScreen';
 import NotFoundPage from './components/NotFoundPage';
 import SamCapsule from './components/SamCapsule';
-import { SamSuggestions } from './components/SamSuggestions';
 import { ThemePromptGenerator } from './components/ThemePromptGenerator';
 import useSmoothScroll, { lockSmoothScroll, unlockSmoothScroll } from './hooks/useSmoothScroll';
 import useSeasonalAmbiencePreference from './hooks/useSeasonalAmbiencePreference';
@@ -2547,7 +2546,6 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           </div>
 
           <div style={{ maxWidth: '1120px', margin: '0 auto 24px', padding: '0 20px' }}>
-            <SamSuggestions variant="public" />
           </div>
 
           {/* =========================================================================== */}
