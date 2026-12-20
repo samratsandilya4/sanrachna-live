@@ -12,6 +12,18 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#039;');
 }
 
+function isMissingOptionalColumnError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { code?: string; message?: string; details?: string };
+  const combined = `${record.code || ''} ${record.message || ''} ${record.details || ''}`;
+  return (
+    record.code === '42703' ||
+    record.code === 'PGRST204' ||
+    record.code === 'PGRST202' ||
+    /column.*(does not exist|not found)|last_notified_status.*(does not exist|not found)/i.test(combined)
+  );
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -33,6 +45,11 @@ export default async function handler(req: any, res: any) {
   if (!supabaseUrl || !serviceRoleKey) {
     return res.status(500).json({
       error: '[configuration] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on Vercel',
+    });
+  }
+  if (!supabaseUrl.startsWith('https://')) {
+    return res.status(500).json({
+      error: '[configuration] SUPABASE_URL must start with https://',
     });
   }
 
@@ -81,7 +98,7 @@ export default async function handler(req: any, res: any) {
       .from('editorial_roles')
       .select('role')
       .ilike('email', callerEmail)
-      .limit(5);
+      .limit(1);
     if (callerRoleError) {
       return res.status(500).json({ error: callerRoleError.message });
     }
@@ -94,7 +111,9 @@ export default async function handler(req: any, res: any) {
 
     const { data: submission, error: submissionError } = await supabaseAdmin
       .from('submissions')
-      .select('*')
+      .select(
+        'reference_id, full_name, email, submission_type, title_description, status, editorial_note'
+      )
       .eq('reference_id', referenceId)
       .maybeSingle();
     if (submissionError) {
@@ -103,7 +122,20 @@ export default async function handler(req: any, res: any) {
     if (!submission) {
       return res.status(404).json({ error: 'Submission not found.' });
     }
-    if (submission.last_notified_status === status) {
+
+    let trackingColumnAvailable = true;
+    const { data: tracking, error: trackingError } = await supabaseAdmin
+      .from('submissions')
+      .select('last_notified_status')
+      .eq('reference_id', referenceId)
+      .maybeSingle();
+    if (trackingError) {
+      if (isMissingOptionalColumnError(trackingError)) {
+        trackingColumnAvailable = false;
+      } else {
+        return res.status(400).json({ error: trackingError.message });
+      }
+    } else if (tracking?.last_notified_status === status) {
       return res.status(200).json({ skipped: 'already_notified' });
     }
 
@@ -128,6 +160,7 @@ export default async function handler(req: any, res: any) {
     const trackUrl = baseUrl ? `${baseUrl}/track/${encodedRef}` : `/track/${encodedRef}`;
     const verifyUrl = baseUrl ? `${baseUrl}/verify/${encodedRef}` : `/verify/${encodedRef}`;
     const fromEmail =
+      process.env.RESEND_FROM_EMAIL ||
       process.env.NOTIFY_FROM_EMAIL ||
       process.env.FROM_EMAIL ||
       'Sanrachna Editorial <onboarding@resend.dev>';
@@ -169,13 +202,20 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    const notifiedUpdate = await supabaseAdmin
-      .from('submissions')
-      .update({ last_notified_status: status })
-      .eq('reference_id', referenceId);
-    if (notifiedUpdate.error) {
-      // Optional migration: last_notified_status may not exist yet.
-      return res.status(200).json({ sent: true, duplicate_guard: 'optional_column_missing' });
+    if (trackingColumnAvailable) {
+      const notifiedUpdate = await supabaseAdmin
+        .from('submissions')
+        .update({ last_notified_status: status })
+        .eq('reference_id', referenceId);
+      if (
+        notifiedUpdate.error &&
+        !isMissingOptionalColumnError(notifiedUpdate.error)
+      ) {
+        return res.status(200).json({
+          sent: true,
+          duplicate_guard: 'update_failed',
+        });
+      }
     }
 
     return res.status(200).json({ sent: true });
