@@ -139,6 +139,100 @@ async function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+let activeCreatePatternGuards = 0;
+let savedCreatePattern: CanvasRenderingContext2D['createPattern'] | null = null;
+let transparentPixelCanvas: HTMLCanvasElement | null = null;
+
+function getTransparentPixelCanvas(): HTMLCanvasElement {
+  if (!transparentPixelCanvas) {
+    transparentPixelCanvas = document.createElement('canvas');
+    transparentPixelCanvas.width = 1;
+    transparentPixelCanvas.height = 1;
+  }
+  return transparentPixelCanvas;
+}
+
+function isZeroSizedPatternSource(image: CanvasImageSource | null | undefined): boolean {
+  if (!image || typeof image !== 'object') return true;
+  if (typeof HTMLCanvasElement !== 'undefined' && image instanceof HTMLCanvasElement) {
+    return image.width === 0 || image.height === 0;
+  }
+  if (typeof HTMLImageElement !== 'undefined' && image instanceof HTMLImageElement) {
+    return (
+      image.naturalWidth === 0 ||
+      image.naturalHeight === 0 ||
+      image.width === 0 ||
+      image.height === 0
+    );
+  }
+  if (typeof SVGImageElement !== 'undefined' && image instanceof SVGImageElement) {
+    return image.width.baseVal.value === 0 || image.height.baseVal.value === 0;
+  }
+  if (typeof OffscreenCanvas !== 'undefined' && image instanceof OffscreenCanvas) {
+    return image.width === 0 || image.height === 0;
+  }
+  if (typeof HTMLVideoElement !== 'undefined' && image instanceof HTMLVideoElement) {
+    return image.videoWidth === 0 || image.videoHeight === 0;
+  }
+  if ('width' in image && 'height' in image) {
+    const w = (image as { width?: unknown }).width;
+    const h = (image as { height?: unknown }).height;
+    if (typeof w === 'number' && typeof h === 'number') {
+      return w === 0 || h === 0 || !Number.isFinite(w) || !Number.isFinite(h);
+    }
+  }
+  return false;
+}
+
+async function withSafeCreatePattern<T>(fn: () => Promise<T>): Promise<T> {
+  const proto =
+    typeof CanvasRenderingContext2D !== 'undefined'
+      ? CanvasRenderingContext2D.prototype
+      : null;
+
+  if (!proto) {
+    return await fn();
+  }
+
+  if (activeCreatePatternGuards === 0) {
+    savedCreatePattern = proto.createPattern;
+    const originalCreatePattern = savedCreatePattern;
+
+    proto.createPattern = function safeCreatePattern(
+      this: CanvasRenderingContext2D,
+      image: CanvasImageSource,
+      repetition: string | null
+    ): CanvasPattern | null {
+      const safeImage = isZeroSizedPatternSource(image)
+        ? getTransparentPixelCanvas()
+        : image;
+      try {
+        return originalCreatePattern.call(this, safeImage, repetition);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          (error instanceof DOMException && error.name === 'InvalidStateError') ||
+          /width or height of 0|createPattern/i.test(message)
+        ) {
+          return originalCreatePattern.call(this, getTransparentPixelCanvas(), repetition);
+        }
+        throw error;
+      }
+    };
+  }
+
+  activeCreatePatternGuards += 1;
+  try {
+    return await fn();
+  } finally {
+    activeCreatePatternGuards = Math.max(0, activeCreatePatternGuards - 1);
+    if (activeCreatePatternGuards === 0 && savedCreatePattern) {
+      proto.createPattern = savedCreatePattern;
+      savedCreatePattern = null;
+    }
+  }
+}
+
 async function waitForTwoFrames(): Promise<void> {
   await new Promise<void>((resolve) => {
     window.requestAnimationFrame(() => {
@@ -489,143 +583,194 @@ export async function renderCertificateToCanvas(entry: SubmissionRow): Promise<H
     await waitForTwoFrames();
 
     try {
-      return await html2canvas(stage, {
-        scale: 2,
-        width: 1122,
-        height: 793,
-        windowWidth: 1122,
-        windowHeight: 793,
-        backgroundColor: '#FFFDF7',
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        imageTimeout: 15000,
-        onclone: (clonedDocument) => {
-          const captureOverrides = clonedDocument.createElement('style');
-          captureOverrides.textContent = `
-            .lux-stage {
-              width: 1122px !important;
-              height: 793px !important;
-              max-width: 1122px !important;
-              margin: 0 !important;
-              border-radius: 0 !important;
-              overflow: hidden !important;
-            }
-            .lux-sheet {
-              width: 1122px !important;
-              height: 793px !important;
-              background-color: #FAF5EB !important;
-            }
-            /* Prevent 0x0 createPattern crashes from SVG noise data-URIs & repeating gradients */
-            .lux-grain,
-            .lux-qr-texture,
-            .sx2-paper-grain {
-              background: none !important;
-              background-image: none !important;
-            }
-            /* Preserve solid maroon text fix (no gradient-text boxes in html2canvas) */
-            .lux-college,
-            .lux-title,
-            .lux-name {
-              background: none !important;
-              background-image: none !important;
-              background-clip: border-box !important;
-              -webkit-background-clip: border-box !important;
-              -webkit-text-fill-color: initial !important;
-              color: #5A0E19 !important;
-            }
-            .lux-name {
-              color: #6B1220 !important;
-            }
-            /* Ensure gradient decorative dividers never collapse to 0px */
-            .lux-ribbon-line {
-              width: 72px !important;
-              min-width: 48px !important;
-              height: 1px !important;
-              min-height: 1px !important;
-            }
-            .lux-sub-bar {
-              width: 64px !important;
-              min-width: 64px !important;
-              height: 2px !important;
-              min-height: 2px !important;
-            }
-            .lux-nf-line {
-              width: 120px !important;
-              min-width: 120px !important;
-              height: 2px !important;
-              min-height: 2px !important;
-            }
-            .lux-spine-vline {
-              width: 1px !important;
-              min-width: 1px !important;
-              height: 44px !important;
-              min-height: 44px !important;
-            }
-            .lux-meta-bar {
-              width: 3px !important;
-              min-width: 3px !important;
-              min-height: 28px !important;
-            }
-            .lux-canvas {
-              padding-bottom: 18px !important;
-            }
-            .lux-footer {
-              min-height: 112px !important;
-              padding-bottom: 8px !important;
-            }
-          `;
-          clonedDocument.head.appendChild(captureOverrides);
-
-          const clonedView = clonedDocument.defaultView;
-          const clonedRoot = clonedDocument.querySelector<HTMLElement>('.lux-stage') || clonedDocument.body;
-          const allElements = [
-            clonedRoot,
-            ...Array.from(clonedRoot.querySelectorAll<HTMLElement>('*')),
-          ];
-
-          for (const el of allElements) {
-            if (el.tagName === 'CANVAS') {
-              const canvasEl = el as HTMLCanvasElement;
-              if (canvasEl.width === 0 || canvasEl.height === 0) {
-                canvasEl.style.display = 'none';
-                canvasEl.remove();
+      return await withSafeCreatePattern(() =>
+        html2canvas(stage, {
+          scale: 2,
+          width: 1122,
+          height: 793,
+          windowWidth: 1122,
+          windowHeight: 793,
+          backgroundColor: '#FFFDF7',
+          useCORS: true,
+          allowTaint: false,
+          logging: false,
+          imageTimeout: 15000,
+          onclone: (clonedDocument) => {
+            const captureOverrides = clonedDocument.createElement('style');
+            captureOverrides.textContent = `
+              .lux-stage {
+                width: 1122px !important;
+                height: 793px !important;
+                max-width: 1122px !important;
+                margin: 0 !important;
+                border-radius: 0 !important;
+                overflow: hidden !important;
               }
-              continue;
-            }
-
-            if (el.tagName === 'IMG') {
-              const imgEl = el as HTMLImageElement;
-              imgEl.crossOrigin = 'anonymous';
-              if (
-                imgEl.dataset.brokenCertImg === 'true' ||
-                !imgEl.getAttribute('src') ||
-                (imgEl.complete && (imgEl.naturalWidth === 0 || imgEl.naturalHeight === 0))
-              ) {
-                imgEl.style.display = 'none';
-                imgEl.style.visibility = 'hidden';
-                imgEl.removeAttribute('src');
+              .lux-sheet {
+                width: 1122px !important;
+                height: 793px !important;
+                background-color: #FAF5EB !important;
               }
-              continue;
-            }
+              /* Prevent 0x0 createPattern crashes from SVG noise data-URIs & repeating gradients */
+              .lux-grain,
+              .lux-qr-texture,
+              .sx2-paper-grain {
+                background: none !important;
+                background-image: none !important;
+              }
+              .lux-stage::before,
+              .lux-stage::after,
+              .lux-stage *::before,
+              .lux-stage *::after {
+                background-image: none !important;
+                border-image: none !important;
+              }
+              [data-cert-clean-before="true"]::before {
+                background-image: none !important;
+                content: none !important;
+              }
+              [data-cert-clean-after="true"]::after {
+                background-image: none !important;
+                content: none !important;
+              }
+              /* Solid border fallbacks to avoid border-image pattern canvas bugs */
+              .lux-spine {
+                border-image: none !important;
+                border-right: 3px solid #D4A437 !important;
+              }
+              .lux-border-outer {
+                border-image: none !important;
+                border: 2px solid #9E6B24 !important;
+              }
+              /* Preserve solid maroon text fix (no gradient-text boxes in html2canvas) */
+              .lux-college,
+              .lux-title,
+              .lux-name {
+                background: none !important;
+                background-image: none !important;
+                background-clip: border-box !important;
+                -webkit-background-clip: border-box !important;
+                -webkit-text-fill-color: initial !important;
+                color: #5A0E19 !important;
+              }
+              .lux-name {
+                color: #6B1220 !important;
+              }
+              /* Ensure decorative dividers have explicit integer >= 1px dimensions & solid fallback */
+              .lux-ribbon-line {
+                width: 72px !important;
+                min-width: 72px !important;
+                height: 1px !important;
+                min-height: 1px !important;
+                background: #B88622 !important;
+                background-image: none !important;
+              }
+              .lux-sub-bar {
+                width: 64px !important;
+                min-width: 64px !important;
+                height: 2px !important;
+                min-height: 2px !important;
+                background: #B88622 !important;
+                background-image: none !important;
+              }
+              .lux-nf-line {
+                width: 120px !important;
+                min-width: 120px !important;
+                height: 2px !important;
+                min-height: 2px !important;
+                background: #C4962C !important;
+                background-image: none !important;
+              }
+              .lux-spine-vline {
+                width: 2px !important;
+                min-width: 2px !important;
+                height: 44px !important;
+                min-height: 44px !important;
+                background: #E6C364 !important;
+                background-image: none !important;
+              }
+              .lux-meta-bar {
+                width: 3px !important;
+                min-width: 3px !important;
+                min-height: 28px !important;
+                background: #B88622 !important;
+                background-image: none !important;
+              }
+              .lux-canvas {
+                padding-bottom: 18px !important;
+              }
+              .lux-footer {
+                min-height: 112px !important;
+                padding-bottom: 8px !important;
+              }
+            `;
+            clonedDocument.head.appendChild(captureOverrides);
 
-            if (!clonedView) continue;
-            const computed = clonedView.getComputedStyle(el);
-            const bgImage = computed.backgroundImage;
-            if (bgImage && bgImage !== 'none') {
-              const rect = el.getBoundingClientRect();
-              if (
-                rect.width <= 0 ||
-                rect.height <= 0 ||
-                hasZeroBackgroundSize(computed.backgroundSize) ||
-                isFragileBackgroundImage(bgImage)
-              ) {
-                el.style.backgroundImage = 'none';
+            const clonedView = clonedDocument.defaultView;
+            const clonedRoot = clonedDocument.querySelector<HTMLElement>('.lux-stage') || clonedDocument.body;
+            const allElements = [
+              clonedRoot,
+              ...Array.from(clonedRoot.querySelectorAll<HTMLElement>('*')),
+            ];
+
+            for (const el of allElements) {
+              if (el.tagName === 'CANVAS') {
+                const canvasEl = el as HTMLCanvasElement;
+                if (canvasEl.width === 0 || canvasEl.height === 0) {
+                  canvasEl.style.display = 'none';
+                  canvasEl.remove();
+                }
+                continue;
+              }
+
+              if (el.tagName === 'IMG') {
+                const imgEl = el as HTMLImageElement;
+                imgEl.crossOrigin = 'anonymous';
+                if (
+                  imgEl.dataset.brokenCertImg === 'true' ||
+                  !imgEl.getAttribute('src') ||
+                  (imgEl.complete && (imgEl.naturalWidth === 0 || imgEl.naturalHeight === 0))
+                ) {
+                  imgEl.style.display = 'none';
+                  imgEl.style.visibility = 'hidden';
+                  imgEl.removeAttribute('src');
+                }
+                continue;
+              }
+
+              if (!clonedView) continue;
+              const computed = clonedView.getComputedStyle(el);
+              const bgImage = computed.backgroundImage;
+              if (bgImage && bgImage !== 'none') {
+                const rect = el.getBoundingClientRect();
+                if (
+                  rect.width <= 0 ||
+                  rect.height <= 0 ||
+                  hasZeroBackgroundSize(computed.backgroundSize) ||
+                  isFragileBackgroundImage(bgImage)
+                ) {
+                  el.style.backgroundImage = 'none';
+                }
+              }
+
+              for (const pseudo of ['::before', '::after'] as const) {
+                const pseudoStyle = clonedView.getComputedStyle(el, pseudo);
+                if (pseudoStyle.content && pseudoStyle.content !== 'none' && pseudoStyle.content !== 'normal') {
+                  if (
+                    isFragileBackgroundImage(pseudoStyle.backgroundImage) ||
+                    hasZeroBackgroundSize(pseudoStyle.backgroundSize)
+                  ) {
+                    el.setAttribute(
+                      pseudo === '::before' ? 'data-cert-clean-before' : 'data-cert-clean-after',
+                      'true'
+                    );
+                  }
+                }
               }
             }
-          }
-        },
-      });
+          },
+        })
+      );
     } catch (error) {
       if (error instanceof DOMException && error.name === 'SecurityError') {
         throw new Error('Direct PNG/PDF export was blocked by browser CORS security.');
