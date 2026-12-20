@@ -13,6 +13,7 @@ interface TeamSpotlightSectionProps {
   open: boolean;
   onClose: () => void;
   filteredTeamGroups: TeamGroup[];
+  filterTabs?: Array<{ id: string; label: string }>;
   selectedTeamFilter: string;
   setSelectedTeamFilter: (id: string) => void;
   isDarkMode: boolean;
@@ -20,10 +21,23 @@ interface TeamSpotlightSectionProps {
   renderTeamStack: (group: TeamGroup) => React.ReactNode;
 }
 
+const DEFAULT_FILTER_TABS = [
+  { id: 'all', label: 'All Teams' },
+  { id: 'faculty', label: 'Faculty In-Charge' },
+  { id: 'editor', label: 'Chief Editor' },
+  { id: 'review', label: 'Review Team' },
+  { id: 'web-master', label: 'Web Master' },
+  { id: 'photography', label: 'Photography Team' },
+  { id: 'fine-arts', label: 'Fine Arts Team' },
+  { id: 'graphic-content', label: 'Graphic Content Team' },
+  { id: 'public-relations', label: 'Public Relations Team' },
+];
+
 export default function TeamSpotlightSection({
   open,
   onClose,
   filteredTeamGroups,
+  filterTabs,
   selectedTeamFilter,
   setSelectedTeamFilter,
   isDarkMode,
@@ -76,17 +90,7 @@ export default function TeamSpotlightSection({
             className="editorial-board-filters"
             style={{ position: 'sticky', top: 0, zIndex: 20, display: 'flex', flexWrap: 'nowrap', justifyContent: 'flex-start', gap: '8px', overflowX: 'auto', overscrollBehaviorX: 'contain', margin: '0 -20px 12px', padding: '9px 20px', borderBottom: `1px solid ${isDarkMode ? 'rgba(250, 249, 245, 0.16)' : 'rgba(21, 34, 56, 0.12)'}`, background: isDarkMode ? '#0F172A' : '#FAF9F5', boxSizing: 'border-box' }}
           >
-            {[
-              { id: 'all', label: 'All Teams' },
-              { id: 'faculty', label: 'Faculty In-Charge' },
-              { id: 'editor', label: 'Chief Editor' },
-              { id: 'review', label: 'Review Team' },
-              { id: 'web-master', label: 'Web Master' },
-              { id: 'photography', label: 'Photography Team' },
-              { id: 'fine-arts', label: 'Fine Arts Team' },
-              { id: 'graphic-content', label: 'Graphic Content Team' },
-              { id: 'public-relations', label: 'Public Relations Team' },
-            ].map((tab) => (
+            {(filterTabs && filterTabs.length > 0 ? filterTabs : DEFAULT_FILTER_TABS).map((tab) => (
               <button key={tab.id} aria-label={`Filter by ${tab.label}`} onClick={() => setSelectedTeamFilter(tab.id)} className={`team-filter-pill ${selectedTeamFilter === tab.id ? 'active' : ''}`} style={{ flexShrink: 0 }}>{tab.label}</button>
             ))}
           </div>

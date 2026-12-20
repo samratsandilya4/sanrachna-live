@@ -1634,84 +1634,94 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     }
   };
 
-  // Editorial Board CMS Handlers
-  const handleCreateBoardMember = async (
-    payload: Omit<EditorialBoardMemberRow, 'id' | 'created_at'>
-  ) => {
-    if (!permissions.canManageCms) {
-      return { ok: false, error: 'Your current role does not have permission for this action.' };
-    }
-    const { data, error } = await supabase
-      .from('editorial_board_members')
-      .insert(payload)
-      .select('*')
-      .single();
-    if (error) return { ok: false, error: getMutationErrorMessage(error) };
-    if (data) setBoardMembers((prev) => [...prev, data as EditorialBoardMemberRow]);
-    return { ok: true };
-  };
+  // Editorial Board CMS Handlers (memoized so typing/editing stays instant)
+  const handleCreateBoardMember = useCallback(
+    async (payload: Omit<EditorialBoardMemberRow, 'id' | 'created_at'>) => {
+      if (!permissions.canManageCms) {
+        return { ok: false, error: 'Your current role does not have permission for this action.' };
+      }
+      const { data, error } = await supabase
+        .from('editorial_board_members')
+        .insert(payload)
+        .select('*')
+        .single();
+      if (error) return { ok: false, error: getMutationErrorMessage(error) };
+      if (data) setBoardMembers((prev) => [...prev, data as EditorialBoardMemberRow]);
+      return { ok: true };
+    },
+    [permissions.canManageCms, getMutationErrorMessage]
+  );
 
-  const handleUpdateBoardMember = async (
-    id: string,
-    payload: Partial<Omit<EditorialBoardMemberRow, 'id' | 'created_at'>>
-  ) => {
-    if (!permissions.canManageCms) {
-      return { ok: false, error: 'Your current role does not have permission for this action.' };
-    }
-    const { data, error } = await supabase
-      .from('editorial_board_members')
-      .update(payload)
-      .eq('id', id)
-      .select('*')
-      .single();
-    if (error) return { ok: false, error: getMutationErrorMessage(error) };
-    if (data) {
+  const handleUpdateBoardMember = useCallback(
+    async (
+      id: string,
+      payload: Partial<Omit<EditorialBoardMemberRow, 'id' | 'created_at'>>
+    ) => {
+      if (!permissions.canManageCms) {
+        return { ok: false, error: 'Your current role does not have permission for this action.' };
+      }
+      const { data, error } = await supabase
+        .from('editorial_board_members')
+        .update(payload)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) return { ok: false, error: getMutationErrorMessage(error) };
+      if (data) {
+        setBoardMembers((prev) =>
+          prev.map((m) => (m.id === id ? (data as EditorialBoardMemberRow) : m))
+        );
+      }
+      return { ok: true };
+    },
+    [permissions.canManageCms, getMutationErrorMessage]
+  );
+
+  const handleDeleteBoardMember = useCallback(
+    async (id: string) => {
+      if (!permissions.canManageCms) {
+        return { ok: false, error: 'Your current role does not have permission for this action.' };
+      }
+      const { error } = await supabase.from('editorial_board_members').delete().eq('id', id);
+      if (error) return { ok: false, error: getMutationErrorMessage(error) };
+      setBoardMembers((prev) => prev.filter((m) => m.id !== id));
+      return { ok: true };
+    },
+    [permissions.canManageCms, getMutationErrorMessage]
+  );
+
+  const handleSwapBoardOrder = useCallback(
+    async (first: EditorialBoardMemberRow, second: EditorialBoardMemberRow) => {
+      if (!permissions.canManageCms) {
+        return { ok: false, error: 'Your current role does not have permission for this action.' };
+      }
+      const orderA = first.display_order;
+      const orderB =
+        second.display_order === first.display_order
+          ? first.display_order + 1
+          : second.display_order;
+      const [resA, resB] = await Promise.all([
+        supabase.from('editorial_board_members').update({ display_order: orderB }).eq('id', first.id),
+        supabase.from('editorial_board_members').update({ display_order: orderA }).eq('id', second.id),
+      ]);
+      if (resA.error || resB.error) {
+        return { ok: false, error: getMutationErrorMessage(resA.error || resB.error) };
+      }
       setBoardMembers((prev) =>
-        prev.map((m) => (m.id === id ? (data as EditorialBoardMemberRow) : m))
+        prev.map((m) =>
+          m.id === first.id
+            ? { ...m, display_order: orderB }
+            : m.id === second.id
+              ? { ...m, display_order: orderA }
+              : m
+        )
       );
-    }
-    return { ok: true };
-  };
+      return { ok: true };
+    },
+    [permissions.canManageCms, getMutationErrorMessage]
+  );
 
-  const handleDeleteBoardMember = async (id: string) => {
-    if (!permissions.canManageCms) {
-      return { ok: false, error: 'Your current role does not have permission for this action.' };
-    }
-    const { error } = await supabase.from('editorial_board_members').delete().eq('id', id);
-    if (error) return { ok: false, error: getMutationErrorMessage(error) };
-    setBoardMembers((prev) => prev.filter((m) => m.id !== id));
-    return { ok: true };
-  };
-
-  const handleSwapBoardOrder = async (
-    first: EditorialBoardMemberRow,
-    second: EditorialBoardMemberRow
-  ) => {
-    if (!permissions.canManageCms) {
-      return { ok: false, error: 'Your current role does not have permission for this action.' };
-    }
-    const orderA = first.display_order;
-    const orderB = second.display_order === first.display_order ? first.display_order + 1 : second.display_order;
-    const [resA, resB] = await Promise.all([
-      supabase.from('editorial_board_members').update({ display_order: orderB }).eq('id', first.id),
-      supabase.from('editorial_board_members').update({ display_order: orderA }).eq('id', second.id),
-    ]);
-    if (resA.error || resB.error) {
-      return { ok: false, error: getMutationErrorMessage(resA.error || resB.error) };
-    }
-    setBoardMembers((prev) =>
-      prev.map((m) =>
-        m.id === first.id
-          ? { ...m, display_order: orderB }
-          : m.id === second.id
-            ? { ...m, display_order: orderA }
-            : m
-      )
-    );
-    return { ok: true };
-  };
-
-  const handleImportFallbackBoard = async () => {
+  const handleImportFallbackBoard = useCallback(async () => {
     if (!permissions.canManageCms) {
       return { ok: false, error: 'Your current role does not have permission for this action.' };
     }
@@ -1723,7 +1733,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     setBoardMembers((data as EditorialBoardMemberRow[]) || []);
     pushToast('Editorial Board Imported', `${FALLBACK_BOARD_SEED.length} members migrated to Supabase.`);
     return { ok: true };
-  };
+  }, [permissions.canManageCms, getMutationErrorMessage, pushToast]);
 
   // Magazine Editions Archive CMS Handlers
   const handleCreateEdition = async (

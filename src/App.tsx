@@ -2,9 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useState, useRef } from 
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import {
-  BOARD_SECTION_GROUPS,
-  getBoardBadgeLabel,
-  normalizeSectionGroupId,
+  buildBoardTeamGroups,
   type EditorialBoardMemberRow,
 } from './lib/editorialBoardData';
 import { isSafeExternalResourceUrl } from './lib/utils';
@@ -1584,31 +1582,28 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
     },
   ];
 
-  const dynamicTeamGroups: TeamGroup[] = dynamicBoardRows.length > 0
-    ? BOARD_SECTION_GROUPS.map((grp) => {
-        const members = dynamicBoardRows
-          .filter((row) => normalizeSectionGroupId(row.section_group) === grp.id)
-          .map((row, idx) => ({
-            name: row.name,
-            role: row.role,
-            badge: getBoardBadgeLabel(row),
-            bio: row.bio || '',
-            avatarVariant: idx % 4,
-            photoUrl: row.photo_url,
-            department: row.department,
-            batchYear: row.batch_year,
-            linkedinUrl: row.linkedin_url,
-          }));
-        return {
-          id: grp.id,
-          category: grp.category,
-          subtitle: grp.subtitle,
-          members,
-        };
-      }).filter((grp) => grp.members.length > 0)
+  const dynamicTeamGroups = dynamicBoardRows.length > 0
+    ? buildBoardTeamGroups(dynamicBoardRows)
     : [];
 
-  const activeTeamGroups = dynamicTeamGroups.length > 0 ? dynamicTeamGroups : teamGroups;
+  const activeTeamGroups: TeamGroup[] = dynamicTeamGroups.length > 0 ? dynamicTeamGroups : teamGroups;
+  const teamFilterTabs: Array<{ id: string; label: string }> =
+    dynamicTeamGroups.length > 0
+      ? [
+          { id: 'all', label: 'All Teams' },
+          ...dynamicTeamGroups.map((g) => ({ id: g.id, label: g.filterLabel })),
+        ]
+      : [
+          { id: 'all', label: 'All Teams' },
+          { id: 'faculty', label: 'Faculty In-Charge' },
+          { id: 'editor', label: 'Chief Editor' },
+          { id: 'review', label: 'Review Team' },
+          { id: 'web-master', label: 'Web Master' },
+          { id: 'photography', label: 'Photography Team' },
+          { id: 'fine-arts', label: 'Fine Arts Team' },
+          { id: 'graphic-content', label: 'Graphic Content Team' },
+          { id: 'public-relations', label: 'Public Relations Team' },
+        ];
   const filteredTeamGroups = selectedTeamFilter === 'all' ? activeTeamGroups : activeTeamGroups.filter((g) => g.id === selectedTeamFilter);
 
   const objectivesList: ObjectiveItem[] = [
@@ -2553,6 +2548,7 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
           open={teamOpen}
           onClose={() => setTeamOpen(false)}
           filteredTeamGroups={filteredTeamGroups}
+          filterTabs={teamFilterTabs}
           selectedTeamFilter={selectedTeamFilter}
           setSelectedTeamFilter={setSelectedTeamFilter}
           isDarkMode={isDarkMode}

@@ -74,51 +74,177 @@ export const BOARD_SECTION_GROUPS: BoardSectionMeta[] = [
   },
 ];
 
-export function normalizeSectionGroupId(raw: string | null | undefined): string {
+export const DEFAULT_ROLE_PRESETS: string[] = [
+  'Director, GEC Godda',
+  'Faculty In-Charge, Sanrachna',
+  'Faculty Advisor',
+  'Editor',
+  'Chief Editor',
+  'Associate Editor',
+  'Sub-Editor',
+  'Coordinator | Review',
+  'Reviewer',
+  'Web Master',
+  'Technical Lead',
+  'Coordinator | Photography',
+  'Coordinator | Fine Arts',
+  'Coordinator | Graphic Content',
+  'Coordinator | Public Relation',
+  'Member',
+];
+
+export const DEFAULT_SECTION_PRESETS: string[] = [
+  'Patron',
+  'Faculty Advisor',
+  'Editorial Core',
+  'Review Team',
+  'Web Master',
+  'Photography Team',
+  'Fine Arts Team',
+  'Graphic Content Team',
+  'Public Relations Team',
+];
+
+export function slugifySectionGroup(raw: string): string {
+  const slug = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return slug ? `custom-${slug}` : 'custom-section';
+}
+
+export function getCanonicalSectionGroupId(raw: string | null | undefined): string | null {
   const s = (raw || '').trim().toLowerCase();
-  if (!s) return 'review';
-  if (s === 'faculty' || s.includes('patron') || s.includes('faculty') || s.includes('advisor')) {
+  if (!s) return null;
+  if (s === 'faculty' || s === 'patron' || s.includes('patron') || s.includes('faculty') || s.includes('advisor')) {
     return 'faculty';
   }
-  if (s === 'editor' || s.includes('editorial core') || s.includes('chief editor') || s.includes('editor')) {
+  if (s === 'editor' || s === 'editorial core' || s.includes('editorial core') || s.includes('chief editor') || s === 'editorial leadership') {
     return 'editor';
   }
-  if (s === 'web-master' || s.includes('web') || s.includes('tech')) {
+  if (s === 'review' || s === 'review team' || s.includes('review & evaluation') || s.includes('review team')) {
+    return 'review';
+  }
+  if (s === 'web-master' || s === 'web master' || s.includes('web master') || s.includes('technical & web')) {
     return 'web-master';
   }
-  if (s === 'photography' || s.includes('photo')) {
+  if (s === 'photography' || s === 'photography team' || s.includes('photography')) {
     return 'photography';
   }
-  if (s === 'fine-arts' || s.includes('fine art') || s === 'art' || s.includes('artist')) {
+  if (s === 'fine-arts' || s === 'fine arts' || s === 'fine arts team' || s.includes('fine art')) {
     return 'fine-arts';
   }
-  if (s === 'graphic-content' || s.includes('graphic') || s.includes('design')) {
+  if (s === 'graphic-content' || s === 'graphic content' || s === 'graphic content team' || s.includes('graphic content') || s.includes('graphic design')) {
     return 'graphic-content';
   }
-  if (s === 'public-relations' || s.includes('public relation') || s === 'pr' || s.includes('outreach')) {
+  if (s === 'public-relations' || s === 'public relations' || s === 'public relation' || s === 'public relations team' || s === 'pr') {
     return 'public-relations';
   }
-  return 'review';
+  return null;
+}
+
+export function normalizeSectionGroupId(raw: string | null | undefined): string {
+  const canonical = getCanonicalSectionGroupId(raw);
+  if (canonical) return canonical;
+  const trimmed = (raw || '').trim();
+  return trimmed ? slugifySectionGroup(trimmed) : 'review';
 }
 
 export function getBoardSectionMeta(raw: string | null | undefined): BoardSectionMeta {
-  const id = normalizeSectionGroupId(raw);
-  return BOARD_SECTION_GROUPS.find((g) => g.id === id) || BOARD_SECTION_GROUPS[2];
+  const canonical = getCanonicalSectionGroupId(raw);
+  if (canonical) {
+    return BOARD_SECTION_GROUPS.find((g) => g.id === canonical) || BOARD_SECTION_GROUPS[2];
+  }
+  const label = (raw || '').trim() || 'Editorial Committee';
+  return {
+    id: slugifySectionGroup(label),
+    label,
+    category: label,
+    subtitle: `Official ${label} members of संRACHNA at Government Engineering College, Godda.`,
+  };
 }
 
 export function getBoardBadgeLabel(member: Pick<EditorialBoardMemberRow, 'section_group' | 'role'>): string {
   const roleLower = (member.role || '').toLowerCase();
   if (roleLower.includes('director')) return 'Patron';
   if (roleLower.includes('faculty')) return 'Faculty Lead';
-  const groupId = normalizeSectionGroupId(member.section_group);
-  if (groupId === 'editor') return 'Chief Editor';
-  if (groupId === 'web-master') return 'Web Master';
-  if (groupId === 'photography') return 'Photography';
-  if (groupId === 'fine-arts') return 'Fine Arts';
-  if (groupId === 'graphic-content') return 'Graphic Design';
-  if (groupId === 'public-relations') return 'Public Relations';
-  if (groupId === 'faculty') return 'Faculty Mentor';
-  return 'Review Team';
+  const canonical = getCanonicalSectionGroupId(member.section_group);
+  if (canonical === 'editor') return 'Chief Editor';
+  if (canonical === 'web-master') return 'Web Master';
+  if (canonical === 'photography') return 'Photography';
+  if (canonical === 'fine-arts') return 'Fine Arts';
+  if (canonical === 'graphic-content') return 'Graphic Design';
+  if (canonical === 'public-relations') return 'Public Relations';
+  if (canonical === 'faculty') return 'Faculty Mentor';
+  if (canonical === 'review') return 'Review Team';
+  return (member.section_group || '').trim() || 'Editorial Board';
+}
+
+export interface DynamicBoardGroup {
+  id: string;
+  filterLabel: string;
+  category: string;
+  subtitle: string;
+  members: Array<{
+    name: string;
+    role: string;
+    badge: string;
+    bio: string;
+    avatarVariant: number;
+    photoUrl?: string | null;
+    department?: string | null;
+    batchYear?: string | null;
+    linkedinUrl?: string | null;
+  }>;
+}
+
+export function buildBoardTeamGroups(rows: EditorialBoardMemberRow[]): DynamicBoardGroup[] {
+  const ordered = [...rows].sort((a, b) => {
+    if (a.display_order !== b.display_order) return a.display_order - b.display_order;
+    return (a.created_at || '').localeCompare(b.created_at || '');
+  });
+
+  const groupMap = new Map<string, DynamicBoardGroup>();
+
+  // Pre-seed canonical slots in order so canonical sections always appear first.
+  for (const grp of BOARD_SECTION_GROUPS) {
+    groupMap.set(grp.id, {
+      id: grp.id,
+      filterLabel: grp.id === 'faculty' ? 'Faculty In-Charge' : grp.label === 'Editorial Core' ? 'Chief Editor' : grp.label,
+      category: grp.category,
+      subtitle: grp.subtitle,
+      members: [],
+    });
+  }
+
+  for (const row of ordered) {
+    const meta = getBoardSectionMeta(row.section_group);
+    let bucket = groupMap.get(meta.id);
+    if (!bucket) {
+      bucket = {
+        id: meta.id,
+        filterLabel: meta.label,
+        category: meta.category,
+        subtitle: meta.subtitle,
+        members: [],
+      };
+      groupMap.set(meta.id, bucket);
+    }
+    bucket.members.push({
+      name: row.name,
+      role: row.role,
+      badge: getBoardBadgeLabel(row),
+      bio: row.bio || '',
+      avatarVariant: bucket.members.length % 4,
+      photoUrl: row.photo_url,
+      department: row.department,
+      batchYear: row.batch_year,
+      linkedinUrl: row.linkedin_url,
+    });
+  }
+
+  return Array.from(groupMap.values()).filter((g) => g.members.length > 0);
 }
 
 export const FALLBACK_BOARD_SEED: Omit<EditorialBoardMemberRow, 'id' | 'created_at'>[] = [
