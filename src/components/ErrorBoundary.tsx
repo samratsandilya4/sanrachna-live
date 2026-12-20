@@ -55,10 +55,10 @@ export default class ErrorBoundary extends React.Component<
                 fontFamily: "'Playfair Display', Georgia, serif",
               }}
             >
-              संRACHNA
+              Something Went Wrong
             </h1>
             <p style={{ margin: '0 0 20px 0', fontSize: '14px', color: '#4B5563', lineHeight: 1.6 }}>
-              Kuch technical glitch aa gaya hai. Page refresh karne par sab wapas normal chal jayega.
+              A temporary technical issue occurred. Refreshing the page should restore everything to normal.
             </p>
             <button
               type="button"

@@ -9,16 +9,15 @@ import {
   Plus,
   RefreshCw,
   Trash2,
-  Upload,
   UserCheck,
   X,
 } from 'lucide-react';
+import StudioMediaUpload from './components/StudioMediaUpload';
 import {
   DEFAULT_ROLE_PRESETS,
   DEFAULT_SECTION_PRESETS,
   FALLBACK_BOARD_SEED,
   getBoardSectionMeta,
-  uploadBoardPhoto,
   type EditorialBoardMemberRow,
 } from '../lib/editorialBoardData';
 import { isSafeExternalResourceUrl } from '../lib/utils';
@@ -42,6 +41,7 @@ interface EditorialBoardManagerProps {
     second: EditorialBoardMemberRow
   ) => Promise<{ ok: boolean; error?: string }>;
   onImportFallback: () => Promise<{ ok: boolean; error?: string }>;
+  onNotify?: (title: string, message: string, tone: 'emerald' | 'maroon' | 'gold') => void;
 }
 
 const CUSTOM_OPTION_VALUE = '__sanrachna_custom__';
@@ -195,6 +195,7 @@ interface BoardMemberFormModalProps {
   onCreateMember: EditorialBoardManagerProps['onCreateMember'];
   onUpdateMember: EditorialBoardManagerProps['onUpdateMember'];
   onSaved: (message: string) => void;
+  onNotify?: EditorialBoardManagerProps['onNotify'];
 }
 
 const BoardMemberFormModal = memo(function BoardMemberFormModal({
@@ -207,10 +208,10 @@ const BoardMemberFormModal = memo(function BoardMemberFormModal({
   onCreateMember,
   onUpdateMember,
   onSaved,
+  onNotify,
 }: BoardMemberFormModalProps) {
   const [form, setForm] = useState<BoardFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [formError, setFormError] = useState('');
 
   // Populate synchronously from in-memory prop — zero network delay.
@@ -256,28 +257,6 @@ const BoardMemberFormModal = memo(function BoardMemberFormModal({
     () => mergeUniqueOptions(sectionOptions, [], editingMember?.section_group),
     [sectionOptions, editingMember?.section_group]
   );
-
-  const handlePhotoUpload = async (file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setFormError('Please select an image file (JPG, PNG, or WebP).');
-      return;
-    }
-    setFormError('');
-    setUploadingPhoto(true);
-    try {
-      const publicUrl = await uploadBoardPhoto(file);
-      setForm((prev) => ({ ...prev, photo_url: publicUrl }));
-    } catch (err) {
-      setFormError(
-        err instanceof Error
-          ? `Photo upload failed: ${err.message}`
-          : 'Could not upload photo to Supabase Storage.'
-      );
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -490,47 +469,30 @@ const BoardMemberFormModal = memo(function BoardMemberFormModal({
           />
         </label>
 
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'end' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', fontWeight: 800, flex: '1 1 260px' }}>
-            PHOTO URL OR UPLOAD NEW
-            <input
-              className="sx2-input"
-              value={form.photo_url}
-              onChange={(e) => setForm((p) => ({ ...p, photo_url: e.target.value }))}
-              placeholder="https://... or upload a new image"
-            />
-          </label>
-          <label
-            className="sx2-btn-ghost"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: uploadingPhoto ? 'wait' : 'pointer',
-            }}
-          >
-            {uploadingPhoto ? <Loader2 size={14} className="st-spin" /> : <Upload size={14} />}
-            <span>{uploadingPhoto ? 'Uploading...' : 'Upload Photo'}</span>
-            <input
-              type="file"
-              accept="image/*"
-              hidden
-              disabled={uploadingPhoto}
-              onChange={(e) => {
-                void handlePhotoUpload(e.target.files?.[0]);
-                e.currentTarget.value = '';
-              }}
-            />
-          </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', paddingBottom: '6px' }}>
-            <input
-              type="checkbox"
-              checked={form.is_active}
-              onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
-            />
-            <span>Visible on public site</span>
-          </label>
-        </div>
+        <StudioMediaUpload
+          kind="image"
+          label="Member Photo"
+          badge="Optional • Circular Preview"
+          value={form.photo_url}
+          onChange={(url) => setForm((p) => ({ ...p, photo_url: url }))}
+          bucket="sanrachna-uploads"
+          folder="editorial-board"
+          filePrefix={form.name || 'member'}
+          previewShape="circle"
+          placeholder="https://... or upload JPG / PNG / WebP"
+          hint="Click Save Changes after uploading. Saving without changing photo never re-uploads it."
+          canUpload={true}
+          onNotify={onNotify}
+        />
+
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={form.is_active}
+            onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
+          />
+          <span>Visible on public site</span>
+        </label>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--sx-border)' }}>
           <button type="button" className="sx2-btn-ghost" disabled={saving} onClick={onClose}>
@@ -539,7 +501,7 @@ const BoardMemberFormModal = memo(function BoardMemberFormModal({
           <button
             type="submit"
             className="sx2-btn-maroon"
-            disabled={saving || uploadingPhoto}
+            disabled={saving}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}
           >
             {saving && <Loader2 size={14} className="st-spin" />}
@@ -765,6 +727,7 @@ const EditorialBoardManager = memo(function EditorialBoardManager({
   onDeleteMember,
   onSwapOrder,
   onImportFallback,
+  onNotify,
 }: EditorialBoardManagerProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<EditorialBoardMemberRow | null>(null);
@@ -1091,6 +1054,7 @@ const EditorialBoardManager = memo(function EditorialBoardManager({
         onCreateMember={onCreateMember}
         onUpdateMember={onUpdateMember}
         onSaved={handleSaved}
+        onNotify={onNotify}
       />
     </div>
   );

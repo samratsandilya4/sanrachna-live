@@ -184,7 +184,7 @@ function isZeroSizedPatternSource(image: CanvasImageSource | null | undefined): 
   return false;
 }
 
-async function withSafeCreatePattern<T>(fn: () => Promise<T>): Promise<T> {
+export async function withSafeCreatePattern<T>(fn: () => Promise<T>): Promise<T> {
   const proto =
     typeof CanvasRenderingContext2D !== 'undefined'
       ? CanvasRenderingContext2D.prototype
@@ -293,7 +293,7 @@ function hideBrokenImage(image: HTMLImageElement): void {
   image.removeAttribute('src');
 }
 
-async function embedImageAsDataUrl(image: HTMLImageElement): Promise<void> {
+export async function embedImageAsDataUrl(image: HTMLImageElement): Promise<void> {
   if (!image.getAttribute('src') || !image.src) {
     hideBrokenImage(image);
     return;

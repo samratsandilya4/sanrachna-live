@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Eye, EyeOff, Keyboard, MessageSquare, Package } from 'lucide-react';
+import { KeyboardShortcutsModal } from './workflow/KeyboardShortcutsModal';
 import type {
   PrePressChecklist,
   PrintMode,
@@ -43,6 +44,11 @@ interface ManuscriptWorkspaceProps {
   blindReviewGlobal?: boolean;
   canOverrideBlindReview?: boolean;
   defaultCategoryFilter?: 'PHOTOGRAPHY' | 'DESIGN' | null;
+  onOpenWorkbench?: (refId: string) => void;
+  avgScoreMap?: Record<string, { avg: number; count: number }>;
+  commentCountMap?: Record<string, number>;
+  canExportPrintPack?: boolean;
+  onOpenPrintPack?: () => void;
 }
 
 const getMaskedAuthorName = (referenceId: string): string => {
@@ -72,6 +78,11 @@ export default function ManuscriptWorkspace({
   blindReviewGlobal = false,
   canOverrideBlindReview = false,
   defaultCategoryFilter = null,
+  onOpenWorkbench,
+  avgScoreMap = {},
+  commentCountMap = {},
+  canExportPrintPack = false,
+  onOpenPrintPack,
 }: ManuscriptWorkspaceProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,6 +125,10 @@ export default function ManuscriptWorkspace({
   const [selectedBulk, setSelectedBulk] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState('Under Review');
   const [copiedId, setCopiedId] = useState(false);
+  const [sortByScore, setSortByScore] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [draggedRefId, setDraggedRefId] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   if (selectedEntry && selectedEntry.reference_id !== draftRef) {
     setDraftRef(selectedEntry.reference_id);
@@ -164,8 +179,47 @@ export default function ManuscriptWorkspace({
         item.submission_type.toLowerCase().includes(q) ||
         (item.title_description || '').toLowerCase().includes(q)
       );
+    }).sort((a, b) => {
+      if (!sortByScore) return 0;
+      const sa = (avgScoreMap[a.id || a.reference_id] || avgScoreMap[a.reference_id])?.avg ?? -1;
+      const sb = (avgScoreMap[b.id || b.reference_id] || avgScoreMap[b.reference_id])?.avg ?? -1;
+      return sb - sa;
     });
-  }, [submissions, searchQuery, statusFilter, typeFilter, defaultCategoryFilter, deskScopeOnly, onlyDuplicates, duplicateMap, blindModeActive, canOverrideBlindReview, blindReviewGlobal, revealedRefs]);
+  }, [submissions, searchQuery, statusFilter, typeFilter, defaultCategoryFilter, deskScopeOnly, onlyDuplicates, duplicateMap, blindModeActive, canOverrideBlindReview, blindReviewGlobal, revealedRefs, sortByScore, avgScoreMap]);
+
+  // Studio keyboard shortcuts (disabled while typing in inputs/textareas/selects)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if (e.key === 'Escape') {
+        if (shortcutsOpen) setShortcutsOpen(false);
+        return;
+      }
+      if (isTyping) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      } else if (e.key.toLowerCase() === 'j' && filtered.length > 0) {
+        e.preventDefault();
+        const idx = filtered.findIndex((s) => s.reference_id === selectedRef);
+        const nextIdx = idx < 0 ? 0 : Math.min(filtered.length - 1, idx + 1);
+        onSelectRef(filtered[nextIdx].reference_id);
+      } else if (e.key.toLowerCase() === 'k' && filtered.length > 0) {
+        e.preventDefault();
+        const idx = filtered.findIndex((s) => s.reference_id === selectedRef);
+        const prevIdx = idx <= 0 ? 0 : idx - 1;
+        onSelectRef(filtered[prevIdx].reference_id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filtered, onSelectRef, selectedRef, shortcutsOpen]);
 
   const activeMeta: SubmissionMetaLocal = selectedEntry
     ? { ...DEFAULT_META, ...(metaMap[selectedEntry.reference_id] || {}) }
@@ -323,6 +377,7 @@ export default function ManuscriptWorkspace({
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           <input
+            ref={searchInputRef}
             type="text"
             className="sx2-input"
             style={{ flex: 1, minWidth: '190px' }}
@@ -370,6 +425,14 @@ export default function ManuscriptWorkspace({
           >
             ⚠ Dupes ({Object.keys(duplicateMap).length})
           </button>
+          <button
+            type="button"
+            className={`sx2-btn-ghost ${sortByScore ? 'active-pill' : ''}`}
+            onClick={() => setSortByScore((v) => !v)}
+            title="Sort submissions by highest average reviewer score"
+          >
+            Sort by Highest Score
+          </button>
 
           <div style={{ display: 'inline-flex', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--sx-border)' }}>
             {(['split', 'kanban', 'gallery'] as ViewMode[]).map((m) => (
@@ -413,6 +476,26 @@ export default function ManuscriptWorkspace({
             title={blindModeActive && !canOverrideBlindReview ? 'Disabled during Blind Review Mode' : 'Export CSV'}
           >
             ⬇ CSV
+          </button>
+          {canExportPrintPack && onOpenPrintPack && (
+            <button
+              type="button"
+              className="sx2-btn-maroon"
+              onClick={onOpenPrintPack}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              title="Export Print-Ready ZIP Pack"
+            >
+              <Package size={13} />
+              <span>Export Print Pack (.zip)</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="sx2-btn-ghost"
+            onClick={() => setShortcutsOpen(true)}
+            title="Keyboard Shortcuts (?)"
+          >
+            <Keyboard size={14} />
           </button>
           <button
             type="button"
@@ -459,6 +542,18 @@ export default function ManuscriptWorkspace({
                 }}
               >
                 Apply Bulk Status
+              </button>
+              <button
+                type="button"
+                className="sx2-btn-ghost"
+                disabled={blindModeActive && !canOverrideBlindReview}
+                onClick={() =>
+                  exportSubmissionsCsv(
+                    filtered.filter((s) => selectedBulk.includes(s.reference_id))
+                  )
+                }
+              >
+                Export Selected CSV
               </button>
               <button type="button" className="sx2-btn-ghost" onClick={() => setSelectedBulk([])}>
                 Clear
@@ -526,6 +621,11 @@ export default function ManuscriptWorkspace({
                         <span style={{ fontFamily: 'monospace', fontSize: '11px', fontWeight: 700, color: 'var(--sx-accent)' }}>
                           {item.reference_id}
                         </span>
+                        {(item.previous_versions?.length || 0) > 0 && (
+                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#15803D', background: 'rgba(21,128,61,0.1)', padding: '1px 6px', borderRadius: '6px' }}>
+                            v{(item.revision_count || item.previous_versions?.length || 1) + 1} (Revised)
+                          </span>
+                        )}
                         {isDup && (
                           <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#B91C1C', background: 'rgba(185,28,28,0.1)', padding: '1px 6px', borderRadius: '6px' }}>
                             DUP ×{duplicateMap[item.reference_id]}
@@ -553,6 +653,42 @@ export default function ManuscriptWorkspace({
                     <div style={{ fontSize: '12px', color: 'var(--sx-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {item.title_description}
                     </div>
+                    {(() => {
+                      const subKey = item.id || item.reference_id;
+                      const scoreInfo = avgScoreMap[subKey] || avgScoreMap[item.reference_id];
+                      const cCount = commentCountMap[subKey] || commentCountMap[item.reference_id] || 0;
+                      if (!scoreInfo && cCount === 0) return null;
+                      return (
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap' }}>
+                          {scoreInfo && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: 'rgba(200,162,74,0.16)', color: '#5C0F1B', border: '1px solid rgba(200,162,74,0.45)' }}>
+                              {scoreInfo.avg.toFixed(1)} / 10 • {scoreInfo.count} {scoreInfo.count === 1 ? 'review' : 'reviews'}
+                            </span>
+                          )}
+                          {cCount > 0 && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px', color: 'var(--sx-muted)' }}>
+                              <MessageSquare size={11} /> {cCount}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
+                    {onOpenWorkbench && (
+                      <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="sx2-btn-ghost"
+                          style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 700 }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectRef(item.reference_id);
+                            onOpenWorkbench(item.reference_id);
+                          }}
+                        >
+                          Open Review Workbench
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -604,6 +740,15 @@ export default function ManuscriptWorkspace({
                   >
                     📖 Focus Paper
                   </button>
+                  {onOpenWorkbench && (
+                    <button
+                      type="button"
+                      className="sx2-btn-maroon"
+                      onClick={() => onOpenWorkbench(selectedEntry.reference_id)}
+                    >
+                      ✨ Open Review Workbench
+                    </button>
+                  )}
                   {canOverrideBlindReview && blindReviewGlobal && (
                     <button
                       type="button"
@@ -620,6 +765,20 @@ export default function ManuscriptWorkspace({
                   {canPrintCertificates && !isEntryBlind(selectedEntry.reference_id) && (
                     <button type="button" className="sx2-btn-maroon" onClick={() => onOpenPrint('certificate')}>
                       🎓 E-Certificate
+                    </button>
+                  )}
+                  {selectedEntry.status === 'Needs Revision' && selectedEntry.revision_token && (
+                    <button
+                      type="button"
+                      className="sx2-btn-gold"
+                      onClick={() => {
+                        const link = `${window.location.origin}/revise/${encodeURIComponent(
+                          selectedEntry.reference_id
+                        )}?token=${encodeURIComponent(selectedEntry.revision_token || '')}`;
+                        void navigator.clipboard.writeText(link);
+                      }}
+                    >
+                      🔗 Copy Revision Link
                     </button>
                   )}
                   {!isEntryBlind(selectedEntry.reference_id) && (
@@ -924,43 +1083,112 @@ export default function ManuscriptWorkspace({
           data-lenis-prevent
           style={{ flex: 1, minWidth: 0, minHeight: 0, overflowX: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '16px 20px 64px', display: 'flex', gap: '14px', alignItems: 'flex-start' }}
         >
-          {STATUS_OPTIONS.map((st) => {
+          {STATUS_OPTIONS.map((st, colIdx) => {
             const cols = filtered.filter((s) => (s.status || 'Received') === st);
             return (
               <div
                 key={st}
                 className="sx2-panel"
                 data-lenis-prevent
-                style={{ width: '265px', minHeight: 0, flexShrink: 0, padding: '12px 12px 64px', maxHeight: '100%', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
+                onDragOver={(e) => {
+                  if (canEditSubmissions) e.preventDefault();
+                }}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  if (!canEditSubmissions || !draggedRefId) return;
+                  const target = submissions.find((s) => s.reference_id === draggedRefId);
+                  setDraggedRefId(null);
+                  if (!target || target.status === st) return;
+                  await onSaveSubmission(target.reference_id, {
+                    status: st,
+                    editorial_note: target.editorial_note,
+                    internal_note: target.internal_note ?? null,
+                  });
+                }}
+                style={{ width: '275px', minHeight: '220px', flexShrink: 0, padding: '12px 12px 64px', maxHeight: '100%', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontSize: '12px', fontWeight: 800 }}>
                   <span>{st}</span>
                   <span style={{ color: 'var(--sx-accent)' }}>{cols.length}</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {cols.map((item) => (
-                    <button
-                      key={item.reference_id}
-                      type="button"
-                      onClick={() => {
-                        onSelectRef(item.reference_id);
-                        setViewMode('split');
-                      }}
-                      style={{
-                        textAlign: 'left',
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        border: '1px solid var(--sx-border)',
-                        background: 'var(--sx-panel-solid)',
-                        color: 'var(--sx-text)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <div style={{ fontFamily: 'monospace', fontSize: '10.5px', color: 'var(--sx-accent)' }}>{item.reference_id}</div>
-                      <div style={{ fontWeight: 700, fontSize: '13px', marginTop: '2px' }}>{displayAuthor(item)}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--sx-muted)' }}>{item.title_description}</div>
-                    </button>
-                  ))}
+                  {cols.map((item) => {
+                    const subKey = item.id || item.reference_id;
+                    const scoreInfo = avgScoreMap[subKey] || avgScoreMap[item.reference_id];
+                    const cCount = commentCountMap[subKey] || commentCountMap[item.reference_id] || 0;
+                    return (
+                      <div
+                        key={item.reference_id}
+                        draggable={canEditSubmissions}
+                        onDragStart={() => setDraggedRefId(item.reference_id)}
+                        onClick={() => {
+                          onSelectRef(item.reference_id);
+                          setViewMode('split');
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: '10px',
+                          border: '1px solid var(--sx-border)',
+                          background: 'var(--sx-panel-solid)',
+                          color: 'var(--sx-text)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontFamily: 'monospace', fontSize: '10.5px', color: 'var(--sx-accent)' }}>{item.reference_id}</span>
+                          {scoreInfo && (
+                            <span style={{ fontSize: '10px', fontWeight: 700, color: '#5C0F1B', background: 'rgba(200,162,74,0.18)', padding: '1px 6px', borderRadius: '999px' }}>
+                              {scoreInfo.avg.toFixed(1)}/10
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '13px', marginTop: '3px' }}>{displayAuthor(item)}</div>
+                        <div style={{ fontSize: '11.5px', color: 'var(--sx-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title_description}</div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
+                          <span style={{ fontSize: '10px', color: 'var(--sx-muted)' }}>
+                            {cCount > 0 ? `💬 ${cCount}` : item.submission_type}
+                          </span>
+                          {canEditSubmissions && (
+                            <div style={{ display: 'flex', gap: '4px' }} onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                className="sx2-btn-ghost"
+                                disabled={colIdx <= 0}
+                                style={{ padding: '2px 6px', fontSize: '11px' }}
+                                title="Move to previous status"
+                                onClick={() =>
+                                  void onSaveSubmission(item.reference_id, {
+                                    status: STATUS_OPTIONS[colIdx - 1],
+                                    editorial_note: item.editorial_note,
+                                    internal_note: item.internal_note ?? null,
+                                  })
+                                }
+                              >
+                                ←
+                              </button>
+                              <button
+                                type="button"
+                                className="sx2-btn-ghost"
+                                disabled={colIdx >= STATUS_OPTIONS.length - 1}
+                                style={{ padding: '2px 6px', fontSize: '11px' }}
+                                title="Move to next status"
+                                onClick={() =>
+                                  void onSaveSubmission(item.reference_id, {
+                                    status: STATUS_OPTIONS[colIdx + 1],
+                                    editorial_note: item.editorial_note,
+                                    internal_note: item.internal_note ?? null,
+                                  })
+                                }
+                              >
+                                →
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -1002,6 +1230,10 @@ export default function ManuscriptWorkspace({
           })}
         </div>
       )}
+      <KeyboardShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </div>
   );
 }

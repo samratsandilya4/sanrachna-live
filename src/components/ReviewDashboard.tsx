@@ -7,14 +7,12 @@ import {
   CheckCircle2,
   Clock,
   Command,
-  ExternalLink,
-  FileText,
   History,
   Inbox,
   ListOrdered,
-  Loader2,
   LogOut,
   Megaphone,
+  Palette,
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
@@ -41,7 +39,6 @@ import {
   EDITION_PDF_BUCKET,
   FALLBACK_EDITION_ONE,
   formatFileSizeMb,
-  uploadEditionPdf,
   type MagazineEditionRow,
 } from '../lib/magazineEditions';
 import type {
@@ -54,6 +51,8 @@ import type {
   PrePressChecklist,
   SubmissionMetaLocal,
   SubmissionRow,
+  SubmissionScoreRow,
+  SubmissionCommentRow,
   WaitlistEntry,
 } from '../studio/types';
 import { DEFAULT_META, getRolePermissions } from '../studio/helpers';
@@ -62,6 +61,10 @@ import PrintViews from '../studio/PrintViews';
 import CommandPalette from '../studio/CommandPalette';
 import ManuscriptWorkspace from '../studio/ManuscriptWorkspace';
 import IssuePlannerAndBroadcast from '../studio/IssuePlannerAndBroadcast';
+import { ProReviewWorkbench } from '../studio/workbench/ProReviewWorkbench';
+import { CreativeStudioWorkspace } from '../studio/creative/CreativeStudioWorkspace';
+import { PrintPackModal } from '../studio/workflow/PrintPackModal';
+import { SamSuggestions } from './SamSuggestions';
 import WaitlistViewer, { getWaitlistEntryKey } from '../studio/WaitlistViewer';
 import EditorialBoardManager from '../studio/EditorialBoardManager';
 import EditionsManager from '../studio/EditionsManager';
@@ -69,6 +72,7 @@ import AnalyticsDashboard from '../studio/AnalyticsDashboard';
 import BlindAndBackupControls from '../studio/BlindAndBackupControls';
 import AuditLogViewer from '../studio/AuditLogViewer';
 import RecycleBinViewer from '../studio/RecycleBinViewer';
+import StudioMediaUpload from '../studio/components/StudioMediaUpload';
 import { logAuditEvent } from '../utils/auditLog';
 import '../studio/studioThemes.css';
 
@@ -412,6 +416,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [activeTab, setActiveTab] = useState<StudioTab>('submissions');
   const [printMode, setPrintMode] = useState<PrintMode>('none');
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [workbenchRefId, setWorkbenchRefId] = useState<string | null>(null);
+  const [printPackOpen, setPrintPackOpen] = useState(false);
+  const [submissionScores, setSubmissionScores] = useState<SubmissionScoreRow[]>([]);
+  const [submissionComments, setSubmissionComments] = useState<SubmissionCommentRow[]>([]);
 
   // Scroll & Video-Style Morph State
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -460,8 +468,6 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [editionCoverUrl, setEditionCoverUrl] = useState('');
   const [editionPageCount, setEditionPageCount] = useState('');
   const [editionSettingsSaving, setEditionSettingsSaving] = useState(false);
-  const [editionPdfUploading, setEditionPdfUploading] = useState(false);
-  const [editionPdfUploadMeta, setEditionPdfUploadMeta] = useState<{ name: string; size: string } | null>(null);
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
   const [submissionClosedNote, setSubmissionClosedNote] = useState(
     'Submissions are currently closed.'
@@ -977,6 +983,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       announcementsResult,
       portalSettingsResult,
       roleResult,
+      scoresResult,
+      commentsResult,
     ] = await Promise.all([
       supabase
         .from('submissions')
@@ -995,7 +1003,19 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         .limit(1)
         .maybeSingle(),
       supabase.rpc('get_my_editorial_role'),
+      supabase.from('submission_scores').select('*'),
+      supabase
+        .from('submission_comments')
+        .select('*')
+        .order('created_at', { ascending: true }),
     ]);
+
+    if (!scoresResult.error && Array.isArray(scoresResult.data)) {
+      setSubmissionScores(scoresResult.data as SubmissionScoreRow[]);
+    }
+    if (!commentsResult.error && Array.isArray(commentsResult.data)) {
+      setSubmissionComments(commentsResult.data as SubmissionCommentRow[]);
+    }
 
     const rawRole = Array.isArray(roleResult.data)
       ? roleResult.data[0]?.get_my_editorial_role ??
@@ -1195,6 +1215,62 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     [submissions]
   );
 
+  const scoresBySubKey = useMemo(() => {
+    const map: Record<string, SubmissionScoreRow[]> = {};
+    for (const s of submissionScores) {
+      if (!map[s.submission_id]) map[s.submission_id] = [];
+      map[s.submission_id].push(s);
+    }
+    return map;
+  }, [submissionScores]);
+
+  const avgScoreMap = useMemo(() => {
+    const map: Record<string, { avg: number; count: number }> = {};
+    for (const [key, list] of Object.entries(scoresBySubKey)) {
+      if (list.length === 0) continue;
+      const sum = list.reduce((acc, row) => acc + Number(row.total_avg || 0), 0);
+      map[key] = { avg: sum / list.length, count: list.length };
+    }
+    return map;
+  }, [scoresBySubKey]);
+
+  const commentsBySubKey = useMemo(() => {
+    const map: Record<string, SubmissionCommentRow[]> = {};
+    for (const c of submissionComments) {
+      if (!map[c.submission_id]) map[c.submission_id] = [];
+      map[c.submission_id].push(c);
+    }
+    return map;
+  }, [submissionComments]);
+
+  const commentCountMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const [key, list] of Object.entries(commentsBySubKey)) {
+      map[key] = list.length;
+    }
+    return map;
+  }, [commentsBySubKey]);
+
+  const handleScoreSaved = useCallback((row: SubmissionScoreRow) => {
+    setSubmissionScores((prev) => {
+      const idx = prev.findIndex(
+        (s) =>
+          s.submission_id === row.submission_id &&
+          s.reviewer_email.toLowerCase() === row.reviewer_email.toLowerCase()
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = row;
+        return next;
+      }
+      return [...prev, row];
+    });
+  }, []);
+
+  const handleCommentAdded = useCallback((row: SubmissionCommentRow) => {
+    setSubmissionComments((prev) => [...prev, row]);
+  }, []);
+
   const activeAnnouncementsCount = useMemo(
     () => announcements.filter((a) => a.is_active).length,
     [announcements]
@@ -1220,6 +1296,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       board: { id: 'board', label: 'Board CMS', icon: UserCheck, badge: boardMembers.length || undefined },
       editions: { id: 'editions', label: 'Editions', icon: BookOpen, badge: magazineEditions.length || undefined },
       analytics: { id: 'analytics', label: 'Insights', icon: BarChart3 },
+      creative: { id: 'creative', label: 'Creative Studio', icon: Palette },
       recycle_bin: { id: 'recycle_bin', label: 'Recycle Bin', icon: Trash2, badge: trashedSubmissions.length || undefined },
       audit_log: { id: 'audit_log', label: 'Audit Log', icon: History },
       controls: { id: 'controls', label: 'Controls', icon: SlidersHorizontal },
@@ -1793,6 +1870,69 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     }
   };
 
+  const handleWorkbenchNotify = useCallback(
+    (kind: 'success' | 'error' | 'info', message: string) => {
+      const tone: LiveToast['tone'] =
+        kind === 'success' ? 'emerald' : kind === 'error' ? 'maroon' : 'gold';
+      const title =
+        kind === 'success' ? 'Workbench Saved' : kind === 'error' ? 'Workbench Error' : 'Workbench';
+      pushToast(title, message, tone);
+    },
+    [pushToast]
+  );
+
+  const handleSaveEditorialEdit = useCallback(
+    async (
+      refId: string,
+      patch: {
+        edited_content?: string | null;
+        edited_file_url?: string | null;
+        editorial_edits_meta?: Record<string, unknown> | null;
+      },
+      auditAction: 'submission.media_edited' | 'submission.text_edited' | 'submission.checklist_updated',
+      auditSummary: string
+    ): Promise<boolean> => {
+      if (!permissions.canEditSubmissions) {
+        pushToast('Permission Denied', 'Your role cannot save editorial edits.', 'maroon');
+        return false;
+      }
+      try {
+        const { error } = await supabase
+          .from('submissions')
+          .update(patch)
+          .eq('reference_id', refId);
+        if (error) {
+          if (isMissingColumnError(error)) {
+            pushToast(
+              'Migration Required',
+              'Run the Pro Review Workbench SQL migration in Supabase to save editorial edits.',
+              'maroon'
+            );
+          } else {
+            pushToast('Save Failed', getMutationErrorMessage(error), 'maroon');
+          }
+          return false;
+        }
+        setSubmissions((prev) =>
+          prev.map((row) => (row.reference_id === refId ? { ...row, ...patch } : row))
+        );
+        if (auditAction !== 'submission.checklist_updated') {
+          pushToast('Editorial Edit Saved', auditSummary, 'emerald');
+        }
+        audit(auditAction, 'submission', auditSummary, refId);
+        return true;
+      } catch (err) {
+        pushToast(
+          'Save Failed',
+          err instanceof Error ? getMutationErrorMessage(err) : 'Unable to save editorial edit.',
+          'maroon'
+        );
+        return false;
+      }
+    },
+    [audit, permissions.canEditSubmissions, pushToast]
+  );
+
   const handleToggleBlindReviewMode = useCallback(
     async (nextEnabled: boolean) => {
       if (!permissions.canManageControls) {
@@ -2136,44 +2276,6 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       );
     } finally {
       setEditionSettingsSaving(false);
-    }
-  };
-
-  const handleUploadEditionOnePdf = async (file: File | undefined) => {
-    if (!file) return;
-    if (!permissions.canManageControls) {
-      pushToast('Permission Denied', 'Only Web Master and Chief Editor can upload edition PDFs.', 'maroon');
-      return;
-    }
-    const sizeLabel = formatFileSizeMb(file.size);
-    setEditionPdfUploadMeta({ name: file.name, size: sizeLabel });
-    setEditionPdfUploading(true);
-    try {
-      const uploaded = await uploadEditionPdf(file, 'edition-01');
-      setEditionPdfUrl(uploaded.publicUrl);
-      pushToast(
-        'PDF Uploaded Successfully',
-        `${file.name} (${sizeLabel}) is ready. Click "Save edition details" or "Publish edition" to apply.`,
-        'emerald'
-      );
-      audit(
-        'edition.pdf_uploaded',
-        'edition',
-        `Uploaded Volume 01 PDF (${file.name}, ${sizeLabel})`,
-        'edition-01',
-        { bucket: EDITION_PDF_BUCKET, path: uploaded.path, size_bytes: uploaded.sizeBytes }
-      );
-    } catch (error) {
-      pushToast(
-        'PDF Upload Failed',
-        error instanceof Error
-          ? error.message
-          : `Could not upload PDF to Supabase Storage bucket "${EDITION_PDF_BUCKET}".`,
-        'maroon'
-      );
-    } finally {
-      setEditionPdfUploading(false);
-      setEditionPdfUploadMeta(null);
     }
   };
 
@@ -3763,6 +3865,15 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         </section>
 
         <main key={activeTab} className="sx2-content st-workspace-enter">
+          <SamSuggestions
+            variant="studio"
+            role={editorialRole}
+            pendingCount={
+              activeSubmissions.filter((s) => (s.status || '').toLowerCase() === 'pending').length
+            }
+            activeTab={activeTab}
+            className="mx-5 mt-3 mb-1"
+          />
           {loadingSub && submissions.length === 0 ? (
             <div style={{ flex: 1, minHeight: 0, padding: '28px 30px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="st-skeleton-shimmer" style={{ width: '220px', height: '28px' }} />
@@ -3795,6 +3906,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               blindReviewGlobal={blindReviewMode}
               canOverrideBlindReview={permissions.canManageSystemControls || editorialRole === 'chief_editor'}
               defaultCategoryFilter={permissions.defaultCategoryFilter}
+              onOpenWorkbench={(refId) => setWorkbenchRefId(refId)}
+              avgScoreMap={avgScoreMap}
+              commentCountMap={commentCountMap}
+              canExportPrintPack={permissions.canExportPrintPack}
+              onOpenPrintPack={() => setPrintPackOpen(true)}
             />
           ) : activeTab === 'analytics' && permissions.canViewAnalytics ? (
             <AnalyticsDashboard
@@ -3802,6 +3918,17 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               waitlistEntries={waitlistEntries}
               boardMembers={boardMembers}
               editions={magazineEditions}
+            />
+          ) : activeTab === 'creative' && permissions.canAccessCreativeStudio ? (
+            <CreativeStudioWorkspace
+              submissions={activeSubmissions}
+              initialRefId={selectedRef}
+              isBlindViewer={
+                blindReviewMode &&
+                !(permissions.canManageSystemControls || editorialRole === 'chief_editor')
+              }
+              canSave={permissions.canUpdateSubmissionStatus}
+              onNotify={handleWorkbenchNotify}
             />
           ) : activeTab === 'recycle_bin' && permissions.canAccessRecycleBin ? (
             <RecycleBinViewer
@@ -3836,6 +3963,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onDeleteMember={handleDeleteBoardMember}
               onSwapOrder={handleSwapBoardOrder}
               onImportFallback={handleImportFallbackBoard}
+              onNotify={pushToast}
             />
           ) : activeTab === 'editions' && permissions.canManageEditions ? (
             <EditionsManager
@@ -3850,6 +3978,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onSwapOrder={handleSwapEditionOrder}
               onSeedEditionOne={handleSeedEditionOne}
               onPdfUploaded={handleEditionsCmsPdfUploaded}
+              onNotify={pushToast}
             />
           ) : activeTab === 'toc' ||
             activeTab === 'announcements' ||
@@ -3893,6 +4022,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 maintenanceColumnsReady={maintenanceColumnsReady}
                 onToggleMaintenanceMode={handleToggleMaintenanceMode}
                 onSaveMaintenanceCopy={handleSaveMaintenanceCopy}
+                onNotify={pushToast}
               />
               {activeTab === 'controls' && permissions.canManageControls && (
                 <BlindAndBackupControls
@@ -3923,99 +4053,69 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                       {editionSettingsSaving ? 'Saving…' : editionPublished ? 'Published' : 'Publish edition'}
                     </button>
                   </div>
-                  <div className="editions-admin-fields">
-                    <label>
-                      <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span>PDF URL <b>Required to publish</b></span>
-                        {permissions.canManageControls && (
-                          <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                            <label
-                              className="sx2-btn-ghost"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                padding: '4px 10px',
-                                fontSize: '11px',
-                                cursor: editionPdfUploading ? 'wait' : 'pointer',
-                              }}
-                            >
-                              {editionPdfUploading ? <Loader2 size={12} className="st-spin" /> : <FileText size={12} />}
-                              <span>
-                                {editionPdfUploading && editionPdfUploadMeta
-                                  ? `Uploading ${editionPdfUploadMeta.name} (${editionPdfUploadMeta.size})…`
-                                  : 'Upload PDF File'}
-                              </span>
-                              <input
-                                type="file"
-                                accept="application/pdf,.pdf"
-                                hidden
-                                disabled={editionPdfUploading}
-                                onChange={(event) => {
-                                  void handleUploadEditionOnePdf(event.target.files?.[0]);
-                                  event.currentTarget.value = '';
-                                }}
-                              />
-                            </label>
-                            {editionPdfUrl && isSafeExternalResourceUrl(editionPdfUrl) && (
-                              <a
-                                href={editionPdfUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="sx2-btn-ghost"
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 9px', fontSize: '11px' }}
-                              >
-                                Preview PDF <ExternalLink size={11} />
-                              </a>
-                            )}
-                            {editionPdfUrl && (
-                              <button
-                                type="button"
-                                className="sx2-btn-ghost"
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '4px 8px', fontSize: '11px', color: '#B91C1C' }}
-                                onClick={() => setEditionPdfUrl('')}
-                              >
-                                <X size={11} /> Clear
-                              </button>
-                            )}
-                          </span>
-                        )}
-                      </span>
-                      <input
-                        type="text"
-                        inputMode="url"
-                        className="sx2-input"
-                        value={editionPdfUrl}
-                        onChange={(event) => setEditionPdfUrl(event.target.value)}
-                        placeholder="https://… or upload a .pdf file (max 50 MB)"
-                        autoComplete="url"
-                      />
-                    </label>
-                    <label>
-                      <span>Cover URL <b>Optional</b></span>
-                      <input
-                        type="text"
-                        inputMode="url"
-                        className="sx2-input"
-                        value={editionCoverUrl}
-                        onChange={(event) => setEditionCoverUrl(event.target.value)}
-                        placeholder="https://… or /cover.jpg"
-                        autoComplete="url"
-                      />
-                    </label>
-                    <label className="editions-admin-page-count">
-                      <span>Page count <b>Optional</b></span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="10000"
-                        step="1"
-                        className="sx2-input"
-                        value={editionPageCount}
-                        onChange={(event) => setEditionPageCount(event.target.value)}
-                        placeholder="e.g. 64"
-                      />
-                    </label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '16px' }}>
+                    <StudioMediaUpload
+                      kind="pdf"
+                      label="Reader PDF"
+                      badge="Required to publish • Max 50 MB"
+                      value={editionPdfUrl}
+                      onChange={setEditionPdfUrl}
+                      bucket="edition-pdfs"
+                      folder="editions"
+                      filePrefix="edition-01"
+                      placeholder="https://… or upload a .pdf file (max 50 MB)"
+                      hint='Click "Save edition details" or "Publish edition" to apply.'
+                      canUpload={permissions.canManageSystemControls}
+                      onNotify={pushToast}
+                      onUploaded={(info) => {
+                        audit(
+                          'edition.pdf_uploaded',
+                          'edition',
+                          `Uploaded Volume 01 PDF (${info.fileName}, ${formatFileSizeMb(info.sizeBytes)})`,
+                          'edition-01',
+                          { bucket: EDITION_PDF_BUCKET, path: info.path, size_bytes: info.sizeBytes }
+                        );
+                      }}
+                    />
+                    <StudioMediaUpload
+                      kind="image"
+                      label="Edition Cover Image"
+                      badge="Optional • Portrait Preview"
+                      value={editionCoverUrl}
+                      onChange={setEditionCoverUrl}
+                      bucket="sanrachna-uploads"
+                      folder="covers"
+                      filePrefix="edition-01-cover"
+                      previewShape="cover"
+                      placeholder="https://… or /the-zero-poster.jpeg"
+                      hint='Click "Save edition details" to apply cover image.'
+                      canUpload={permissions.canManageSystemControls}
+                      onNotify={pushToast}
+                      onUploaded={(info) => {
+                        audit(
+                          'edition.saved',
+                          'edition',
+                          `Uploaded Volume 01 cover (${info.fileName}, ${formatFileSizeMb(info.sizeBytes)})`,
+                          'edition-01',
+                          { bucket: 'sanrachna-uploads', path: info.path, size_bytes: info.sizeBytes }
+                        );
+                      }}
+                    />
+                    <div className="editions-admin-fields" style={{ marginTop: 0 }}>
+                      <label className="editions-admin-page-count">
+                        <span>Page count <b>Optional</b></span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="10000"
+                          step="1"
+                          className="sx2-input"
+                          value={editionPageCount}
+                          onChange={(event) => setEditionPageCount(event.target.value)}
+                          placeholder="e.g. 64"
+                        />
+                      </label>
+                    </div>
                   </div>
                   <div className="editions-admin-panel-footer">
                     <p>Only HTTPS, HTTP, and root-relative URLs are accepted. Changes take effect on the public archive.</p>
@@ -4047,6 +4147,46 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         canManageControls={permissions.canManageControls}
         canPrintCertificates={permissions.canPrintCertificates}
         allowedTabs={permissions.allowedTabs}
+      />
+
+      <ProReviewWorkbench
+        open={Boolean(workbenchRefId)}
+        submissions={activeSubmissions}
+        activeReferenceId={workbenchRefId}
+        onSelectReferenceId={(refId) => {
+          setWorkbenchRefId(refId);
+          setSelectedRef(refId);
+        }}
+        onClose={() => setWorkbenchRefId(null)}
+        isBlindViewer={
+          blindReviewMode &&
+          !(permissions.canManageSystemControls || editorialRole === 'chief_editor')
+        }
+        canEditSubmissions={permissions.canEditSubmissions}
+        onSaveSubmission={handleSaveSubmission}
+        onSaveEditorialEdit={handleSaveEditorialEdit}
+        onNotify={handleWorkbenchNotify}
+        currentUserEmail={userEmail || ''}
+        currentUserRole={editorialRole}
+        scoresBySubKey={scoresBySubKey}
+        commentsBySubKey={commentsBySubKey}
+        onScoreSaved={handleScoreSaved}
+        onCommentAdded={handleCommentAdded}
+      />
+
+      <PrintPackModal
+        open={printPackOpen}
+        onClose={() => setPrintPackOpen(false)}
+        submissions={activeSubmissions}
+        avgScoreMap={avgScoreMap}
+        isBlindViewer={
+          blindReviewMode &&
+          !(permissions.canManageSystemControls || editorialRole === 'chief_editor')
+        }
+        onAuditExport={(count, filterMode) =>
+          audit('print_pack.exported', 'backup', `Exported Print Pack (${count} works, filter: ${filterMode})`)
+        }
+        onNotify={handleWorkbenchNotify}
       />
 
       {toasts.length > 0 && (

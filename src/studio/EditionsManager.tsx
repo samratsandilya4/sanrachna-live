@@ -4,23 +4,16 @@ import {
   ArrowUp,
   BookOpen,
   ExternalLink,
-  FileText,
-  Loader2,
   Pencil,
   Plus,
   RefreshCw,
   Trash2,
-  Upload,
-  X,
 } from 'lucide-react';
+import StudioMediaUpload from './components/StudioMediaUpload';
 import {
-  EDITION_PDF_BUCKET,
   formatEditionBadge,
-  formatFileSizeMb,
   getEditionStatusLabel,
   slugifyEdition,
-  uploadEditionCover,
-  uploadEditionPdf,
   type EditionStatus,
   type MagazineEditionRow,
 } from '../lib/magazineEditions';
@@ -46,6 +39,7 @@ interface EditionsManagerProps {
   ) => Promise<{ ok: boolean; error?: string }>;
   onSeedEditionOne: () => Promise<{ ok: boolean; error?: string }>;
   onPdfUploaded?: (info: { fileName: string; sizeBytes: number; publicUrl: string; editionTag: string }) => void;
+  onNotify?: (title: string, message: string, tone: 'emerald' | 'maroon' | 'gold') => void;
 }
 
 const EMPTY_FORM = {
@@ -74,14 +68,12 @@ export default function EditionsManager({
   onSwapOrder,
   onSeedEditionOne,
   onPdfUploaded,
+  onNotify,
 }: EditionsManagerProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [uploadingCover, setUploadingCover] = useState(false);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
-  const [uploadingPdfMeta, setUploadingPdfMeta] = useState<{ name: string; size: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -128,60 +120,6 @@ export default function EditionsManager({
       is_featured: edition.is_featured === true,
     });
     setFormOpen(true);
-  };
-
-  const handleCoverUpload = async (file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      flash('err', 'Please select an image file (JPG, PNG, or WebP).');
-      return;
-    }
-    setUploadingCover(true);
-    try {
-      const publicUrl = await uploadEditionCover(file);
-      setForm((prev) => ({ ...prev, cover_image_url: publicUrl }));
-      flash('ok', 'Cover image compressed & uploaded.');
-    } catch (err) {
-      flash(
-        'err',
-        err instanceof Error
-          ? `Cover upload failed: ${err.message}`
-          : 'Could not upload cover image.'
-      );
-    } finally {
-      setUploadingCover(false);
-    }
-  };
-
-  const handlePdfUpload = async (file: File | undefined) => {
-    if (!file) return;
-    const editionTag = `edition-${String(Math.max(1, Number(form.edition_number) || 1)).padStart(2, '0')}`;
-    setUploadingPdfMeta({ name: file.name, size: formatFileSizeMb(file.size) });
-    setUploadingPdf(true);
-    try {
-      const uploaded = await uploadEditionPdf(file, editionTag);
-      setForm((prev) => ({ ...prev, pdf_url: uploaded.publicUrl }));
-      flash(
-        'ok',
-        `Uploaded ${file.name} (${formatFileSizeMb(file.size)}). Click Save Edition to apply.`
-      );
-      onPdfUploaded?.({
-        fileName: file.name,
-        sizeBytes: uploaded.sizeBytes,
-        publicUrl: uploaded.publicUrl,
-        editionTag,
-      });
-    } catch (err) {
-      flash(
-        'err',
-        err instanceof Error
-          ? err.message
-          : `Could not upload PDF to Supabase Storage bucket "${EDITION_PDF_BUCKET}".`
-      );
-    } finally {
-      setUploadingPdf(false);
-      setUploadingPdfMeta(null);
-    }
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -494,109 +432,55 @@ export default function EditionsManager({
             />
           </label>
 
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'end' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', fontWeight: 800, flex: '1 1 260px' }}>
-              COVER IMAGE URL OR UPLOAD
-              <input
-                className="sx2-input"
-                value={form.cover_image_url}
-                onChange={(e) => setForm((p) => ({ ...p, cover_image_url: e.target.value }))}
-                placeholder="https://... or /the-zero-poster.jpeg"
-              />
-            </label>
-            <label
-              className="sx2-btn-ghost"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                cursor: uploadingCover ? 'wait' : 'pointer',
-              }}
-            >
-              <Upload size={14} />
-              <span>{uploadingCover ? 'Uploading...' : 'Upload Cover'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                hidden
-                disabled={uploadingCover}
-                onChange={(e) => void handleCoverUpload(e.target.files?.[0])}
-              />
-            </label>
-          </div>
+          <StudioMediaUpload
+            kind="image"
+            label="Cover Image"
+            badge="Portrait / Book Cover"
+            value={form.cover_image_url}
+            onChange={(url) => setForm((p) => ({ ...p, cover_image_url: url }))}
+            bucket="sanrachna-uploads"
+            folder="covers"
+            filePrefix={`edition-${String(Math.max(1, Number(form.edition_number) || 1)).padStart(2, '0')}-cover`}
+            previewShape="cover"
+            placeholder="https://... or /the-zero-poster.jpeg"
+            hint="Click Save Edition after uploading to apply."
+            canUpload={canManage}
+            onNotify={onNotify}
+          />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '11px', fontWeight: 800 }}>READER PDF (UPLOAD OR URL)</span>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <label
-                  className="sx2-btn-ghost"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 11px',
-                    fontSize: '11.5px',
-                    cursor: uploadingPdf ? 'wait' : 'pointer',
-                  }}
-                >
-                  {uploadingPdf ? <Loader2 size={13} className="st-spin" /> : <FileText size={13} />}
-                  <span>
-                    {uploadingPdf && uploadingPdfMeta
-                      ? `Uploading ${uploadingPdfMeta.name} (${uploadingPdfMeta.size})...`
-                      : 'Upload PDF File'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    hidden
-                    disabled={uploadingPdf}
-                    onChange={(e) => {
-                      void handlePdfUpload(e.target.files?.[0]);
-                      e.currentTarget.value = '';
-                    }}
-                  />
-                </label>
-                {form.pdf_url && isSafeExternalResourceUrl(form.pdf_url) && (
-                  <a
-                    href={form.pdf_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="sx2-btn-ghost"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', fontSize: '11.5px' }}
-                  >
-                    Preview <ExternalLink size={12} />
-                  </a>
-                )}
-                {form.pdf_url && (
-                  <button
-                    type="button"
-                    className="sx2-btn-ghost"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', fontSize: '11.5px', color: '#B91C1C' }}
-                    onClick={() => setForm((p) => ({ ...p, pdf_url: '' }))}
-                  >
-                    <X size={12} /> Clear
-                  </button>
-                )}
-              </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
-              <input
-                aria-label="PDF Download URL"
-                className="sx2-input"
-                value={form.pdf_url}
-                onChange={(e) => setForm((p) => ({ ...p, pdf_url: e.target.value }))}
-                placeholder="https://... or upload a .pdf file (max 50 MB)"
-              />
-              <input
-                aria-label="Flipbook / Read URL"
-                className="sx2-input"
-                value={form.flipbook_url}
-                onChange={(e) => setForm((p) => ({ ...p, flipbook_url: e.target.value }))}
-                placeholder="Optional Flipbook / Read URL (https://heyzine.com/...)"
-              />
-            </div>
-          </div>
+          <StudioMediaUpload
+            kind="pdf"
+            label="Reader PDF"
+            badge="Max 50 MB"
+            value={form.pdf_url}
+            onChange={(url) => setForm((p) => ({ ...p, pdf_url: url }))}
+            bucket="edition-pdfs"
+            folder="editions"
+            filePrefix={`edition-${String(Math.max(1, Number(form.edition_number) || 1)).padStart(2, '0')}`}
+            hint="Click Save Edition after uploading to apply."
+            canUpload={canManage}
+            onNotify={onNotify}
+            onUploaded={(info) => {
+              const editionTag = `edition-${String(Math.max(1, Number(form.edition_number) || 1)).padStart(2, '0')}`;
+              onPdfUploaded?.({
+                fileName: info.fileName,
+                sizeBytes: info.sizeBytes,
+                publicUrl: info.publicUrl,
+                editionTag,
+              });
+            }}
+          />
+
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', fontWeight: 800 }}>
+            FLIPBOOK / READ URL (EXTERNAL LINK, OPTIONAL)
+            <input
+              aria-label="Flipbook / Read URL"
+              className="sx2-input"
+              value={form.flipbook_url}
+              onChange={(e) => setForm((p) => ({ ...p, flipbook_url: e.target.value }))}
+              placeholder="https://heyzine.com/..."
+            />
+          </label>
 
           <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}>
@@ -607,7 +491,7 @@ export default function EditionsManager({
               />
               <span>Featured Edition</span>
             </label>
-            <button type="submit" className="sx2-btn-maroon" disabled={saving || uploadingCover}>
+            <button type="submit" className="sx2-btn-maroon" disabled={saving}>
               {saving ? 'Saving...' : editingId ? 'Save Edition' : 'Create Edition'}
             </button>
           </div>

@@ -10,6 +10,7 @@ import type {
 import { DEFAULT_META, STATUS_OPTIONS } from './helpers';
 import { ASSIGNABLE_ROLES, getRoleLabel } from './permissions';
 import { supabase } from '../lib/supabase';
+import StudioMediaUpload from './components/StudioMediaUpload';
 
 interface IssuePlannerAndBroadcastProps {
   activeTab: Extract<StudioTab, 'toc' | 'announcements' | 'analytics' | 'controls'>;
@@ -65,6 +66,7 @@ interface IssuePlannerAndBroadcastProps {
     maintenance_message: string;
     maintenance_eta: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  onNotify?: (title: string, message: string, tone: 'emerald' | 'maroon' | 'gold') => void;
 }
 
 export default function IssuePlannerAndBroadcast({
@@ -105,6 +107,7 @@ export default function IssuePlannerAndBroadcast({
   maintenanceColumnsReady,
   onToggleMaintenanceMode,
   onSaveMaintenanceCopy,
+  onNotify,
 }: IssuePlannerAndBroadcastProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -862,18 +865,34 @@ export default function IssuePlannerAndBroadcast({
           />
           <span>Close Public Submission Portal (contributors can still track IDs)</span>
         </label>
-        <div>
-          <label style={{ display: 'block', fontSize: '10px', fontWeight: 800, letterSpacing: '0.14em', color: 'var(--sx-muted)', marginBottom: '4px' }}>
-            GUIDELINES PDF URL
-          </label>
-          <input className="sx2-input" style={{ width: '100%' }} value={guidelinesUrl} onChange={(e) => onChangeGuidelinesUrl(e.target.value)} />
-        </div>
-        <div>
-          <label style={{ display: 'block', fontSize: '10px', fontWeight: 800, letterSpacing: '0.14em', color: 'var(--sx-muted)', marginBottom: '4px' }}>
-            SUBMISSION TEMPLATE URL
-          </label>
-          <input className="sx2-input" style={{ width: '100%' }} value={templateUrl} onChange={(e) => onChangeTemplateUrl(e.target.value)} />
-        </div>
+        <StudioMediaUpload
+          kind="pdf"
+          label="Guidelines PDF"
+          badge="Max 50 MB"
+          value={guidelinesUrl}
+          onChange={onChangeGuidelinesUrl}
+          bucket="edition-pdfs"
+          folder="portal-docs"
+          filePrefix="guidelines"
+          placeholder="/Guidelines.pdf or upload PDF"
+          hint="Click Save Portal Controls to publish the updated download link."
+          canUpload={canManageControls}
+          onNotify={onNotify}
+        />
+        <StudioMediaUpload
+          kind="pdf"
+          label="Submission Template PDF"
+          badge="Max 50 MB"
+          value={templateUrl}
+          onChange={onChangeTemplateUrl}
+          bucket="edition-pdfs"
+          folder="portal-docs"
+          filePrefix="submission-template"
+          placeholder="/template%20for%20submission.pdf or upload PDF"
+          hint="Click Save Portal Controls to publish the updated download link."
+          canUpload={canManageControls}
+          onNotify={onNotify}
+        />
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           <button
             type="button"

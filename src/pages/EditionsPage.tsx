@@ -34,6 +34,7 @@ import { prefetchGuidelinesPage, prefetchSubmissionPage } from '../lib/routePref
 import { isSafeExternalResourceUrl } from '../lib/utils';
 import { EditorialHairline } from '../components/EditorialAtmosphere';
 import EditionsArchiveSection from '../components/EditionsArchiveSection';
+import { FeaturedPiecesShowcase } from '../components/FeaturedPiecesShowcase';
 import './EditionsPage.css';
 
 interface EditionPublication {
@@ -863,6 +864,9 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
           publishedCoverUrl={editionCoverUrl}
           isEditionOnePublished={isPublished}
         />
+
+        <EditorialHairline />
+        <FeaturedPiecesShowcase />
       </main>
 
       <footer className="edition-footer">

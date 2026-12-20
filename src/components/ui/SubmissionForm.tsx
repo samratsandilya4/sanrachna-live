@@ -9,6 +9,10 @@ import {
   getCertificateCategoryVariant,
   getVerificationSerial,
 } from '../../utils/certificatePrint';
+import { SamSuggestions } from '../SamSuggestions';
+import { ThemePromptGenerator } from '../ThemePromptGenerator';
+import { PreFlightCheckerCard } from '../PreFlightCheckerCard';
+import { PublishedShareCardModal } from '../PublishedShareCardModal';
 
 const SubmissionFilesPreview = React.lazy(() =>
   import('../SubmissionFilesPreview').then(({ SubmissionFilesPreview: Preview }) => ({ default: Preview }))
@@ -375,6 +379,33 @@ export default function SubmissionForm({
       if (timer !== undefined) window.clearInterval(timer);
     };
   }, [submissionDeadline]);
+
+  const [draftRestored, setDraftRestored] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(DRAFT_STORAGE_KEY));
+    } catch {
+      return false;
+    }
+  });
+  const [shareCardOpen, setShareCardOpen] = useState(false);
+
+  // Pre-fill category/prompt from URL query params (from ThemePromptGenerator)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const cat = params.get('category');
+      const prompt = params.get('prompt');
+      if (cat || prompt) {
+        setFormData((prev) => ({
+          ...prev,
+          submissionType: cat || prev.submissionType,
+          titleDescription: prompt || prev.titleDescription,
+        }));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const [formData, setFormData] = useState<FormData>(() => {
     try {
@@ -1326,6 +1357,47 @@ export default function SubmissionForm({
                 </div>
               )}
 
+              {!submittedRef && (
+                <>
+                  {draftRestored && (
+                    <div className="mb-3 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FAF5EB] border border-[#C8A24A]/60 text-xs text-[#5C0F1B]">
+                      <span className="font-semibold">
+                        Draft restored automatically from your last session.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          localStorage.removeItem(DRAFT_STORAGE_KEY);
+                          setFormData(INITIAL_FORM_DATA);
+                          setDraftRestored(false);
+                          setDraftSavedAt(null);
+                        }}
+                        className="font-bold underline hover:text-[#470B14]"
+                      >
+                        Clear draft
+                      </button>
+                    </div>
+                  )}
+                  <ThemePromptGenerator
+                    collapsible
+                    defaultCollapsed
+                    className="mb-4"
+                    onUsePrompt={(subType, text) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        submissionType: subType,
+                        titleDescription: text,
+                      }));
+                    }}
+                  />
+                  <SamSuggestions
+                    variant="submit"
+                    selectedCategory={formData.submissionType || formData.submissionCategory}
+                    className="mb-4"
+                  />
+                </>
+              )}
+
               {!submittedRef ? (
                 <form
                   onSubmit={step === 3 ? handleSubmit : handleNext}
@@ -1855,6 +1927,21 @@ export default function SubmissionForm({
                     </div>
                   )}
 
+                  {step === 3 && (
+                    <PreFlightCheckerCard
+                      submissionType={formData.submissionType}
+                      titleDescription={formData.titleDescription}
+                      file1={formData.contentFile1}
+                      file2={formData.contentFile2}
+                      hasRequiredDetails={Boolean(
+                        formData.fullName.trim() &&
+                          formData.email.trim() &&
+                          formData.phone.trim() &&
+                          formData.submissionType
+                      )}
+                    />
+                  )}
+
                   {fileError && <p className="sn-error-text sn-fade-in">{fileError}</p>}
 
                   {/* ACTION BAR */}
@@ -1924,6 +2011,21 @@ export default function SubmissionForm({
                       </button>
                     </div>
                   </div>
+
+                  {step === 3 && (
+                    <PreFlightCheckerCard
+                      submissionType={formData.submissionType}
+                      titleDescription={formData.titleDescription}
+                      file1={formData.contentFile1}
+                      file2={formData.contentFile2}
+                      hasRequiredDetails={Boolean(
+                        formData.fullName.trim() &&
+                          formData.email.trim() &&
+                          formData.phone.trim() &&
+                          formData.submissionType
+                      )}
+                    />
+                  )}
 
                   {fileError && <p className="sn-error-text sn-fade-in">{fileError}</p>}
 
@@ -2243,6 +2345,25 @@ export default function SubmissionForm({
                       >
                         Verify Link
                       </a>
+                      <button
+                        type="button"
+                        className="sn-btn-ghost"
+                        onClick={() => setShareCardOpen(true)}
+                      >
+                        Download Share Card
+                      </button>
+                      <PublishedShareCardModal
+                        open={shareCardOpen}
+                        onClose={() => setShareCardOpen(false)}
+                        referenceId={trackedResult.reference_id}
+                        contributorName={trackedResult.full_name}
+                        workTitle={
+                          (trackedResult.title_description || '').split('\n')[0] ||
+                          trackedResult.submission_type
+                        }
+                        category={trackedResult.submission_type}
+                        status={trackedResult.status}
+                      />
                     </div>
                   ) : (
                     <div

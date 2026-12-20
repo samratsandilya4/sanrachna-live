@@ -40,6 +40,8 @@ export interface StudioPermissions extends StudioRoleMeta {
   canSoftDeleteSubmission: boolean;
   canManageAnnouncements: boolean;
   canPrintCertificates: boolean;
+  canAccessCreativeStudio: boolean;
+  canExportPrintPack: boolean;
 
   // Specialized desk default filter
   defaultCategoryFilter: 'PHOTOGRAPHY' | 'DESIGN' | null;
@@ -140,6 +142,9 @@ export function getStudioPermissions(rawRole: unknown): StudioPermissions {
   const canSoftDeleteSubmission = isWebmaster || isChiefEditor;
   const canManageAnnouncements = isWebmaster || isChiefEditor || isPr;
   const canPrintCertificates = isWebmaster || isChiefEditor;
+  const canAccessCreativeStudio =
+    isWebmaster || isChiefEditor || isEditor || isDesign || isPhotography || isPr;
+  const canExportPrintPack = isWebmaster || isChiefEditor || isDesign;
 
   const defaultCategoryFilter: StudioPermissions['defaultCategoryFilter'] = isPhotography
     ? 'PHOTOGRAPHY'
@@ -155,6 +160,7 @@ export function getStudioPermissions(rawRole: unknown): StudioPermissions {
   if (canManageBoardCms) allowedTabs.push('board');
   if (canManageEditions) allowedTabs.push('editions');
   if (canViewAnalytics) allowedTabs.push('analytics');
+  if (canAccessCreativeStudio) allowedTabs.push('creative');
   if (canAccessRecycleBin) allowedTabs.push('recycle_bin');
   if (canViewAuditLog) allowedTabs.push('audit_log');
   if (canManageSystemControls) allowedTabs.push('controls');
@@ -181,6 +187,8 @@ export function getStudioPermissions(rawRole: unknown): StudioPermissions {
     canSoftDeleteSubmission,
     canManageAnnouncements,
     canPrintCertificates,
+    canAccessCreativeStudio,
+    canExportPrintPack,
     defaultCategoryFilter,
     allowedTabs,
 

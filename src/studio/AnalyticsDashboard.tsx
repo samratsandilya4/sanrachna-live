@@ -1,8 +1,9 @@
-import { memo, useMemo, useState } from 'react';
-import { BarChart3, CheckCircle2, Clock, FileText, Users } from 'lucide-react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { BarChart3, CheckCircle2, Clock, FileText, Heart, Users } from 'lucide-react';
 import type { SubmissionRow, WaitlistEntry } from './types';
 import type { EditorialBoardMemberRow } from '../lib/editorialBoardData';
 import type { MagazineEditionRow } from '../lib/magazineEditions';
+import { fetchPublishedShowcase, type PublishedWork } from '../lib/publishedShowcase';
 import { getStatusStyle } from './helpers';
 
 interface AnalyticsDashboardProps {
@@ -45,6 +46,21 @@ const AnalyticsDashboard = memo(function AnalyticsDashboard({
   editions,
 }: AnalyticsDashboardProps) {
   const [hoveredDay, setHoveredDay] = useState<{ label: string; count: number; iso: string } | null>(null);
+  const [leaderboard, setLeaderboard] = useState<PublishedWork[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublishedShowcase().then((items) => {
+      if (!active) return;
+      const sorted = [...items]
+        .sort((a, b) => b.applause_count - a.applause_count)
+        .slice(0, 10);
+      setLeaderboard(sorted);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const metrics = useMemo(() => {
     const total = submissions.length;
@@ -505,6 +521,55 @@ const AnalyticsDashboard = memo(function AnalyticsDashboard({
             ))
           )}
         </div>
+      </div>
+
+      {/* Reader's Choice Leaderboard (Top 10) */}
+      <div className="sx2-panel" style={{ maxWidth: '1120px', marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <span className="sx2-kicker">READER&apos;S CHOICE LEADERBOARD (TOP 10)</span>
+          <Heart size={14} style={{ color: '#8B1E24' }} />
+        </div>
+        {leaderboard.length === 0 ? (
+          <div className="sx2-muted" style={{ padding: '18px 0', textAlign: 'center', fontSize: '13px' }}>
+            No published works with reader appreciation votes yet.
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
+            {leaderboard.map((item, idx) => {
+              const title = (item.edited_content || item.title_description || '').split('\n')[0] || item.submission_type;
+              return (
+                <div
+                  key={item.reference_id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--sx-border)',
+                    background: 'var(--sx-panel-solid)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '11px', fontWeight: 800, color: '#9A7428' }}>
+                      #{idx + 1} • {item.reference_id}
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {title}
+                    </div>
+                    <div className="sx2-muted" style={{ fontSize: '11px' }}>
+                      {item.full_name}
+                    </div>
+                  </div>
+                  <span style={{ fontWeight: 800, fontSize: '12px', color: '#5C0F1B', background: 'rgba(200,162,74,0.18)', padding: '4px 9px', borderRadius: '999px', flexShrink: 0 }}>
+                    ♥ {item.applause_count}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

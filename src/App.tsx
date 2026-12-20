@@ -22,6 +22,8 @@ import EditorialAtmosphere, { EditorialHairline } from './components/EditorialAt
 import SeasonalAmbience from './components/SeasonalAmbience';
 import MaintenanceScreen from './components/MaintenanceScreen';
 import NotFoundPage from './components/NotFoundPage';
+import { SamSuggestions } from './components/SamSuggestions';
+import { ThemePromptGenerator } from './components/ThemePromptGenerator';
 import useSmoothScroll, { lockSmoothScroll, unlockSmoothScroll } from './hooks/useSmoothScroll';
 import useSeasonalAmbiencePreference from './hooks/useSeasonalAmbiencePreference';
 import {
@@ -41,6 +43,9 @@ const CreatorPassModal = lazy(() => import('./components/CreatorPassModal'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const VerifyCertificatePage = lazy(() => import('./components/VerifyCertificatePage'));
+const RevisionResubmitPage = lazy(() => import('./pages/RevisionResubmitPage'));
+const AuthorProfilePage = lazy(() => import('./pages/AuthorProfilePage'));
+const SamCapsule = lazy(() => import('./components/SamCapsule'));
 
 export default function App() {
   const lenis = useSmoothScroll();
@@ -216,10 +221,29 @@ export default function App() {
             </Suspense>
           }
         />
+        <Route
+          path="/revise/:refId"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F5EFE4' }} />}>
+              <RevisionResubmitPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/author/:slug"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F5EFE4' }} />}>
+              <AuthorProfilePage />
+            </Suspense>
+          }
+        />
         <Route path="/studio" element={<Navigate to="/review" replace />} />
         <Route path="/studio/" element={<Navigate to="/review" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      <Suspense fallback={null}>
+        <SamCapsule />
+      </Suspense>
     </>
   );
 }
@@ -2508,6 +2532,14 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
             </section>
 
           </main>
+
+          <div style={{ maxWidth: '1120px', margin: '0 auto 18px', padding: '0 20px' }}>
+            <ThemePromptGenerator />
+          </div>
+
+          <div style={{ maxWidth: '1120px', margin: '0 auto 24px', padding: '0 20px' }}>
+            <SamSuggestions variant="public" />
+          </div>
 
           {/* =========================================================================== */}
           <Footer

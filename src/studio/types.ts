@@ -6,6 +6,7 @@ export type StudioTab =
   | 'board'
   | 'editions'
   | 'analytics'
+  | 'creative'
   | 'recycle_bin'
   | 'audit_log'
   | 'controls';
@@ -69,6 +70,7 @@ export interface ActivityEntry {
 }
 
 export interface SubmissionRow {
+  id?: string;
   reference_id: string;
   submission_category: string;
   contributed_by: string;
@@ -94,6 +96,41 @@ export interface SubmissionRow {
   updated_at: string | null;
   deleted_at?: string | null;
   deleted_by?: string | null;
+  edited_content?: string | null;
+  edited_file_url?: string | null;
+  editorial_edits_meta?: Record<string, unknown> | null;
+  revision_token?: string | null;
+  revision_token_expires_at?: string | null;
+  revision_count?: number;
+  previous_versions?: Array<{
+    version: number;
+    archived_at: string;
+    title_description: string;
+    content_file_1_url?: string | null;
+  }> | null;
+}
+
+export interface SubmissionScoreRow {
+  id?: string;
+  submission_id: string;
+  reviewer_email: string;
+  reviewer_role: string;
+  originality: number;
+  theme_fit: number;
+  craft_quality: number;
+  language_impact: number;
+  total_avg: number;
+  updated_at?: string;
+}
+
+export interface SubmissionCommentRow {
+  id?: string;
+  submission_id: string;
+  author_email: string;
+  author_role: string;
+  body: string;
+  mentioned_roles?: string[];
+  created_at?: string;
 }
 
 export interface SubmissionMetaLocal {

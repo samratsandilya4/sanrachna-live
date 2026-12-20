@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import type { SubmissionRow } from '../studio/types';
+import { toAuthorSlug } from '../lib/publishedShowcase';
+import { PublishedShareCardModal } from './PublishedShareCardModal';
 import {
   downloadCertificatePng,
   downloadCertificatePdf,
@@ -32,6 +34,7 @@ export default function VerifyCertificatePage() {
   const [publicCertificatesEnabled, setPublicCertificatesEnabled] = useState(false);
   const [certificatePreparing, setCertificatePreparing] = useState(false);
   const [certificateError, setCertificateError] = useState('');
+  const [shareCardOpen, setShareCardOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -283,7 +286,52 @@ export default function VerifyCertificatePage() {
                   >
                     {certificatePreparing ? 'Preparing PNG...' : 'Download PNG'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShareCardOpen(true)}
+                    style={{
+                      border: '1px solid #C8A24A',
+                      borderRadius: '10px',
+                      background: '#FAF5EB',
+                      color: '#5C0F1B',
+                      padding: '12px 16px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Download Share Card
+                  </button>
+                  {submission.status === 'Published' && (
+                    <Link
+                      to={`/author/${encodeURIComponent(toAuthorSlug(submission.full_name))}`}
+                      style={{
+                        border: '1px solid rgba(122,22,40,0.28)',
+                        borderRadius: '10px',
+                        background: '#fff',
+                        color: '#5C0F1B',
+                        padding: '12px 16px',
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Author Archive
+                    </Link>
+                  )}
                 </div>
+              )}
+              {submission && (
+                <PublishedShareCardModal
+                  open={shareCardOpen}
+                  onClose={() => setShareCardOpen(false)}
+                  referenceId={submission.reference_id}
+                  contributorName={submission.full_name}
+                  workTitle={
+                    (submission.title_description || '').split('\n')[0] ||
+                    submission.submission_type
+                  }
+                  category={submission.submission_type}
+                  status={submission.status}
+                />
               )}
               {certificateError && (
                 <div style={{ marginTop: '10px', color: '#B91C1C', fontSize: '12px', fontWeight: 700 }}>

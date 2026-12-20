@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 const allowedRoles = new Set([
@@ -116,6 +117,7 @@ function buildStatusEmailHtml(params: {
   editorialNote: string;
   trackUrl: string;
   verifyUrl: string;
+  reviseUrl?: string | null;
   showCertificateButton: boolean;
 }): string {
   const {
@@ -127,10 +129,12 @@ function buildStatusEmailHtml(params: {
     editorialNote,
     trackUrl,
     verifyUrl,
+    reviseUrl,
     showCertificateButton,
   } = params;
 
   const meta = getStatusPresentation(status);
+  const safeReviseUrl = reviseUrl ? escapeHtml(reviseUrl) : '';
   const safeName = escapeHtml(contributorName);
   const safeRef = escapeHtml(referenceId);
   const safeTitle = escapeHtml(workTitle);
@@ -275,7 +279,13 @@ function buildStatusEmailHtml(params: {
                       Verify &amp; Download Certificate
                     </a>
                   </td>`
-                      : ''
+                      : safeReviseUrl
+                        ? `<td style="padding:0 0 10px 0;">
+                    <a href="${safeReviseUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#FFFDF9;color:#5C0F1B;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.4px;text-decoration:none;padding:12px 20px;border-radius:6px;border:1.5px solid #C8A24A;">
+                      Submit Revised Draft
+                    </a>
+                  </td>`
+                        : ''
                   }
                 </tr>
               </table>
@@ -287,7 +297,9 @@ function buildStatusEmailHtml(params: {
                 ${
                   showCertificateButton
                     ? `<br />Certificate: <a href="${safeVerifyUrl}" style="color:#5C0F1B;text-decoration:underline;">${safeVerifyUrl}</a>`
-                    : ''
+                    : safeReviseUrl
+                      ? `<br />Submit Revision: <a href="${safeReviseUrl}" style="color:#5C0F1B;text-decoration:underline;">${safeReviseUrl}</a>`
+                      : ''
                 }
               </p>
             </td>
@@ -322,6 +334,7 @@ function buildStatusEmailText(params: {
   editorialNote: string;
   trackUrl: string;
   verifyUrl: string;
+  reviseUrl?: string | null;
   showCertificateButton: boolean;
 }): string {
   const meta = getStatusPresentation(params.status);
@@ -346,6 +359,8 @@ function buildStatusEmailText(params: {
   lines.push('', `Track your submission: ${params.trackUrl}`);
   if (params.showCertificateButton) {
     lines.push(`Verify & download certificate: ${params.verifyUrl}`);
+  } else if (params.reviseUrl) {
+    lines.push(`Submit your revised draft (valid 7 days): ${params.reviseUrl}`);
   }
 
   lines.push('', '— Editorial Board, संRACHNA (GEC Godda)');
@@ -548,6 +563,28 @@ export default async function handler(req: any, res: any) {
     const verifyUrl = `${baseUrl}/verify/${encodedRef}`;
     const showCertificateButton = certificateEligibleStatuses.has(status);
 
+    let reviseUrl: string | null = null;
+    if (status === 'Needs Revision') {
+      try {
+        const revisionToken = randomUUID();
+        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        const { error: revErr } = await supabaseAdmin
+          .from('submissions')
+          .update({
+            revision_token: revisionToken,
+            revision_token_expires_at: expiresAt,
+          })
+          .eq('reference_id', referenceId);
+        if (!revErr) {
+          reviseUrl = `${baseUrl}/revise/${encodedRef}?token=${encodeURIComponent(revisionToken)}`;
+        } else if (!isMissingOptionalColumnError(revErr)) {
+          console.warn('[notify-submission-status] revision token save skipped:', revErr.message);
+        }
+      } catch {
+        // Graceful fallback if revision columns are not yet added
+      }
+    }
+
     const fromEmail =
       process.env.RESEND_FROM_EMAIL ||
       process.env.NOTIFY_FROM_EMAIL ||
@@ -570,6 +607,7 @@ export default async function handler(req: any, res: any) {
       editorialNote,
       trackUrl,
       verifyUrl,
+      reviseUrl,
       showCertificateButton,
     };
 
