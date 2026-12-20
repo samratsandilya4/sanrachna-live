@@ -33,6 +33,7 @@ import { lockSmoothScroll, unlockSmoothScroll } from '../hooks/useSmoothScroll';
 import { prefetchGuidelinesPage, prefetchSubmissionPage } from '../lib/routePrefetch';
 import { isSafeExternalResourceUrl } from '../lib/utils';
 import { EditorialHairline } from '../components/EditorialAtmosphere';
+import EditionsArchiveSection from '../components/EditionsArchiveSection';
 import './EditionsPage.css';
 
 interface EditionPublication {
@@ -828,6 +829,14 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
             </div>
           </div>
         </section>
+
+        <EditorialHairline />
+        <EditionsArchiveSection
+          isDarkMode={isDarkMode}
+          publishedPdfUrl={downloadUrl}
+          publishedCoverUrl={editionCoverUrl}
+          isEditionOnePublished={isPublished}
+        />
       </main>
 
       <footer className="edition-footer">

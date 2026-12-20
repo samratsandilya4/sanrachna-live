@@ -8,6 +8,7 @@ import type {
 
 export interface EditorialRolePermissions {
   canManageControls: boolean;
+  canManageCms: boolean;
   canDeleteSubmissions: boolean;
   canDeleteWaitlist: boolean;
   canManageAnnouncements: boolean;
@@ -18,6 +19,7 @@ export interface EditorialRolePermissions {
 
 export const getRolePermissions = (role: EditorialRole): EditorialRolePermissions => ({
   canManageControls: role === 'webmaster' || role === 'chief_editor',
+  canManageCms: role === 'webmaster' || role === 'chief_editor',
   canDeleteSubmissions: role === 'webmaster' || role === 'chief_editor',
   canDeleteWaitlist: role === 'webmaster' || role === 'chief_editor',
   canManageAnnouncements:

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
   ArrowLeft,
   BarChart3,
+  BookOpen,
   CheckCircle2,
   Clock,
   Command,
@@ -12,6 +13,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
+  UserCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -24,6 +26,14 @@ import {
   isPermissionDeniedError,
   parseMaintenanceSettings,
 } from '../lib/maintenance';
+import {
+  FALLBACK_BOARD_SEED,
+  type EditorialBoardMemberRow,
+} from '../lib/editorialBoardData';
+import {
+  FALLBACK_EDITION_ONE,
+  type MagazineEditionRow,
+} from '../lib/magazineEditions';
 import type {
   AnnouncementItem,
   LiveToast,
@@ -43,6 +53,8 @@ import CommandPalette from '../studio/CommandPalette';
 import ManuscriptWorkspace from '../studio/ManuscriptWorkspace';
 import IssuePlannerAndBroadcast from '../studio/IssuePlannerAndBroadcast';
 import WaitlistViewer, { getWaitlistEntryKey } from '../studio/WaitlistViewer';
+import EditorialBoardManager from '../studio/EditorialBoardManager';
+import EditionsManager from '../studio/EditionsManager';
 import '../studio/studioThemes.css';
 
 interface ReviewDashboardProps {
@@ -458,6 +470,16 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [waitlistError, setWaitlistError] = useState('');
   const [waitlistDeletingKey, setWaitlistDeletingKey] = useState<string | null>(null);
 
+  // Editorial Board CMS
+  const [boardMembers, setBoardMembers] = useState<EditorialBoardMemberRow[]>([]);
+  const [boardLoading, setBoardLoading] = useState(false);
+  const [boardError, setBoardError] = useState('');
+
+  // Magazine Editions Archive CMS
+  const [magazineEditions, setMagazineEditions] = useState<MagazineEditionRow[]>([]);
+  const [editionsLoading, setEditionsLoading] = useState(false);
+  const [editionsError, setEditionsError] = useState('');
+
   const isDarkMode = theme === 'espresso';
 
   const pushToast = useCallback(
@@ -818,6 +840,76 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     }
   }, []);
 
+  const fetchBoardMembers = useCallback(async () => {
+    setBoardLoading(true);
+    setBoardError('');
+    try {
+      const { data, error } = await supabase
+        .from('editorial_board_members')
+        .select('*')
+        .order('display_order', { ascending: true })
+        .order('created_at', { ascending: true });
+      if (error) {
+        setBoardMembers([]);
+        if (isMissingTableError(error)) {
+          setBoardError(
+            'The editorial_board_members table was not found yet. Run the Phase C (Part 2) SQL migration in Supabase SQL Editor.'
+          );
+        } else if (isPermissionDeniedError(error)) {
+          setBoardError(
+            'Permission denied while loading editorial_board_members. Check RLS policies.'
+          );
+        } else {
+          setBoardError(error.message || 'Unable to load Editorial Board members.');
+        }
+      } else {
+        setBoardMembers((data as EditorialBoardMemberRow[]) || []);
+      }
+    } catch (err) {
+      setBoardMembers([]);
+      setBoardError(
+        err instanceof Error ? err.message : 'Unable to load Editorial Board members.'
+      );
+    } finally {
+      setBoardLoading(false);
+    }
+  }, []);
+
+  const fetchMagazineEditions = useCallback(async () => {
+    setEditionsLoading(true);
+    setEditionsError('');
+    try {
+      const { data, error } = await supabase
+        .from('magazine_editions')
+        .select('*')
+        .order('display_order', { ascending: true })
+        .order('edition_number', { ascending: false });
+      if (error) {
+        setMagazineEditions([]);
+        if (isMissingTableError(error)) {
+          setEditionsError(
+            'The magazine_editions table was not found yet. Run the Phase C (Part 2) SQL migration in Supabase SQL Editor.'
+          );
+        } else if (isPermissionDeniedError(error)) {
+          setEditionsError(
+            'Permission denied while loading magazine_editions. Check RLS policies.'
+          );
+        } else {
+          setEditionsError(error.message || 'Unable to load magazine editions.');
+        }
+      } else {
+        setMagazineEditions((data as MagazineEditionRow[]) || []);
+      }
+    } catch (err) {
+      setMagazineEditions([]);
+      setEditionsError(
+        err instanceof Error ? err.message : 'Unable to load magazine editions.'
+      );
+    } finally {
+      setEditionsLoading(false);
+    }
+  }, []);
+
   const loadInitialStudioData = useCallback(async () => {
     setLoadingSub(true);
     setSubError('');
@@ -964,8 +1056,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     }
 
     void fetchWaitlist();
+    void fetchBoardMembers();
+    void fetchMagazineEditions();
     setLoadingSub(false);
-  }, [fetchWaitlist]);
+  }, [fetchWaitlist, fetchBoardMembers, fetchMagazineEditions]);
 
   useEffect(() => {
     if (!userEmail) return;
@@ -1066,6 +1160,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       { id: 'toc', label: 'Issue TOC', icon: ListOrdered },
       { id: 'announcements', label: 'Marquee & Board', icon: Megaphone, badge: activeAnnouncementsCount },
       { id: 'waitlist', label: 'Waitlist', icon: Users, badge: waitlistEntries.length || undefined },
+      { id: 'board', label: 'Board CMS', icon: UserCheck, badge: boardMembers.length || undefined },
+      { id: 'editions', label: 'Editions', icon: BookOpen, badge: magazineEditions.length || undefined },
       { id: 'analytics', label: 'Insights', icon: BarChart3 },
       ];
       if (permissions.canManageControls) {
@@ -1073,7 +1169,14 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       }
       return items;
     },
-    [submissions.length, activeAnnouncementsCount, waitlistEntries.length, permissions.canManageControls]
+    [
+      submissions.length,
+      activeAnnouncementsCount,
+      waitlistEntries.length,
+      boardMembers.length,
+      magazineEditions.length,
+      permissions.canManageControls,
+    ]
   );
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -1529,6 +1632,194 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     } finally {
       setWaitlistDeletingKey(null);
     }
+  };
+
+  // Editorial Board CMS Handlers
+  const handleCreateBoardMember = async (
+    payload: Omit<EditorialBoardMemberRow, 'id' | 'created_at'>
+  ) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const { data, error } = await supabase
+      .from('editorial_board_members')
+      .insert(payload)
+      .select('*')
+      .single();
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    if (data) setBoardMembers((prev) => [...prev, data as EditorialBoardMemberRow]);
+    return { ok: true };
+  };
+
+  const handleUpdateBoardMember = async (
+    id: string,
+    payload: Partial<Omit<EditorialBoardMemberRow, 'id' | 'created_at'>>
+  ) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const { data, error } = await supabase
+      .from('editorial_board_members')
+      .update(payload)
+      .eq('id', id)
+      .select('*')
+      .single();
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    if (data) {
+      setBoardMembers((prev) =>
+        prev.map((m) => (m.id === id ? (data as EditorialBoardMemberRow) : m))
+      );
+    }
+    return { ok: true };
+  };
+
+  const handleDeleteBoardMember = async (id: string) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const { error } = await supabase.from('editorial_board_members').delete().eq('id', id);
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    setBoardMembers((prev) => prev.filter((m) => m.id !== id));
+    return { ok: true };
+  };
+
+  const handleSwapBoardOrder = async (
+    first: EditorialBoardMemberRow,
+    second: EditorialBoardMemberRow
+  ) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const orderA = first.display_order;
+    const orderB = second.display_order === first.display_order ? first.display_order + 1 : second.display_order;
+    const [resA, resB] = await Promise.all([
+      supabase.from('editorial_board_members').update({ display_order: orderB }).eq('id', first.id),
+      supabase.from('editorial_board_members').update({ display_order: orderA }).eq('id', second.id),
+    ]);
+    if (resA.error || resB.error) {
+      return { ok: false, error: getMutationErrorMessage(resA.error || resB.error) };
+    }
+    setBoardMembers((prev) =>
+      prev.map((m) =>
+        m.id === first.id
+          ? { ...m, display_order: orderB }
+          : m.id === second.id
+            ? { ...m, display_order: orderA }
+            : m
+      )
+    );
+    return { ok: true };
+  };
+
+  const handleImportFallbackBoard = async () => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const { data, error } = await supabase
+      .from('editorial_board_members')
+      .insert(FALLBACK_BOARD_SEED)
+      .select('*');
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    setBoardMembers((data as EditorialBoardMemberRow[]) || []);
+    pushToast('Editorial Board Imported', `${FALLBACK_BOARD_SEED.length} members migrated to Supabase.`);
+    return { ok: true };
+  };
+
+  // Magazine Editions Archive CMS Handlers
+  const handleCreateEdition = async (
+    payload: Omit<MagazineEditionRow, 'id' | 'created_at'>
+  ) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const { data, error } = await supabase
+      .from('magazine_editions')
+      .insert(payload)
+      .select('*')
+      .single();
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    if (data) setMagazineEditions((prev) => [...prev, data as MagazineEditionRow]);
+    return { ok: true };
+  };
+
+  const handleUpdateEdition = async (
+    id: string,
+    payload: Partial<Omit<MagazineEditionRow, 'id' | 'created_at'>>
+  ) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const { data, error } = await supabase
+      .from('magazine_editions')
+      .update(payload)
+      .eq('id', id)
+      .select('*')
+      .single();
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    if (data) {
+      setMagazineEditions((prev) =>
+        prev.map((e) => (e.id === id ? (data as MagazineEditionRow) : e))
+      );
+    }
+    return { ok: true };
+  };
+
+  const handleDeleteEdition = async (id: string) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const { error } = await supabase.from('magazine_editions').delete().eq('id', id);
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    setMagazineEditions((prev) => prev.filter((e) => e.id !== id));
+    return { ok: true };
+  };
+
+  const handleSwapEditionOrder = async (
+    first: MagazineEditionRow,
+    second: MagazineEditionRow
+  ) => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const orderA = first.display_order;
+    const orderB = second.display_order === first.display_order ? first.display_order + 1 : second.display_order;
+    const [resA, resB] = await Promise.all([
+      supabase.from('magazine_editions').update({ display_order: orderB }).eq('id', first.id),
+      supabase.from('magazine_editions').update({ display_order: orderA }).eq('id', second.id),
+    ]);
+    if (resA.error || resB.error) {
+      return { ok: false, error: getMutationErrorMessage(resA.error || resB.error) };
+    }
+    setMagazineEditions((prev) =>
+      prev.map((e) =>
+        e.id === first.id
+          ? { ...e, display_order: orderB }
+          : e.id === second.id
+            ? { ...e, display_order: orderA }
+            : e
+      )
+    );
+    return { ok: true };
+  };
+
+  const handleSeedEditionOne = async () => {
+    if (!permissions.canManageCms) {
+      return { ok: false, error: 'Your current role does not have permission for this action.' };
+    }
+    const seed = {
+      ...FALLBACK_EDITION_ONE,
+      cover_image_url: editionCoverUrl.trim() || FALLBACK_EDITION_ONE.cover_image_url,
+      pdf_url: editionPublished && editionPdfUrl.trim() ? editionPdfUrl.trim() : null,
+    };
+    const { data, error } = await supabase
+      .from('magazine_editions')
+      .insert(seed)
+      .select('*')
+      .single();
+    if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    if (data) setMagazineEditions([data as MagazineEditionRow]);
+    pushToast('Edition I Seeded', 'Edition I — The Zero (शून्य) is now live in the CMS.');
+    return { ok: true };
   };
 
   const handleSaveEditionSettings = async (published: boolean) => {
@@ -3209,6 +3500,32 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               deletingKey={waitlistDeletingKey}
               onRefresh={fetchWaitlist}
               onDeleteEntry={handleDeleteWaitlistEntry}
+            />
+          ) : activeTab === 'board' ? (
+            <EditorialBoardManager
+              members={boardMembers}
+              loading={boardLoading}
+              error={boardError}
+              canManage={permissions.canManageCms}
+              onRefresh={fetchBoardMembers}
+              onCreateMember={handleCreateBoardMember}
+              onUpdateMember={handleUpdateBoardMember}
+              onDeleteMember={handleDeleteBoardMember}
+              onSwapOrder={handleSwapBoardOrder}
+              onImportFallback={handleImportFallbackBoard}
+            />
+          ) : activeTab === 'editions' ? (
+            <EditionsManager
+              editions={magazineEditions}
+              loading={editionsLoading}
+              error={editionsError}
+              canManage={permissions.canManageCms}
+              onRefresh={fetchMagazineEditions}
+              onCreateEdition={handleCreateEdition}
+              onUpdateEdition={handleUpdateEdition}
+              onDeleteEdition={handleDeleteEdition}
+              onSwapOrder={handleSwapEditionOrder}
+              onSeedEditionOne={handleSeedEditionOne}
             />
           ) : (
             <>

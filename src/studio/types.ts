@@ -3,6 +3,8 @@ export type StudioTab =
   | 'toc'
   | 'announcements'
   | 'waitlist'
+  | 'board'
+  | 'editions'
   | 'analytics'
   | 'controls';
 

@@ -2,6 +2,13 @@ import React, { lazy, Suspense, useCallback, useEffect, useState, useRef } from 
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import {
+  BOARD_SECTION_GROUPS,
+  getBoardBadgeLabel,
+  normalizeSectionGroupId,
+  type EditorialBoardMemberRow,
+} from './lib/editorialBoardData';
+import { isSafeExternalResourceUrl } from './lib/utils';
+import {
   DEFAULT_MAINTENANCE_SETTINGS,
   parseMaintenanceSettings,
   type MaintenanceSettings,
@@ -782,6 +789,10 @@ interface TeamMember {
   badge: string;
   bio: string;
   avatarVariant: number;
+  photoUrl?: string | null;
+  department?: string | null;
+  batchYear?: string | null;
+  linkedinUrl?: string | null;
 }
 
 interface TeamGroup {
@@ -957,7 +968,13 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
                   position: 'relative',
                 }}
               >
-                <MinimalistAvatar variant={member.avatarVariant} isHighlighted={isActive} initials={getInitials(member.name)} />
+                {member.photoUrl && isSafeExternalResourceUrl(member.photoUrl) ? (
+                  <div style={{ width: '92px', height: '92px', margin: '0 auto 14px auto', borderRadius: '50%', overflow: 'hidden', border: isActive ? '2px solid #D4AF37' : '2px solid rgba(139,30,36,0.28)' }}>
+                    <img src={member.photoUrl} alt={member.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  </div>
+                ) : (
+                  <MinimalistAvatar variant={member.avatarVariant} isHighlighted={isActive} initials={getInitials(member.name)} />
+                )}
                   {isActive && (
                     <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', transition: 'all 0.35s ease' }}>
                       <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', padding: '4px 12px', borderRadius: '999px', background: 'rgba(212, 175, 55, 0.22)', color: '#F6E05E' }}>
@@ -971,9 +988,25 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
                 <h3 style={{ margin: '0 0 8px 0', fontSize: '20px', fontFamily: "'Playfair Display', serif", fontWeight: 700, color: isActive ? '#FFFFFF' : '#1E3A5F' }}>
                   {member.name}
                 </h3>
+                {(member.department || member.batchYear) && (
+                  <div style={{ fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.06em', color: isActive ? '#F6E05E' : '#9A7428', marginBottom: '6px' }}>
+                    {[member.department, member.batchYear].filter(Boolean).join(' • ')}
+                  </div>
+                )}
                 <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.55, color: isActive ? 'rgba(250, 249, 245, 0.88)' : '#52525B' }}>
                   {member.bio}
                 </p>
+                {member.linkedinUrl && isSafeExternalResourceUrl(member.linkedinUrl) && (
+                  <a
+                    href={member.linkedinUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ display: 'inline-block', marginTop: '8px', fontSize: '11px', fontWeight: 700, color: isActive ? '#F6E05E' : '#8B1E24', textDecoration: 'underline' }}
+                  >
+                    LinkedIn ↗
+                  </a>
+                )}
               </div>
             );
           })}
@@ -1058,18 +1091,40 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
                   </span>
                 </div>
 
-                <MinimalistAvatar variant={member.avatarVariant} isHighlighted={isActive} initials={getInitials(member.name)} />
+                {member.photoUrl && isSafeExternalResourceUrl(member.photoUrl) ? (
+                  <div style={{ width: '92px', height: '92px', margin: '0 auto 14px auto', borderRadius: '50%', overflow: 'hidden', border: isActive ? '2px solid #D4AF37' : '2px solid rgba(139,30,36,0.28)' }}>
+                    <img src={member.photoUrl} alt={member.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                  </div>
+                ) : (
+                  <MinimalistAvatar variant={member.avatarVariant} isHighlighted={isActive} initials={getInitials(member.name)} />
+                )}
 
                 <div>
                   <div style={{ fontSize: '11.5px', fontWeight: 600, color: isActive ? '#E7EDF7' : '#8B1E24', marginBottom: '4px', letterSpacing: '0.3px' }}>
                     {member.role}
                   </div>
-                  <h3 style={{ margin: '0 0 8px 0', fontSize: '19px', fontFamily: "'Playfair Display', serif", fontWeight: 700, color: isActive ? '#FFFFFF' : '#1E3A5F', lineHeight: 1.2 }}>
+                  <h3 style={{ margin: '0 0 6px 0', fontSize: '19px', fontFamily: "'Playfair Display', serif", fontWeight: 700, color: isActive ? '#FFFFFF' : '#1E3A5F', lineHeight: 1.2 }}>
                     {member.name}
                   </h3>
+                  {(member.department || member.batchYear) && (
+                    <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.06em', color: isActive ? '#F6E05E' : '#9A7428', marginBottom: '4px' }}>
+                      {[member.department, member.batchYear].filter(Boolean).join(' • ')}
+                    </div>
+                  )}
                   <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: isActive ? 'rgba(250, 249, 245, 0.88)' : '#52525B' }}>
                     {member.bio}
                   </p>
+                  {member.linkedinUrl && isSafeExternalResourceUrl(member.linkedinUrl) && (
+                    <a
+                      href={member.linkedinUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ display: 'inline-block', marginTop: '6px', fontSize: '10.5px', fontWeight: 700, color: isActive ? '#F6E05E' : '#8B1E24', textDecoration: 'underline' }}
+                    >
+                      LinkedIn ↗
+                    </a>
+                  )}
                 </div>
               </div>
             );
@@ -1296,6 +1351,29 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const [liveNotices, setLiveNotices] = useState<
     { id: string; title: string; message: string; tag: string; display_type: string }[]
   >([]);
+  const [dynamicBoardRows, setDynamicBoardRows] = useState<EditorialBoardMemberRow[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('editorial_board_members')
+          .select('*')
+          .eq('is_active', true)
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: true });
+        if (active && !error && Array.isArray(data) && data.length > 0) {
+          setDynamicBoardRows(data as EditorialBoardMemberRow[]);
+        }
+      } catch {
+        // Fallback to built-in teamGroups cleanly
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1506,7 +1584,32 @@ function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
     },
   ];
 
-  const filteredTeamGroups = selectedTeamFilter === 'all' ? teamGroups : teamGroups.filter((g) => g.id === selectedTeamFilter);
+  const dynamicTeamGroups: TeamGroup[] = dynamicBoardRows.length > 0
+    ? BOARD_SECTION_GROUPS.map((grp) => {
+        const members = dynamicBoardRows
+          .filter((row) => normalizeSectionGroupId(row.section_group) === grp.id)
+          .map((row, idx) => ({
+            name: row.name,
+            role: row.role,
+            badge: getBoardBadgeLabel(row),
+            bio: row.bio || '',
+            avatarVariant: idx % 4,
+            photoUrl: row.photo_url,
+            department: row.department,
+            batchYear: row.batch_year,
+            linkedinUrl: row.linkedin_url,
+          }));
+        return {
+          id: grp.id,
+          category: grp.category,
+          subtitle: grp.subtitle,
+          members,
+        };
+      }).filter((grp) => grp.members.length > 0)
+    : [];
+
+  const activeTeamGroups = dynamicTeamGroups.length > 0 ? dynamicTeamGroups : teamGroups;
+  const filteredTeamGroups = selectedTeamFilter === 'all' ? activeTeamGroups : activeTeamGroups.filter((g) => g.id === selectedTeamFilter);
 
   const objectivesList: ObjectiveItem[] = [
     { num: '01', tag: 'Creative Expression', title: 'Literary & Technical Excellence', text: 'Encourage literary, creative, artistic, and technical writing across all engineering disciplines.', accent: '#D4AF37', bgGradient: 'linear-gradient(155deg, #1E3A5F 0%, #0F1E36 100%)' },
