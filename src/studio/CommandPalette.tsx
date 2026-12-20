@@ -47,6 +47,8 @@ export default function CommandPalette({
 
     if (canManageControls) {
       base.push(
+        { id: 'tab-bin', label: 'Go to Recycle Bin', tag: 'Navigation', run: () => onSwitchTab('recycle_bin') },
+        { id: 'tab-audit', label: 'Go to Editorial Audit Log', tag: 'Navigation', run: () => onSwitchTab('audit_log') },
         { id: 'tab-ctl', label: 'Go to Portal Controls', tag: 'Navigation', run: () => onSwitchTab('controls') }
       );
     }

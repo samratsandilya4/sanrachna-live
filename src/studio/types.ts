@@ -6,6 +6,8 @@ export type StudioTab =
   | 'board'
   | 'editions'
   | 'analytics'
+  | 'recycle_bin'
+  | 'audit_log'
   | 'controls';
 
 export type EditorialRole = 'webmaster' | 'chief_editor' | 'reviewer' | 'pr';
@@ -83,6 +85,8 @@ export interface SubmissionRow {
   prepress_checklist?: PrePressChecklist | null;
   created_at: string;
   updated_at: string | null;
+  deleted_at?: string | null;
+  deleted_by?: string | null;
 }
 
 export interface SubmissionMetaLocal {

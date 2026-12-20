@@ -9,7 +9,7 @@ interface BlindAndBackupControlsProps {
   blindReviewColumnsReady: boolean;
   currentUserEmail: string | null;
   onToggleBlindReviewMode: (nextEnabled: boolean) => Promise<{ ok: boolean; error?: string }>;
-  onBackupComplete: (summary: string) => void;
+  onBackupComplete: (summary: string, details?: { totalRecords: number; counts: Record<string, number> }) => void;
 }
 
 const BACKUP_TABLES = [
@@ -17,6 +17,7 @@ const BACKUP_TABLES = [
   'edition_waitlist',
   'editorial_board_members',
   'magazine_editions',
+  'editorial_audit_logs',
   'portal_settings',
   'editorial_roles',
 ] as const;
@@ -131,7 +132,7 @@ const BlindAndBackupControls = memo(function BlindAndBackupControls({
           ? `Backed up ${totalRecords} records (${skippedCount} table${skippedCount === 1 ? '' : 's'} skipped).`
           : `Backed up ${totalRecords} total records across ${Object.keys(counts).length} tables.`;
       setBackupMsg({ type: 'ok', text: `✓ ${summary}` });
-      onBackupComplete(summary);
+      onBackupComplete(summary, { totalRecords, counts });
     } catch (err) {
       setBackupMsg({
         type: 'err',

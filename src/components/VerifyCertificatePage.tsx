@@ -56,9 +56,9 @@ export default function VerifyCertificatePage() {
 
       const statusData = statusResult.data;
       const entry = Array.isArray(statusData)
-        ? statusData[0] as PublicVerifiedSubmission | undefined
-        : statusData as PublicVerifiedSubmission | null;
-      setSubmission(entry || null);
+        ? statusData[0] as (PublicVerifiedSubmission & { deleted_at?: string | null }) | undefined
+        : statusData as (PublicVerifiedSubmission & { deleted_at?: string | null }) | null;
+      setSubmission(entry && !entry.deleted_at ? entry : null);
       setPublicCertificatesEnabled(
         typeof settingsResult.data?.public_certificates_enabled === 'boolean'
           ? settingsResult.data.public_certificates_enabled

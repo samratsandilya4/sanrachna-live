@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Command,
+  History,
   Inbox,
   ListOrdered,
   LogOut,
@@ -13,6 +14,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   UserCheck,
   Users,
   type LucideIcon,
@@ -57,6 +59,9 @@ import EditorialBoardManager from '../studio/EditorialBoardManager';
 import EditionsManager from '../studio/EditionsManager';
 import AnalyticsDashboard from '../studio/AnalyticsDashboard';
 import BlindAndBackupControls from '../studio/BlindAndBackupControls';
+import AuditLogViewer from '../studio/AuditLogViewer';
+import RecycleBinViewer from '../studio/RecycleBinViewer';
+import { logAuditEvent } from '../utils/auditLog';
 import '../studio/studioThemes.css';
 
 interface ReviewDashboardProps {
@@ -468,6 +473,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [blindReviewMode, setBlindReviewMode] = useState(false);
   const [blindReviewSaving, setBlindReviewSaving] = useState(false);
   const [blindReviewColumnsReady, setBlindReviewColumnsReady] = useState(true);
+  const [softDeleteColumnsReady, setSoftDeleteColumnsReady] = useState(true);
 
   // Edition Waitlist
   const [waitlistEntries, setWaitlistEntries] = useState<WaitlistEntry[]>([]);
@@ -496,6 +502,36 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       }, 4200);
     },
     []
+  );
+
+  const audit = useCallback(
+    (
+      action: string,
+      targetType: 'submission' | 'settings' | 'board' | 'edition' | 'waitlist' | 'backup' | 'team',
+      summary: string,
+      targetId?: string | null,
+      details?: Record<string, unknown> | null
+    ) => {
+      void logAuditEvent({
+        actorEmail: userEmail,
+        actorRole: editorialRole,
+        action,
+        targetType,
+        targetId,
+        summary,
+        details,
+      });
+    },
+    [userEmail, editorialRole]
+  );
+
+  const activeSubmissions = useMemo(
+    () => submissions.filter((row) => !row.deleted_at),
+    [submissions]
+  );
+  const trashedSubmissions = useMemo(
+    () => submissions.filter((row) => Boolean(row.deleted_at)),
+    [submissions]
   );
 
   const copyShareLink = useCallback(async (path: '/submit' | '/track') => {
@@ -770,6 +806,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setSubError(error.message);
     } else {
       const rows = (data as SubmissionRow[]) || [];
+      if (rows.length > 0) {
+        setSoftDeleteColumnsReady(Object.prototype.hasOwnProperty.call(rows[0], 'deleted_at'));
+      }
       setSubmissions(rows);
       setMetaMap((prev) => {
         const next = { ...prev };
@@ -971,6 +1010,9 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setSubError(submissionsResult.error.message);
     } else {
       const rows = (submissionsResult.data as SubmissionRow[]) || [];
+      if (rows.length > 0) {
+        setSoftDeleteColumnsReady(Object.prototype.hasOwnProperty.call(rows[0], 'deleted_at'));
+      }
       setSubmissions(rows);
       setMetaMap((prev) => {
         const next = { ...prev };
@@ -1150,10 +1192,14 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     [announcements]
   );
   useEffect(() => {
-    if (activeTab === 'controls' && !permissions.canManageControls) {
+    if (
+      (activeTab === 'controls' && !permissions.canManageControls) ||
+      ((activeTab === 'recycle_bin' || activeTab === 'audit_log') &&
+        !permissions.canViewAuditAndRecycle)
+    ) {
       setActiveTab('submissions');
     }
-  }, [activeTab, permissions.canManageControls]);
+  }, [activeTab, permissions.canManageControls, permissions.canViewAuditAndRecycle]);
   const safeGuidelinesUrl = isSafeExternalResourceUrl(guidelinesUrl)
     ? guidelinesUrl.trim()
     : '/Guidelines.pdf';
@@ -1164,7 +1210,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const navItems: StudioPillItem[] = useMemo(
     () => {
       const items: StudioPillItem[] = [
-      { id: 'submissions', label: 'Manuscripts', icon: Inbox, badge: submissions.length },
+      { id: 'submissions', label: 'Manuscripts', icon: Inbox, badge: activeSubmissions.length },
       { id: 'toc', label: 'Issue TOC', icon: ListOrdered },
       { id: 'announcements', label: 'Marquee & Board', icon: Megaphone, badge: activeAnnouncementsCount },
       { id: 'waitlist', label: 'Waitlist', icon: Users, badge: waitlistEntries.length || undefined },
@@ -1172,17 +1218,28 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       { id: 'editions', label: 'Editions', icon: BookOpen, badge: magazineEditions.length || undefined },
       { id: 'analytics', label: 'Insights', icon: BarChart3 },
       ];
+      if (permissions.canViewAuditAndRecycle) {
+        items.push({
+          id: 'recycle_bin',
+          label: 'Recycle Bin',
+          icon: Trash2,
+          badge: trashedSubmissions.length || undefined,
+        });
+        items.push({ id: 'audit_log', label: 'Audit Log', icon: History });
+      }
       if (permissions.canManageControls) {
         items.push({ id: 'controls', label: 'Controls', icon: SlidersHorizontal });
       }
       return items;
     },
     [
-      submissions.length,
+      activeSubmissions.length,
       activeAnnouncementsCount,
       waitlistEntries.length,
       boardMembers.length,
       magazineEditions.length,
+      trashedSubmissions.length,
+      permissions.canViewAuditAndRecycle,
       permissions.canManageControls,
     ]
   );
@@ -1224,6 +1281,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     if (!permissions.canEditSubmissions) {
       return { ok: false, error: 'Your current role does not have permission for this action.' };
     }
+    const previousRow = submissions.find((r) => r.reference_id === refId);
     const { error } = await supabase.from('submissions').update(payload).eq('reference_id', refId);
     if (error) return { ok: false, error: getMutationErrorMessage(error) };
     setSubmissions((prev) =>
@@ -1231,18 +1289,104 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     );
     setReviewedInSession((n) => n + 1);
     void notifySubmissionStatus(refId, payload.status, payload.editorial_note);
+    audit(
+      'submission.status_updated',
+      'submission',
+      `Updated ${refId} status from ${previousRow?.status || 'Received'} to ${payload.status}`,
+      refId,
+      {
+        from: previousRow?.status || 'Received',
+        to: payload.status,
+        note_changed: (previousRow?.editorial_note || null) !== payload.editorial_note,
+      }
+    );
     return { ok: true };
   };
 
+  // Soft-delete: move submission to Recycle Bin
   const handleDeleteSubmission = async (refId: string) => {
     if (!permissions.canDeleteSubmissions) {
       return { ok: false, error: 'Your current role does not have permission for this action.' };
     }
-    const { error } = await supabase.from('submissions').delete().eq('reference_id', refId);
-    if (error) return { ok: false, error: getMutationErrorMessage(error) };
-    setSubmissions((prev) => prev.filter((r) => r.reference_id !== refId));
+    const nowIso = new Date().toISOString();
+    const { error } = await supabase
+      .from('submissions')
+      .update({ deleted_at: nowIso, deleted_by: userEmail || 'admin' })
+      .eq('reference_id', refId);
+    if (error) {
+      if (isMissingColumnError(error)) {
+        setSoftDeleteColumnsReady(false);
+        return {
+          ok: false,
+          error: 'Run the Phase D (Part 2) SQL migration in Supabase to add deleted_at/deleted_by before moving entries to the Recycle Bin.',
+        };
+      }
+      return { ok: false, error: getMutationErrorMessage(error) };
+    }
+    setSoftDeleteColumnsReady(true);
+    setSubmissions((prev) =>
+      prev.map((r) =>
+        r.reference_id === refId
+          ? { ...r, deleted_at: nowIso, deleted_by: userEmail || 'admin' }
+          : r
+      )
+    );
+    pushToast('Moved to Recycle Bin', `${refId} can be restored anytime.`);
+    audit(
+      'submission.soft_deleted',
+      'submission',
+      `Moved submission ${refId} to Recycle Bin`,
+      refId
+    );
     return { ok: true };
   };
+
+  const handleRestoreSubmission = useCallback(
+    async (refId: string) => {
+      if (!permissions.canViewAuditAndRecycle) {
+        return { ok: false, error: 'Your current role does not have permission for this action.' };
+      }
+      const { error } = await supabase
+        .from('submissions')
+        .update({ deleted_at: null, deleted_by: null })
+        .eq('reference_id', refId);
+      if (error) return { ok: false, error: getMutationErrorMessage(error) };
+      setSubmissions((prev) =>
+        prev.map((r) =>
+          r.reference_id === refId ? { ...r, deleted_at: null, deleted_by: null } : r
+        )
+      );
+      pushToast('Submission Restored', `${refId} is back in active Manuscripts.`, 'emerald');
+      audit(
+        'submission.restored',
+        'submission',
+        `Restored submission ${refId} from Recycle Bin`,
+        refId
+      );
+      return { ok: true };
+    },
+    [permissions.canViewAuditAndRecycle, getMutationErrorMessage, pushToast, audit]
+  );
+
+  const handlePermanentlyDeleteSubmission = useCallback(
+    async (refId: string) => {
+      if (!permissions.canPermanentlyDelete) {
+        return { ok: false, error: 'Only Web Master can permanently delete submissions.' };
+      }
+      const { error } = await supabase.from('submissions').delete().eq('reference_id', refId);
+      if (error) return { ok: false, error: getMutationErrorMessage(error) };
+      setSubmissions((prev) => prev.filter((r) => r.reference_id !== refId));
+      pushToast('Permanently Deleted', `${refId} was removed from the database.`, 'maroon');
+      audit(
+        'submission.permanently_deleted',
+        'submission',
+        `Permanently deleted submission ${refId}`,
+        refId
+      );
+      return { ok: true };
+    },
+    [permissions.canPermanentlyDelete, getMutationErrorMessage, pushToast, audit]
+  );
 
   const handleBulkStatusChange = async (refIds: string[], nextStatus: string) => {
     if (!permissions.canEditSubmissions) return;
@@ -1259,6 +1403,13 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         void notifySubmissionStatus(refId, nextStatus, existing?.editorial_note ?? null);
       });
       pushToast('Bulk Status Updated', `${refIds.length} entries set to ${nextStatus}`);
+      audit(
+        'submission.status_updated',
+        'submission',
+        `Bulk updated ${refIds.length} submissions to ${nextStatus}`,
+        null,
+        { count: refIds.length, to: nextStatus, ref_ids: refIds.slice(0, 25) }
+      );
     } else {
       pushToast('Bulk Status Update Failed', getMutationErrorMessage(error), 'maroon');
     }
@@ -1358,6 +1509,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       updated_at: new Date().toISOString(),
     });
     if (error) return { ok: false, error: getMutationErrorMessage(error) };
+    audit('settings.updated', 'settings', `Saved portal controls (submissions ${submissionsClosed ? 'closed' : 'open'})`, 'sanrachna_2026', { submissions_closed: submissionsClosed });
     return { ok: true };
   };
 
@@ -1538,6 +1690,13 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           : 'All public pages are now live again.',
         nextEnabled ? 'maroon' : 'emerald'
       );
+      audit(
+        'settings.updated',
+        'settings',
+        `Turned Maintenance Mode ${nextEnabled ? 'ON' : 'OFF'}`,
+        'maintenance_mode',
+        { maintenance_mode: nextEnabled }
+      );
       return { ok: true };
     } catch (error) {
       setMaintenanceMode(previousEnabled);
@@ -1631,6 +1790,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         prev.filter((item, idx) => getWaitlistEntryKey(item, idx) !== key)
       );
       pushToast('Waitlist Entry Removed', entry.email);
+      audit('waitlist.deleted', 'waitlist', `Removed waitlist entry ${entry.email}`, entry.email);
       return { ok: true };
     } catch (error) {
       return {
@@ -1683,6 +1843,13 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
             ? 'Contributor identities are now hidden for unbiased judging.'
             : 'Contributor identities are visible again.'
         );
+        audit(
+          'settings.updated',
+          'settings',
+          `Turned Blind Review Mode ${nextEnabled ? 'ON' : 'OFF'}`,
+          'blind_review_mode',
+          { blind_review_mode: nextEnabled }
+        );
         return { ok: true };
       } catch (err) {
         setBlindReviewMode(prev);
@@ -1698,10 +1865,17 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   );
 
   const handleBackupComplete = useCallback(
-    (summary: string) => {
+    (summary: string, details?: { totalRecords: number; counts: Record<string, number> }) => {
       pushToast('Backup Downloaded', summary, 'emerald');
+      audit(
+        'backup.exported',
+        'backup',
+        summary,
+        null,
+        details ? { total_records: details.totalRecords, counts: details.counts } : null
+      );
     },
-    [pushToast]
+    [pushToast, audit]
   );
 
   // Editorial Board CMS Handlers (memoized so typing/editing stays instant)
@@ -1717,9 +1891,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         .single();
       if (error) return { ok: false, error: getMutationErrorMessage(error) };
       if (data) setBoardMembers((prev) => [...prev, data as EditorialBoardMemberRow]);
+      audit('board.saved', 'board', `Added board member ${payload.name} (${payload.role})`, (data as EditorialBoardMemberRow)?.id || null, { section_group: payload.section_group });
       return { ok: true };
     },
-    [permissions.canManageCms, getMutationErrorMessage]
+    [permissions.canManageCms, getMutationErrorMessage, audit]
   );
 
   const handleUpdateBoardMember = useCallback(
@@ -1741,10 +1916,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         setBoardMembers((prev) =>
           prev.map((m) => (m.id === id ? (data as EditorialBoardMemberRow) : m))
         );
+        audit('board.saved', 'board', `Updated board member ${(data as EditorialBoardMemberRow).name}`, id, payload as Record<string, unknown>);
       }
       return { ok: true };
     },
-    [permissions.canManageCms, getMutationErrorMessage]
+    [permissions.canManageCms, getMutationErrorMessage, audit]
   );
 
   const handleDeleteBoardMember = useCallback(
@@ -1755,9 +1931,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       const { error } = await supabase.from('editorial_board_members').delete().eq('id', id);
       if (error) return { ok: false, error: getMutationErrorMessage(error) };
       setBoardMembers((prev) => prev.filter((m) => m.id !== id));
+      audit('board.deleted', 'board', `Deleted board member ${id}`, id);
       return { ok: true };
     },
-    [permissions.canManageCms, getMutationErrorMessage]
+    [permissions.canManageCms, getMutationErrorMessage, audit]
   );
 
   const handleSwapBoardOrder = useCallback(
@@ -1819,6 +1996,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       .single();
     if (error) return { ok: false, error: getMutationErrorMessage(error) };
     if (data) setMagazineEditions((prev) => [...prev, data as MagazineEditionRow]);
+    audit('edition.saved', 'edition', `Created edition ${payload.title}`, payload.slug, { status: payload.status });
     return { ok: true };
   };
 
@@ -1840,6 +2018,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setMagazineEditions((prev) =>
         prev.map((e) => (e.id === id ? (data as MagazineEditionRow) : e))
       );
+      audit('edition.saved', 'edition', `Updated edition ${(data as MagazineEditionRow).title}`, (data as MagazineEditionRow).slug, payload as Record<string, unknown>);
     }
     return { ok: true };
   };
@@ -1851,6 +2030,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     const { error } = await supabase.from('magazine_editions').delete().eq('id', id);
     if (error) return { ok: false, error: getMutationErrorMessage(error) };
     setMagazineEditions((prev) => prev.filter((e) => e.id !== id));
+    audit('edition.deleted', 'edition', `Deleted edition ${id}`, id);
     return { ok: true };
   };
 
@@ -3553,7 +3733,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
             </div>
           ) : activeTab === 'submissions' ? (
             <ManuscriptWorkspace
-              submissions={submissions}
+              submissions={activeSubmissions}
               loading={loadingSub}
               error={subError}
               selectedRef={selectedRef}
@@ -3575,11 +3755,22 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
             />
           ) : activeTab === 'analytics' ? (
             <AnalyticsDashboard
-              submissions={submissions}
+              submissions={activeSubmissions}
               waitlistEntries={waitlistEntries}
               boardMembers={boardMembers}
               editions={magazineEditions}
             />
+          ) : activeTab === 'recycle_bin' ? (
+            <RecycleBinViewer
+              trashedSubmissions={trashedSubmissions}
+              softDeleteColumnsReady={softDeleteColumnsReady}
+              blindReviewGlobal={blindReviewMode}
+              canPermanentlyDelete={permissions.canPermanentlyDelete}
+              onRestore={handleRestoreSubmission}
+              onPermanentDelete={handlePermanentlyDeleteSubmission}
+            />
+          ) : activeTab === 'audit_log' ? (
+            <AuditLogViewer />
           ) : activeTab === 'waitlist' ? (
             <WaitlistViewer
               entries={waitlistEntries}
@@ -3620,7 +3811,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
             <>
               <IssuePlannerAndBroadcast
                 activeTab={activeTab}
-                submissions={submissions}
+                submissions={activeSubmissions}
                 metaMap={metaMap}
                 onUpdateMeta={updateMeta}
                 announcements={announcements}
@@ -3745,7 +3936,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       <CommandPalette
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
-        submissions={submissions}
+        submissions={activeSubmissions}
         onSelectSubmission={setSelectedRef}
         onSwitchTab={setActiveTab}
         onToggleTheme={toggleTheme}

@@ -769,7 +769,7 @@ export default function SubmissionForm({
       }
 
       const entry = Array.isArray(data) ? data[0] : data;
-      if (!entry) {
+      if (!entry || (entry as { deleted_at?: string | null }).deleted_at) {
         setTrackError('No submission found with this Reference ID.');
       } else {
         setTrackedResult(entry as TrackedEntry);

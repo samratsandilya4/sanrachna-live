@@ -869,13 +869,15 @@ export default function ManuscriptWorkspace({
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     {!confirmDelete ? (
                       <button type="button" className="sx2-btn-danger" onClick={() => setConfirmDelete(true)}>
-                        Delete Entry
+                        Move to Recycle Bin
                       </button>
                     ) : (
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <span style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700 }}>Permanently delete?</span>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700 }}>
+                          Move to Recycle Bin? (You can restore it later.)
+                        </span>
                         <button type="button" className="sx2-btn-danger" style={{ background: '#B91C1C', color: '#fff' }} disabled={deleting} onClick={handleDelete}>
-                          {deleting ? '...' : 'Yes, Delete'}
+                          {deleting ? '...' : 'Yes, Move to Bin'}
                         </button>
                         <button type="button" className="sx2-btn-ghost" onClick={() => setConfirmDelete(false)}>
                           Cancel
