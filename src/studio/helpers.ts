@@ -5,34 +5,12 @@ import type {
   SubmissionRow,
   WaitlistEntry,
 } from './types';
+import { getStudioPermissions, type StudioPermissions } from './permissions';
 
-export interface EditorialRolePermissions {
-  canManageControls: boolean;
-  canManageCms: boolean;
-  canViewAuditAndRecycle: boolean;
-  canPermanentlyDelete: boolean;
-  canDeleteSubmissions: boolean;
-  canDeleteWaitlist: boolean;
-  canManageAnnouncements: boolean;
-  canEditSubmissions: boolean;
-  canPrintCertificates: boolean;
-  canManageRoles: boolean;
-}
+export type EditorialRolePermissions = StudioPermissions;
 
-export const getRolePermissions = (role: EditorialRole): EditorialRolePermissions => ({
-  canManageControls: role === 'webmaster' || role === 'chief_editor',
-  canManageCms: role === 'webmaster' || role === 'chief_editor',
-  canViewAuditAndRecycle: role === 'webmaster' || role === 'chief_editor',
-  canPermanentlyDelete: role === 'webmaster',
-  canDeleteSubmissions: role === 'webmaster' || role === 'chief_editor',
-  canDeleteWaitlist: role === 'webmaster' || role === 'chief_editor',
-  canManageAnnouncements:
-    role === 'webmaster' || role === 'chief_editor' || role === 'pr',
-  canEditSubmissions:
-    role === 'webmaster' || role === 'chief_editor' || role === 'reviewer',
-  canPrintCertificates: role === 'webmaster' || role === 'chief_editor',
-  canManageRoles: role === 'webmaster',
-});
+export const getRolePermissions = (role: EditorialRole | string): StudioPermissions =>
+  getStudioPermissions(role);
 
 export const STATUS_OPTIONS: readonly string[] = [
   'Received',

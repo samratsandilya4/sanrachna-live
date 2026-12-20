@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
   BookOpen,
   CheckCircle2,
   Clock,
   Command,
+  ExternalLink,
+  FileText,
   History,
   Inbox,
   ListOrdered,
+  Loader2,
   LogOut,
   Megaphone,
   RefreshCw,
@@ -17,6 +21,7 @@ import {
   Trash2,
   UserCheck,
   Users,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -33,7 +38,10 @@ import {
   type EditorialBoardMemberRow,
 } from '../lib/editorialBoardData';
 import {
+  EDITION_PDF_BUCKET,
   FALLBACK_EDITION_ONE,
+  formatFileSizeMb,
+  uploadEditionPdf,
   type MagazineEditionRow,
 } from '../lib/magazineEditions';
 import type {
@@ -42,7 +50,6 @@ import type {
   PrintMode,
   StudioTab,
   StudioTheme,
-  EditorialRole,
   EditorialScores,
   PrePressChecklist,
   SubmissionMetaLocal,
@@ -50,6 +57,7 @@ import type {
   WaitlistEntry,
 } from '../studio/types';
 import { DEFAULT_META, getRolePermissions } from '../studio/helpers';
+import { normalizeRoleKey } from '../studio/permissions';
 import PrintViews from '../studio/PrintViews';
 import CommandPalette from '../studio/CommandPalette';
 import ManuscriptWorkspace from '../studio/ManuscriptWorkspace';
@@ -413,7 +421,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   // Auth
   const [authChecked, setAuthChecked] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [editorialRole, setEditorialRole] = useState<EditorialRole>('reviewer');
+  const [editorialRole, setEditorialRole] = useState<string>('reviewer');
   const permissions = useMemo(
     () => getRolePermissions(editorialRole),
     [editorialRole]
@@ -452,6 +460,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   const [editionCoverUrl, setEditionCoverUrl] = useState('');
   const [editionPageCount, setEditionPageCount] = useState('');
   const [editionSettingsSaving, setEditionSettingsSaving] = useState(false);
+  const [editionPdfUploading, setEditionPdfUploading] = useState(false);
+  const [editionPdfUploadMeta, setEditionPdfUploadMeta] = useState<{ name: string; size: string } | null>(null);
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
   const [submissionClosedNote, setSubmissionClosedNote] = useState(
     'Submissions are currently closed.'
@@ -499,10 +509,14 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setToasts((prev) => [...prev.slice(-2), { id, title, subtitle, tone }]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4200);
+      }, 4600);
     },
     []
   );
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   const audit = useCallback(
     (
@@ -997,13 +1011,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 ''
             )
           : null;
-    const normalizedRole: EditorialRole =
-      rawRole === 'webmaster' ||
-      rawRole === 'chief_editor' ||
-      rawRole === 'reviewer' ||
-      rawRole === 'pr'
-        ? rawRole
-        : 'reviewer';
+    const normalizedRole = normalizeRoleKey(rawRole) || 'reviewer';
     setEditorialRole(normalizedRole);
 
     if (submissionsResult.error) {
@@ -1192,14 +1200,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     [announcements]
   );
   useEffect(() => {
-    if (
-      (activeTab === 'controls' && !permissions.canManageControls) ||
-      ((activeTab === 'recycle_bin' || activeTab === 'audit_log') &&
-        !permissions.canViewAuditAndRecycle)
-    ) {
-      setActiveTab('submissions');
+    if (!permissions.allowedTabs.includes(activeTab)) {
+      setActiveTab(permissions.allowedTabs[0]);
     }
-  }, [activeTab, permissions.canManageControls, permissions.canViewAuditAndRecycle]);
+  }, [activeTab, permissions.allowedTabs]);
   const safeGuidelinesUrl = isSafeExternalResourceUrl(guidelinesUrl)
     ? guidelinesUrl.trim()
     : '/Guidelines.pdf';
@@ -1207,42 +1211,29 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     ? templateUrl.trim()
     : '/template%20for%20submission.pdf';
 
-  const navItems: StudioPillItem[] = useMemo(
-    () => {
-      const items: StudioPillItem[] = [
-      { id: 'submissions', label: 'Manuscripts', icon: Inbox, badge: activeSubmissions.length },
-      { id: 'toc', label: 'Issue TOC', icon: ListOrdered },
-      { id: 'announcements', label: 'Marquee & Board', icon: Megaphone, badge: activeAnnouncementsCount },
-      { id: 'waitlist', label: 'Waitlist', icon: Users, badge: waitlistEntries.length || undefined },
-      { id: 'board', label: 'Board CMS', icon: UserCheck, badge: boardMembers.length || undefined },
-      { id: 'editions', label: 'Editions', icon: BookOpen, badge: magazineEditions.length || undefined },
-      { id: 'analytics', label: 'Insights', icon: BarChart3 },
-      ];
-      if (permissions.canViewAuditAndRecycle) {
-        items.push({
-          id: 'recycle_bin',
-          label: 'Recycle Bin',
-          icon: Trash2,
-          badge: trashedSubmissions.length || undefined,
-        });
-        items.push({ id: 'audit_log', label: 'Audit Log', icon: History });
-      }
-      if (permissions.canManageControls) {
-        items.push({ id: 'controls', label: 'Controls', icon: SlidersHorizontal });
-      }
-      return items;
-    },
-    [
-      activeSubmissions.length,
-      activeAnnouncementsCount,
-      waitlistEntries.length,
-      boardMembers.length,
-      magazineEditions.length,
-      trashedSubmissions.length,
-      permissions.canViewAuditAndRecycle,
-      permissions.canManageControls,
-    ]
-  );
+  const navItems: StudioPillItem[] = useMemo(() => {
+    const catalog: Record<StudioTab, StudioPillItem> = {
+      submissions: { id: 'submissions', label: 'Manuscripts', icon: Inbox, badge: activeSubmissions.length },
+      toc: { id: 'toc', label: 'Issue TOC', icon: ListOrdered },
+      announcements: { id: 'announcements', label: 'Marquee & Board', icon: Megaphone, badge: activeAnnouncementsCount },
+      waitlist: { id: 'waitlist', label: 'Waitlist', icon: Users, badge: waitlistEntries.length || undefined },
+      board: { id: 'board', label: 'Board CMS', icon: UserCheck, badge: boardMembers.length || undefined },
+      editions: { id: 'editions', label: 'Editions', icon: BookOpen, badge: magazineEditions.length || undefined },
+      analytics: { id: 'analytics', label: 'Insights', icon: BarChart3 },
+      recycle_bin: { id: 'recycle_bin', label: 'Recycle Bin', icon: Trash2, badge: trashedSubmissions.length || undefined },
+      audit_log: { id: 'audit_log', label: 'Audit Log', icon: History },
+      controls: { id: 'controls', label: 'Controls', icon: SlidersHorizontal },
+    };
+    return permissions.allowedTabs.map((tabId) => catalog[tabId]);
+  }, [
+    permissions.allowedTabs,
+    activeSubmissions.length,
+    activeAnnouncementsCount,
+    waitlistEntries.length,
+    boardMembers.length,
+    magazineEditions.length,
+    trashedSubmissions.length,
+  ]);
 
   const handleLogin = async (e: React.FormEvent) => {
     if (loginLoading) return;
@@ -1545,10 +1536,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
   };
 
   const handleToggleSecretPage = async (nextEnabled: boolean) => {
-    if (!permissions.canManageRoles) {
+    if (!permissions.canAccessSecretPage) {
       pushToast(
         'Permission Denied',
-        'Your current role does not have permission for this action.',
+        'Only Webmaster can manage the Explore Sanrachna secret page.',
         'maroon'
       );
       return;
@@ -2147,6 +2138,62 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setEditionSettingsSaving(false);
     }
   };
+
+  const handleUploadEditionOnePdf = async (file: File | undefined) => {
+    if (!file) return;
+    if (!permissions.canManageControls) {
+      pushToast('Permission Denied', 'Only Web Master and Chief Editor can upload edition PDFs.', 'maroon');
+      return;
+    }
+    const sizeLabel = formatFileSizeMb(file.size);
+    setEditionPdfUploadMeta({ name: file.name, size: sizeLabel });
+    setEditionPdfUploading(true);
+    try {
+      const uploaded = await uploadEditionPdf(file, 'edition-01');
+      setEditionPdfUrl(uploaded.publicUrl);
+      pushToast(
+        'PDF Uploaded Successfully',
+        `${file.name} (${sizeLabel}) is ready. Click "Save edition details" or "Publish edition" to apply.`,
+        'emerald'
+      );
+      audit(
+        'edition.pdf_uploaded',
+        'edition',
+        `Uploaded Volume 01 PDF (${file.name}, ${sizeLabel})`,
+        'edition-01',
+        { bucket: EDITION_PDF_BUCKET, path: uploaded.path, size_bytes: uploaded.sizeBytes }
+      );
+    } catch (error) {
+      pushToast(
+        'PDF Upload Failed',
+        error instanceof Error
+          ? error.message
+          : `Could not upload PDF to Supabase Storage bucket "${EDITION_PDF_BUCKET}".`,
+        'maroon'
+      );
+    } finally {
+      setEditionPdfUploading(false);
+      setEditionPdfUploadMeta(null);
+    }
+  };
+
+  const handleEditionsCmsPdfUploaded = useCallback(
+    (info: { fileName: string; sizeBytes: number; publicUrl: string; editionTag: string }) => {
+      pushToast(
+        'PDF Uploaded Successfully',
+        `${info.fileName} (${formatFileSizeMb(info.sizeBytes)}) is ready.`,
+        'emerald'
+      );
+      audit(
+        'edition.pdf_uploaded',
+        'edition',
+        `Uploaded ${info.editionTag} PDF (${info.fileName}, ${formatFileSizeMb(info.sizeBytes)})`,
+        info.editionTag,
+        { bucket: EDITION_PDF_BUCKET, size_bytes: info.sizeBytes }
+      );
+    },
+    [pushToast, audit]
+  );
 
   const handleExit = () => {
     if (onExit) onExit();
@@ -2912,7 +2959,8 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         .sx2-root.st-awwwards .sx2-toast {
           border-radius: 18px !important;
           border: 1px solid rgba(212, 175, 55, 0.52) !important;
-          border-left: 4px solid #D4AF37 !important;
+          border-left-width: 4px !important;
+          border-left-style: solid !important;
           background: ${isDarkMode ? 'rgba(11, 18, 38, 0.94)' : 'rgba(255, 253, 248, 0.96)'} !important;
           color: ${textMain} !important;
           backdrop-filter: blur(18px);
@@ -3500,7 +3548,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                     color: '#D4AF37',
                   }}
                 >
-                  Editorial Studio
+                  {permissions.studioTitle}
                 </div>
               </div>
             </div>
@@ -3623,13 +3671,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {editorialRole === 'webmaster'
-                  ? 'Web Master'
-                  : editorialRole === 'chief_editor'
-                    ? 'Chief Editor'
-                    : editorialRole === 'pr'
-                      ? 'PR Team'
-                      : 'Reviewer'}
+                {permissions.displayLabel}
               </span>
             </div>
           </div>
@@ -3751,27 +3793,28 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onRefresh={fetchSubmissions}
               onOpenPrint={(m) => setPrintMode(m)}
               blindReviewGlobal={blindReviewMode}
-              canOverrideBlindReview={permissions.canManageControls}
+              canOverrideBlindReview={permissions.canManageSystemControls || editorialRole === 'chief_editor'}
+              defaultCategoryFilter={permissions.defaultCategoryFilter}
             />
-          ) : activeTab === 'analytics' ? (
+          ) : activeTab === 'analytics' && permissions.canViewAnalytics ? (
             <AnalyticsDashboard
               submissions={activeSubmissions}
               waitlistEntries={waitlistEntries}
               boardMembers={boardMembers}
               editions={magazineEditions}
             />
-          ) : activeTab === 'recycle_bin' ? (
+          ) : activeTab === 'recycle_bin' && permissions.canAccessRecycleBin ? (
             <RecycleBinViewer
               trashedSubmissions={trashedSubmissions}
               softDeleteColumnsReady={softDeleteColumnsReady}
               blindReviewGlobal={blindReviewMode}
-              canPermanentlyDelete={permissions.canPermanentlyDelete}
+              canPermanentlyDelete={permissions.canPermanentDelete}
               onRestore={handleRestoreSubmission}
               onPermanentDelete={handlePermanentlyDeleteSubmission}
             />
-          ) : activeTab === 'audit_log' ? (
+          ) : activeTab === 'audit_log' && permissions.canViewAuditLog ? (
             <AuditLogViewer />
-          ) : activeTab === 'waitlist' ? (
+          ) : activeTab === 'waitlist' && permissions.canViewWaitlist ? (
             <WaitlistViewer
               entries={waitlistEntries}
               loading={waitlistLoading}
@@ -3781,7 +3824,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onRefresh={fetchWaitlist}
               onDeleteEntry={handleDeleteWaitlistEntry}
             />
-          ) : activeTab === 'board' ? (
+          ) : activeTab === 'board' && permissions.canManageBoardCms ? (
             <EditorialBoardManager
               members={boardMembers}
               loading={boardLoading}
@@ -3794,7 +3837,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onSwapOrder={handleSwapBoardOrder}
               onImportFallback={handleImportFallbackBoard}
             />
-          ) : activeTab === 'editions' ? (
+          ) : activeTab === 'editions' && permissions.canManageEditions ? (
             <EditionsManager
               editions={magazineEditions}
               loading={editionsLoading}
@@ -3806,8 +3849,11 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               onDeleteEdition={handleDeleteEdition}
               onSwapOrder={handleSwapEditionOrder}
               onSeedEditionOne={handleSeedEditionOne}
+              onPdfUploaded={handleEditionsCmsPdfUploaded}
             />
-          ) : (
+          ) : activeTab === 'toc' ||
+            activeTab === 'announcements' ||
+            (activeTab === 'controls' && permissions.canManageSystemControls) ? (
             <>
               <IssuePlannerAndBroadcast
                 activeTab={activeTab}
@@ -3828,6 +3874,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 canManageAnnouncements={permissions.canManageAnnouncements}
                 canManageControls={permissions.canManageControls}
                 canManageRoles={permissions.canManageRoles}
+                canAccessSecretPage={permissions.canAccessSecretPage}
                 currentUserEmail={userEmail}
                 secretPageEnabled={secretPageEnabled}
                 secretPageSaving={secretPageSaving}
@@ -3878,14 +3925,69 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                   </div>
                   <div className="editions-admin-fields">
                     <label>
-                      <span>PDF URL <b>Required to publish</b></span>
+                      <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>PDF URL <b>Required to publish</b></span>
+                        {permissions.canManageControls && (
+                          <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <label
+                              className="sx2-btn-ghost"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '4px 10px',
+                                fontSize: '11px',
+                                cursor: editionPdfUploading ? 'wait' : 'pointer',
+                              }}
+                            >
+                              {editionPdfUploading ? <Loader2 size={12} className="st-spin" /> : <FileText size={12} />}
+                              <span>
+                                {editionPdfUploading && editionPdfUploadMeta
+                                  ? `Uploading ${editionPdfUploadMeta.name} (${editionPdfUploadMeta.size})…`
+                                  : 'Upload PDF File'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="application/pdf,.pdf"
+                                hidden
+                                disabled={editionPdfUploading}
+                                onChange={(event) => {
+                                  void handleUploadEditionOnePdf(event.target.files?.[0]);
+                                  event.currentTarget.value = '';
+                                }}
+                              />
+                            </label>
+                            {editionPdfUrl && isSafeExternalResourceUrl(editionPdfUrl) && (
+                              <a
+                                href={editionPdfUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="sx2-btn-ghost"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 9px', fontSize: '11px' }}
+                              >
+                                Preview PDF <ExternalLink size={11} />
+                              </a>
+                            )}
+                            {editionPdfUrl && (
+                              <button
+                                type="button"
+                                className="sx2-btn-ghost"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '4px 8px', fontSize: '11px', color: '#B91C1C' }}
+                                onClick={() => setEditionPdfUrl('')}
+                              >
+                                <X size={11} /> Clear
+                              </button>
+                            )}
+                          </span>
+                        )}
+                      </span>
                       <input
                         type="text"
                         inputMode="url"
                         className="sx2-input"
                         value={editionPdfUrl}
                         onChange={(event) => setEditionPdfUrl(event.target.value)}
-                        placeholder="https://… or /edition-2026.pdf"
+                        placeholder="https://… or upload a .pdf file (max 50 MB)"
                         autoComplete="url"
                       />
                     </label>
@@ -3929,7 +4031,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
                 </section>
               )}
             </>
-          )}
+          ) : null}
         </main>
       </div>
 
@@ -3944,16 +4046,56 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         selectedRef={selectedRef}
         canManageControls={permissions.canManageControls}
         canPrintCertificates={permissions.canPrintCertificates}
+        allowedTabs={permissions.allowedTabs}
       />
 
       {toasts.length > 0 && (
-        <div className="sx2-toast-stack no-print">
-          {toasts.map((t) => (
-            <div key={t.id} className="sx2-toast">
-              <strong>{t.title}</strong>
-              <span>{t.subtitle}</span>
-            </div>
-          ))}
+        <div className="sx2-toast-stack no-print" role="region" aria-live="polite" aria-label="Studio notifications">
+          {toasts.map((t) => {
+            const accentColor =
+              t.tone === 'emerald'
+                ? '#15803D'
+                : t.tone === 'maroon'
+                  ? '#8B1E24'
+                  : '#C8A24A';
+            return (
+              <div
+                key={t.id}
+                className="sx2-toast"
+                style={{ borderLeftColor: accentColor }}
+              >
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', minWidth: 0 }}>
+                  {t.tone === 'emerald' ? (
+                    <CheckCircle2 size={16} style={{ color: '#15803D', flexShrink: 0, marginTop: '2px' }} />
+                  ) : t.tone === 'maroon' ? (
+                    <AlertTriangle size={16} style={{ color: '#8B1E24', flexShrink: 0, marginTop: '2px' }} />
+                  ) : (
+                    <Sparkles size={16} style={{ color: '#C8A24A', flexShrink: 0, marginTop: '2px' }} />
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ color: accentColor }}>{t.title}</strong>
+                    <span>{t.subtitle}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(t.id)}
+                  aria-label="Dismiss notification"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--sx-muted)',
+                    cursor: 'pointer',
+                    padding: '2px',
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

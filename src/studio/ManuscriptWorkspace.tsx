@@ -42,6 +42,7 @@ interface ManuscriptWorkspaceProps {
   canPrintCertificates: boolean;
   blindReviewGlobal?: boolean;
   canOverrideBlindReview?: boolean;
+  defaultCategoryFilter?: 'PHOTOGRAPHY' | 'DESIGN' | null;
 }
 
 const getMaskedAuthorName = (referenceId: string): string => {
@@ -70,11 +71,13 @@ export default function ManuscriptWorkspace({
   canPrintCertificates,
   blindReviewGlobal = false,
   canOverrideBlindReview = false,
+  defaultCategoryFilter = null,
 }: ManuscriptWorkspaceProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [deskScopeOnly, setDeskScopeOnly] = useState<boolean>(Boolean(defaultCategoryFilter));
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
   const [paperReader, setPaperReader] = useState(false);
   const [localBlindPreview, setLocalBlindPreview] = useState(false);
@@ -143,6 +146,14 @@ export default function ManuscriptWorkspace({
       const st = item.status || 'Received';
       if (statusFilter !== 'ALL' && st !== statusFilter) return false;
       if (typeFilter !== 'ALL' && item.submission_type !== typeFilter) return false;
+      if (defaultCategoryFilter && deskScopeOnly) {
+        const hay = `${item.submission_category || ''} ${item.submission_type || ''}`.toLowerCase();
+        if (defaultCategoryFilter === 'PHOTOGRAPHY') {
+          if (!/(photo|photography|visual)/i.test(hay)) return false;
+        } else if (defaultCategoryFilter === 'DESIGN') {
+          if (!/(drawing|painting|artwork|design|graphic|visual)/i.test(hay)) return false;
+        }
+      }
       if (onlyDuplicates && !duplicateMap[item.reference_id]) return false;
       if (!q) return true;
       const blind = isEntryBlind(item.reference_id);
@@ -154,7 +165,7 @@ export default function ManuscriptWorkspace({
         (item.title_description || '').toLowerCase().includes(q)
       );
     });
-  }, [submissions, searchQuery, statusFilter, typeFilter, onlyDuplicates, duplicateMap, blindModeActive, canOverrideBlindReview, blindReviewGlobal, revealedRefs]);
+  }, [submissions, searchQuery, statusFilter, typeFilter, defaultCategoryFilter, deskScopeOnly, onlyDuplicates, duplicateMap, blindModeActive, canOverrideBlindReview, blindReviewGlobal, revealedRefs]);
 
   const activeMeta: SubmissionMetaLocal = selectedEntry
     ? { ...DEFAULT_META, ...(metaMap[selectedEntry.reference_id] || {}) }
@@ -336,6 +347,22 @@ export default function ManuscriptWorkspace({
             ))}
           </select>
 
+          {defaultCategoryFilter && (
+            <button
+              type="button"
+              className={`sx2-btn-ghost ${deskScopeOnly ? 'active-pill' : ''}`}
+              onClick={() => setDeskScopeOnly((v) => !v)}
+              style={{ fontWeight: 700 }}
+            >
+              {defaultCategoryFilter === 'PHOTOGRAPHY'
+                ? deskScopeOnly
+                  ? '📷 Photography Only'
+                  : 'Showing All'
+                : deskScopeOnly
+                  ? '🎨 Design & Art Only'
+                  : 'Showing All'}
+            </button>
+          )}
           <button
             type="button"
             className={`sx2-btn-ghost ${onlyDuplicates ? 'active-pill' : ''}`}

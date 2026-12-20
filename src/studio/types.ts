@@ -10,7 +10,14 @@ export type StudioTab =
   | 'audit_log'
   | 'controls';
 
-export type EditorialRole = 'webmaster' | 'chief_editor' | 'reviewer' | 'pr';
+export type EditorialRole =
+  | 'webmaster'
+  | 'chief_editor'
+  | 'editor'
+  | 'reviewer'
+  | 'photography'
+  | 'design'
+  | 'pr';
 
 export interface EditorialRoleRow {
   email: string;

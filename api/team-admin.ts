@@ -1,11 +1,21 @@
 import { createClient } from '@supabase/supabase-js';
 
-type EditorialRole = 'webmaster' | 'chief_editor' | 'reviewer' | 'pr';
+type EditorialRole =
+  | 'webmaster'
+  | 'chief_editor'
+  | 'editor'
+  | 'reviewer'
+  | 'photography'
+  | 'design'
+  | 'pr';
 
 const allowedRoles = new Set<EditorialRole>([
   'webmaster',
   'chief_editor',
+  'editor',
   'reviewer',
+  'photography',
+  'design',
   'pr',
 ]);
 
@@ -174,7 +184,9 @@ export default async function handler(req: any, res: any) {
         typeof body.full_name === 'string' ? body.full_name.trim() : '';
       const password =
         typeof body.password === 'string' ? body.password : '';
-      const role = body.role as EditorialRole;
+      const role = (
+        typeof body.role === 'string' ? body.role.trim().toLowerCase() : ''
+      ) as EditorialRole;
 
       if (!email || !fullName) {
         return res.status(400).json({ error: 'Name and email are required.' });
@@ -225,7 +237,9 @@ export default async function handler(req: any, res: any) {
     if (action === 'update_role') {
       const email =
         typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const role = body.role as EditorialRole;
+      const role = (
+        typeof body.role === 'string' ? body.role.trim().toLowerCase() : ''
+      ) as EditorialRole;
       if (!email) {
         return res.status(400).json({ error: 'Email is required.' });
       }

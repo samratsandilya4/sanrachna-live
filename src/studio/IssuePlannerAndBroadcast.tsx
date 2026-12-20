@@ -8,6 +8,7 @@ import type {
   SubmissionRow,
 } from './types';
 import { DEFAULT_META, STATUS_OPTIONS } from './helpers';
+import { ASSIGNABLE_ROLES, getRoleLabel } from './permissions';
 import { supabase } from '../lib/supabase';
 
 interface IssuePlannerAndBroadcastProps {
@@ -38,6 +39,7 @@ interface IssuePlannerAndBroadcastProps {
   canManageAnnouncements: boolean;
   canManageControls: boolean;
   canManageRoles: boolean;
+  canAccessSecretPage: boolean;
   currentUserEmail: string | null;
   secretPageEnabled: boolean;
   secretPageSaving: boolean;
@@ -84,6 +86,7 @@ export default function IssuePlannerAndBroadcast({
   canManageAnnouncements,
   canManageControls,
   canManageRoles,
+  canAccessSecretPage,
   currentUserEmail,
   secretPageEnabled,
   secretPageSaving,
@@ -377,14 +380,7 @@ export default function IssuePlannerAndBroadcast({
     return Array.from(bytes, (value) => alphabet[value % alphabet.length]).join('');
   };
 
-  const roleLabel = (role: EditorialRole) =>
-    role === 'webmaster'
-      ? 'Web Master'
-      : role === 'chief_editor'
-        ? 'Chief Editor'
-        : role === 'pr'
-          ? 'PR Team'
-          : 'Reviewer';
+  const roleLabel = (role: EditorialRole | string) => getRoleLabel(role);
 
   const copyText = async (text: string) => {
     try {
@@ -1297,7 +1293,7 @@ export default function IssuePlannerAndBroadcast({
         </div>
       )}
 
-      {canManageRoles && (
+      {canAccessSecretPage && (
         <div
           className="sx2-panel"
           style={{
@@ -1435,10 +1431,9 @@ export default function IssuePlannerAndBroadcast({
                 value={roleValue}
                 onChange={(event) => setRoleValue(event.target.value as EditorialRole)}
               >
-                <option value="webmaster">Web Master</option>
-                <option value="chief_editor">Chief Editor</option>
-                <option value="reviewer">Reviewer</option>
-                <option value="pr">PR Team</option>
+                {ASSIGNABLE_ROLES.map((opt) => (
+                  <option key={opt.key} value={opt.key}>{opt.label}</option>
+                ))}
               </select>
             </label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 800 }}>
@@ -1627,10 +1622,9 @@ export default function IssuePlannerAndBroadcast({
                       }
                       aria-label={`Role for ${member.full_name || member.email}`}
                     >
-                      <option value="webmaster">Web Master</option>
-                      <option value="chief_editor">Chief Editor</option>
-                      <option value="reviewer">Reviewer</option>
-                      <option value="pr">PR Team</option>
+                      {ASSIGNABLE_ROLES.map((opt) => (
+                        <option key={opt.key} value={opt.key}>{opt.label}</option>
+                      ))}
                     </select>
                     <button
                       type="button"

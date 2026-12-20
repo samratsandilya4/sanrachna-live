@@ -56,6 +56,13 @@ export function getEditionStatusLabel(status: EditionStatus): string {
   return 'CURRENT EDITION';
 }
 
+export const EDITION_PDF_BUCKET = 'edition-pdfs';
+export const MAX_EDITION_PDF_BYTES = 50 * 1024 * 1024; // 50 MB standard Supabase upload limit
+
+export function formatFileSizeMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 1 : 2)} MB`;
+}
+
 export async function uploadEditionCover(file: File): Promise<string> {
   const compression = await compressImage(file);
   const uploadFile = compression.file;
@@ -67,4 +74,39 @@ export async function uploadEditionCover(file: File): Promise<string> {
   if (error) throw error;
   const { data } = supabase.storage.from('sanrachna-uploads').getPublicUrl(path);
   return data.publicUrl;
+}
+
+export async function uploadEditionPdf(
+  file: File,
+  editionTag = 'edition-01'
+): Promise<{ publicUrl: string; path: string; sizeBytes: number }> {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (!isPdf) {
+    throw new Error('Please choose a valid .pdf file.');
+  }
+  if (file.size > MAX_EDITION_PDF_BYTES) {
+    throw new Error(
+      `This PDF is ${formatFileSizeMb(file.size)}, which exceeds Supabase's 50 MB standard upload limit. Please compress it or paste an external PDF URL instead.`
+    );
+  }
+  const safeTag =
+    editionTag
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'edition-01';
+  const path = `editions/${safeTag}-${Date.now()}.pdf`;
+  const { error } = await supabase.storage
+    .from(EDITION_PDF_BUCKET)
+    .upload(path, file, {
+      contentType: 'application/pdf',
+      upsert: true,
+    });
+  if (error) throw error;
+  const { data } = supabase.storage.from(EDITION_PDF_BUCKET).getPublicUrl(path);
+  return {
+    publicUrl: data.publicUrl,
+    path,
+    sizeBytes: file.size,
+  };
 }

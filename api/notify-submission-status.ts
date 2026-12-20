@@ -1,6 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
-const allowedRoles = new Set(['webmaster', 'chief_editor', 'reviewer', 'pr']);
+const allowedRoles = new Set([
+  'webmaster',
+  'chief_editor',
+  'editor',
+  'reviewer',
+  'photography',
+  'design',
+]);
 const eligibleStatuses = new Set(['Accepted', 'Needs Revision', 'Published', 'Rejected']);
 const certificateEligibleStatuses = new Set(['Accepted', 'Published']);
 

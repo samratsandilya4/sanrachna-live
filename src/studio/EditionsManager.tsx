@@ -4,17 +4,23 @@ import {
   ArrowUp,
   BookOpen,
   ExternalLink,
+  FileText,
+  Loader2,
   Pencil,
   Plus,
   RefreshCw,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import {
+  EDITION_PDF_BUCKET,
   formatEditionBadge,
+  formatFileSizeMb,
   getEditionStatusLabel,
   slugifyEdition,
   uploadEditionCover,
+  uploadEditionPdf,
   type EditionStatus,
   type MagazineEditionRow,
 } from '../lib/magazineEditions';
@@ -39,6 +45,7 @@ interface EditionsManagerProps {
     second: MagazineEditionRow
   ) => Promise<{ ok: boolean; error?: string }>;
   onSeedEditionOne: () => Promise<{ ok: boolean; error?: string }>;
+  onPdfUploaded?: (info: { fileName: string; sizeBytes: number; publicUrl: string; editionTag: string }) => void;
 }
 
 const EMPTY_FORM = {
@@ -66,12 +73,15 @@ export default function EditionsManager({
   onDeleteEdition,
   onSwapOrder,
   onSeedEditionOne,
+  onPdfUploaded,
 }: EditionsManagerProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [uploadingPdfMeta, setUploadingPdfMeta] = useState<{ name: string; size: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -140,6 +150,37 @@ export default function EditionsManager({
       );
     } finally {
       setUploadingCover(false);
+    }
+  };
+
+  const handlePdfUpload = async (file: File | undefined) => {
+    if (!file) return;
+    const editionTag = `edition-${String(Math.max(1, Number(form.edition_number) || 1)).padStart(2, '0')}`;
+    setUploadingPdfMeta({ name: file.name, size: formatFileSizeMb(file.size) });
+    setUploadingPdf(true);
+    try {
+      const uploaded = await uploadEditionPdf(file, editionTag);
+      setForm((prev) => ({ ...prev, pdf_url: uploaded.publicUrl }));
+      flash(
+        'ok',
+        `Uploaded ${file.name} (${formatFileSizeMb(file.size)}). Click Save Edition to apply.`
+      );
+      onPdfUploaded?.({
+        fileName: file.name,
+        sizeBytes: uploaded.sizeBytes,
+        publicUrl: uploaded.publicUrl,
+        editionTag,
+      });
+    } catch (err) {
+      flash(
+        'err',
+        err instanceof Error
+          ? err.message
+          : `Could not upload PDF to Supabase Storage bucket "${EDITION_PDF_BUCKET}".`
+      );
+    } finally {
+      setUploadingPdf(false);
+      setUploadingPdfMeta(null);
     }
   };
 
@@ -484,25 +525,77 @@ export default function EditionsManager({
             </label>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', fontWeight: 800 }}>
-              PDF DOWNLOAD URL
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800 }}>READER PDF (UPLOAD OR URL)</span>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <label
+                  className="sx2-btn-ghost"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 11px',
+                    fontSize: '11.5px',
+                    cursor: uploadingPdf ? 'wait' : 'pointer',
+                  }}
+                >
+                  {uploadingPdf ? <Loader2 size={13} className="st-spin" /> : <FileText size={13} />}
+                  <span>
+                    {uploadingPdf && uploadingPdfMeta
+                      ? `Uploading ${uploadingPdfMeta.name} (${uploadingPdfMeta.size})...`
+                      : 'Upload PDF File'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    hidden
+                    disabled={uploadingPdf}
+                    onChange={(e) => {
+                      void handlePdfUpload(e.target.files?.[0]);
+                      e.currentTarget.value = '';
+                    }}
+                  />
+                </label>
+                {form.pdf_url && isSafeExternalResourceUrl(form.pdf_url) && (
+                  <a
+                    href={form.pdf_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="sx2-btn-ghost"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', fontSize: '11.5px' }}
+                  >
+                    Preview <ExternalLink size={12} />
+                  </a>
+                )}
+                {form.pdf_url && (
+                  <button
+                    type="button"
+                    className="sx2-btn-ghost"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', fontSize: '11.5px', color: '#B91C1C' }}
+                    onClick={() => setForm((p) => ({ ...p, pdf_url: '' }))}
+                  >
+                    <X size={12} /> Clear
+                  </button>
+                )}
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
               <input
+                aria-label="PDF Download URL"
                 className="sx2-input"
                 value={form.pdf_url}
                 onChange={(e) => setForm((p) => ({ ...p, pdf_url: e.target.value }))}
-                placeholder="https://... or /edition-2026.pdf"
+                placeholder="https://... or upload a .pdf file (max 50 MB)"
               />
-            </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', fontWeight: 800 }}>
-              FLIPBOOK / READ URL
               <input
+                aria-label="Flipbook / Read URL"
                 className="sx2-input"
                 value={form.flipbook_url}
                 onChange={(e) => setForm((p) => ({ ...p, flipbook_url: e.target.value }))}
-                placeholder="https://heyzine.com/..."
+                placeholder="Optional Flipbook / Read URL (https://heyzine.com/...)"
               />
-            </label>
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>

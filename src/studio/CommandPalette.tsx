@@ -12,6 +12,7 @@ interface CommandPaletteProps {
   selectedRef: string | null;
   canManageControls: boolean;
   canPrintCertificates: boolean;
+  allowedTabs?: StudioTab[];
 }
 
 export default function CommandPalette({
@@ -25,6 +26,7 @@ export default function CommandPalette({
   selectedRef,
   canManageControls,
   canPrintCertificates,
+  allowedTabs,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
 
@@ -33,24 +35,45 @@ export default function CommandPalette({
   }, [open]);
 
   const actions = useMemo(() => {
+    const canGo = (tab: StudioTab) =>
+      allowedTabs ? allowedTabs.includes(tab) : true;
+
     const base: { id: string; label: string; tag: string; run: () => void }[] = [
-      { id: 'tab-sub', label: 'Go to Manuscripts', tag: 'Navigation', run: () => onSwitchTab('submissions') },
-      { id: 'tab-toc', label: 'Go to Issue Planner (TOC)', tag: 'Navigation', run: () => onSwitchTab('toc') },
-      { id: 'tab-ann', label: 'Go to Marquee & Notice Board', tag: 'Navigation', run: () => onSwitchTab('announcements') },
-      { id: 'tab-wait', label: 'Go to Edition Waitlist', tag: 'Navigation', run: () => onSwitchTab('waitlist') },
-      { id: 'tab-board', label: 'Go to Editorial Board CMS', tag: 'Navigation', run: () => onSwitchTab('board') },
-      { id: 'tab-editions', label: 'Go to Editions Archive CMS', tag: 'Navigation', run: () => onSwitchTab('editions') },
-      { id: 'tab-ana', label: 'Go to Issue Insights & Analytics', tag: 'Navigation', run: () => onSwitchTab('analytics') },
       { id: 'theme', label: 'Switch Parchment / Espresso Theme', tag: 'Appearance', run: onToggleTheme },
-      { id: 'dir', label: 'Print Full Submission Directory', tag: 'Export', run: () => onOpenPrint('shortlist') },
     ];
 
-    if (canManageControls) {
-      base.push(
-        { id: 'tab-bin', label: 'Go to Recycle Bin', tag: 'Navigation', run: () => onSwitchTab('recycle_bin') },
-        { id: 'tab-audit', label: 'Go to Editorial Audit Log', tag: 'Navigation', run: () => onSwitchTab('audit_log') },
-        { id: 'tab-ctl', label: 'Go to Portal Controls', tag: 'Navigation', run: () => onSwitchTab('controls') }
+    if (canGo('submissions')) {
+      base.unshift(
+        { id: 'tab-sub', label: 'Go to Manuscripts', tag: 'Navigation', run: () => onSwitchTab('submissions') },
+        { id: 'dir', label: 'Print Full Submission Directory', tag: 'Export', run: () => onOpenPrint('shortlist') }
       );
+    }
+    if (canGo('toc')) {
+      base.push({ id: 'tab-toc', label: 'Go to Issue Planner (TOC)', tag: 'Navigation', run: () => onSwitchTab('toc') });
+    }
+    if (canGo('announcements')) {
+      base.push({ id: 'tab-ann', label: 'Go to Marquee & Notice Board', tag: 'Navigation', run: () => onSwitchTab('announcements') });
+    }
+    if (canGo('waitlist')) {
+      base.push({ id: 'tab-wait', label: 'Go to Edition Waitlist', tag: 'Navigation', run: () => onSwitchTab('waitlist') });
+    }
+    if (canGo('board')) {
+      base.push({ id: 'tab-board', label: 'Go to Editorial Board CMS', tag: 'Navigation', run: () => onSwitchTab('board') });
+    }
+    if (canGo('editions')) {
+      base.push({ id: 'tab-editions', label: 'Go to Editions Archive CMS', tag: 'Navigation', run: () => onSwitchTab('editions') });
+    }
+    if (canGo('analytics')) {
+      base.push({ id: 'tab-ana', label: 'Go to Issue Insights & Analytics', tag: 'Navigation', run: () => onSwitchTab('analytics') });
+    }
+    if (canGo('recycle_bin')) {
+      base.push({ id: 'tab-bin', label: 'Go to Recycle Bin', tag: 'Navigation', run: () => onSwitchTab('recycle_bin') });
+    }
+    if (canGo('audit_log')) {
+      base.push({ id: 'tab-audit', label: 'Go to Editorial Audit Log', tag: 'Navigation', run: () => onSwitchTab('audit_log') });
+    }
+    if (canManageControls && canGo('controls')) {
+      base.push({ id: 'tab-ctl', label: 'Go to Portal Controls', tag: 'Navigation', run: () => onSwitchTab('controls') });
     }
 
     if (selectedRef && canPrintCertificates) {
@@ -61,31 +84,33 @@ export default function CommandPalette({
     }
 
     const q = query.trim().toLowerCase();
-    const matchedEntries = submissions
-      .filter(
-        (s) =>
-          !q ||
-          s.full_name.toLowerCase().includes(q) ||
-          s.reference_id.toLowerCase().includes(q) ||
-          (s.title_description || '').toLowerCase().includes(q)
-      )
-      .slice(0, 6)
-      .map((s) => ({
-        id: `sub-${s.reference_id}`,
-        label: `${s.full_name} — ${s.title_description}`,
-        tag: s.reference_id,
-        run: () => {
-          onSwitchTab('submissions');
-          onSelectSubmission(s.reference_id);
-        },
-      }));
+    const matchedEntries = canGo('submissions')
+      ? submissions
+          .filter(
+            (s) =>
+              !q ||
+              s.full_name.toLowerCase().includes(q) ||
+              s.reference_id.toLowerCase().includes(q) ||
+              (s.title_description || '').toLowerCase().includes(q)
+          )
+          .slice(0, 6)
+          .map((s) => ({
+            id: `sub-${s.reference_id}`,
+            label: `${s.full_name} — ${s.title_description}`,
+            tag: s.reference_id,
+            run: () => {
+              onSwitchTab('submissions');
+              onSelectSubmission(s.reference_id);
+            },
+          }))
+      : [];
 
     const filteredActions = q
       ? base.filter((a) => a.label.toLowerCase().includes(q) || a.tag.toLowerCase().includes(q))
       : base;
 
     return [...matchedEntries, ...filteredActions];
-  }, [query, submissions, selectedRef, canManageControls, canPrintCertificates, onSwitchTab, onSelectSubmission, onToggleTheme, onOpenPrint]);
+  }, [query, submissions, selectedRef, canManageControls, canPrintCertificates, allowedTabs, onSwitchTab, onSelectSubmission, onToggleTheme, onOpenPrint]);
 
   if (!open) return null;
 
