@@ -182,6 +182,7 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistError, setWaitlistError] = useState('');
   const [waitlistSuccess, setWaitlistSuccess] = useState(false);
+  const [waitlistDuplicate, setWaitlistDuplicate] = useState(false);
   const [waitlistSaving, setWaitlistSaving] = useState(false);
   const [readerOpen, setReaderOpen] = useState(false);
   const [readerTone, setReaderTone] = useState<ReaderTone>(() => readReaderResume()?.tone ?? 'original');
@@ -430,6 +431,7 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
   const openWaitlist = () => {
     setWaitlistOpen(true);
     setWaitlistSuccess(false);
+    setWaitlistDuplicate(false);
     setWaitlistError('');
     setMobileDockOpen(false);
   };
@@ -468,16 +470,40 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
 
     setWaitlistSaving(true);
     setWaitlistError('');
+    setWaitlistDuplicate(false);
     try {
+      // Never chain .select()/.single() on public anon INSERT because anon has no SELECT RLS.
       const { error } = await supabase.from('edition_waitlist').insert({
         name,
         email,
         edition: 'vol-01-2026',
       });
-      if (error && error.code !== '23505') throw error;
+      if (error) {
+        const isDuplicate =
+          error.code === '23505' ||
+          /duplicate key|already exists|unique constraint/i.test(error.message || '');
+        if (isDuplicate) {
+          setWaitlistDuplicate(true);
+          setWaitlistSuccess(true);
+          return;
+        }
+        console.error('Unable to register the edition waitlist entry.', {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        });
+        throw error;
+      }
       setWaitlistSuccess(true);
     } catch (error) {
-      console.error('Unable to register the edition waitlist entry.', error);
+      const errObj = error as { code?: string; message?: string; details?: string; hint?: string } | null;
+      if (!errObj?.code) {
+        console.error('Unable to register the edition waitlist entry.', {
+          code: errObj?.code ?? null,
+          message: errObj?.message ?? String(error),
+        });
+      }
       setWaitlistError('We could not register your details right now. Please try again.');
     } finally {
       setWaitlistSaving(false);
@@ -920,8 +946,16 @@ export default function EditionsPage({ lenis }: { lenis: Lenis | null }) {
             {waitlistSuccess ? (
               <div className="edition-success-stamp" role="status">
                 <span><Check size={17} /></span>
-                <p>DISPATCH REGISTERED <i>•</i> VOLUME 01</p>
-                <small>We’ll write when the edition is ready.</small>
+                <p>
+                  {waitlistDuplicate
+                    ? <>ALREADY REGISTERED <i>•</i> VOLUME 01</>
+                    : <>DISPATCH REGISTERED <i>•</i> VOLUME 01</>}
+                </p>
+                <small>
+                  {waitlistDuplicate
+                    ? 'You’re already registered on the release dispatch list!'
+                    : 'We’ll write when the edition is ready.'}
+                </small>
               </div>
             ) : (
               <>
