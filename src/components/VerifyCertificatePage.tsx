@@ -319,7 +319,7 @@ export default function VerifyCertificatePage() {
                 <Link to="/" style={{ color: '#fff', background: '#7A1628', borderRadius: '10px', padding: '11px 14px', textDecoration: 'none', fontWeight: 800 }}>
                   Return Home
                 </Link>
-                <Link to="/" style={{ color: '#7A1628', border: '1px solid rgba(122,22,40,0.25)', borderRadius: '10px', padding: '11px 14px', textDecoration: 'none', fontWeight: 800 }}>
+                <Link to="/track" style={{ color: '#7A1628', border: '1px solid rgba(122,22,40,0.25)', borderRadius: '10px', padding: '11px 14px', textDecoration: 'none', fontWeight: 800 }}>
                   Check Submission Status
                 </Link>
               </div>

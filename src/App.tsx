@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState, useRef } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import './App.css';
 import Navbar from './components/home/Navbar';
@@ -35,7 +35,10 @@ export default function App() {
   const lenis = useSmoothScroll();
   const location = useLocation();
   const excludeAtmosphere =
-    location.pathname.startsWith('/review') || location.pathname.startsWith('/studio');
+    location.pathname.startsWith('/review') ||
+    location.pathname.startsWith('/studio') ||
+    location.pathname.startsWith('/submit') ||
+    location.pathname.startsWith('/track');
 
   useEffect(() => {
     const prefetchRoutes = () => {
@@ -70,6 +73,30 @@ export default function App() {
         <Route path="/" element={<AppView route="home" />} />
         <Route path="/guidelines" element={<AppView route="guidelines" />} />
         <Route path="/review" element={<AppView route="review" />} />
+        <Route
+          path="/submit"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+              <DedicatedSubmissionRoute mode="submit" />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/track"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+              <DedicatedSubmissionRoute mode="track" />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/track/:refId"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F4F0E6' }} />}>
+              <DedicatedSubmissionRoute mode="track" />
+            </Suspense>
+          }
+        />
         <Route
           path="/editions"
           element={
@@ -980,6 +1007,18 @@ const TeamFanStack = ({ group }: { group: TeamGroup }) => {
 // ===========================================================================
 // 7. MAIN COMPLETE APPLICATION
 // ===========================================================================
+function DedicatedSubmissionRoute({ mode }: { mode: 'submit' | 'track' }) {
+  const navigate = useNavigate();
+  const { refId } = useParams();
+  return (
+    <SubmissionForm
+      onBack={() => navigate('/')}
+      initialTrackOpen={mode === 'track'}
+      initialTrackRefId={mode === 'track' ? refId : undefined}
+    />
+  );
+}
+
 function AppView({ route }: { route: 'home' | 'guidelines' | 'review' }) {
   const navigate = useNavigate();
   const location = useLocation();

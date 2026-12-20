@@ -22,6 +22,8 @@ const PORTAL_CLOSED_STORAGE_KEY = 'sanrachna_submissions_closed_v1';
 
 interface SubmissionFormProps {
   onBack?: () => void;
+  initialTrackOpen?: boolean;
+  initialTrackRefId?: string;
 }
 
 interface FormData {
@@ -166,7 +168,11 @@ const copyTextReliable = async (text: string): Promise<boolean> => {
   }
 };
 
-export default function SubmissionForm({ onBack }: SubmissionFormProps) {
+export default function SubmissionForm({
+  onBack,
+  initialTrackOpen = false,
+  initialTrackRefId,
+}: SubmissionFormProps) {
   // Submissions Closed State (synced via localStorage + optional portal_settings)
   const [submissionsClosed, setSubmissionsClosed] = useState<boolean>(() => {
     try {
@@ -185,14 +191,14 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
   >({});
 
   // Full-Screen Preflight Welcome Stage
-  const [showGatePopup, setShowGatePopup] = useState(true);
+  const [showGatePopup, setShowGatePopup] = useState(!initialTrackOpen);
   const [readGuidelines, setReadGuidelines] = useState(false);
   const [followedTemplate, setFollowedTemplate] = useState(false);
 
   // Track Status & Forgot ID Modal
-  const [showTrackModal, setShowTrackModal] = useState(false);
+  const [showTrackModal, setShowTrackModal] = useState(initialTrackOpen);
   const [trackTab, setTrackTab] = useState<'id' | 'recover'>('id');
-  const [trackQuery, setTrackQuery] = useState('');
+  const [trackQuery, setTrackQuery] = useState(initialTrackRefId?.trim().toUpperCase() || '');
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackError, setTrackError] = useState('');
   const [trackedResult, setTrackedResult] = useState<TrackedEntry | null>(null);
@@ -775,6 +781,13 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
     }
   };
 
+  useEffect(() => {
+    if (!initialTrackOpen || !initialTrackRefId?.trim()) return;
+    void fetchStatusById(initialTrackRefId);
+    // Prefill and look up only when the dedicated route first mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleTrackStatus = async (e: React.FormEvent) => {
     e.preventDefault();
     await fetchStatusById(trackQuery);
@@ -985,9 +998,9 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                 onClick={handleBackToHome}
                 className="sn-anim-close-btn"
                 aria-label="Close portal and return to website"
-                title="Return to Website"
+                title="Back to Sanrachna"
               >
-                ✕
+                ← Back to Sanrachna
               </button>
             </div>
           </header>
@@ -1053,9 +1066,9 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                 onClick={handleBackToHome}
                 className="sn-anim-close-btn"
                 aria-label="Close portal and return to website"
-                title="Return to Website"
+                title="Back to Sanrachna"
               >
-                ✕
+                ← Back to Sanrachna
               </button>
             </div>
           </header>
@@ -1190,9 +1203,9 @@ export default function SubmissionForm({ onBack }: SubmissionFormProps) {
                     onClick={handleBackToHome}
                     className="sn-anim-close-btn"
                     aria-label="Close Submission Portal and return to website"
-                    title="Close & Return to Website"
+                    title="Back to Sanrachna"
                   >
-                    ✕
+                    ← Back to Sanrachna
                   </button>
                 </div>
 

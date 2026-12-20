@@ -445,6 +445,64 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
     []
   );
 
+  const copyShareLink = useCallback(async (path: '/submit' | '/track') => {
+    const url = `${window.location.origin}${path}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      pushToast(path === '/submit' ? 'Submission Link Copied' : 'Tracker Link Copied', url);
+    } catch {
+      pushToast('Unable to Copy Link', url, 'maroon');
+    }
+  }, [pushToast]);
+
+  const notifySubmissionStatus = useCallback(async (
+    refId: string,
+    status: string,
+    editorialNote: string | null
+  ) => {
+    const eligibleStatus = new Set(['Accepted', 'Needs Revision', 'Published', 'Rejected']);
+    if (!eligibleStatus.has(status.trim())) return;
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) {
+        pushToast('Status Email Skipped', 'Studio session authentication is required.', 'maroon');
+        return;
+      }
+      const response = await fetch('/api/notify-submission-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          reference_id: refId,
+          status,
+          editorial_note: editorialNote,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        pushToast('Status Email Failed', result.error || 'Unable to send status email.', 'maroon');
+      } else if (result.skipped === 'no_resend_key') {
+        pushToast('Email Skipped', 'No mail key configured', 'gold');
+      } else if (result.skipped === 'already_notified') {
+        pushToast('Status Email Unchanged', 'This status was already notified.', 'gold');
+      } else if (result.skipped === 'not_eligible') {
+        return;
+      } else {
+        pushToast('Status Email Sent', `Notification sent for ${refId}.`);
+      }
+    } catch (error) {
+      pushToast(
+        'Status Email Failed',
+        error instanceof Error ? error.message : 'Unable to send status email.',
+        'maroon'
+      );
+    }
+  }, [pushToast]);
+
   const getMutationErrorMessage = useCallback((error: unknown) => {
     const code =
       typeof error === 'object' && error !== null && 'code' in error
@@ -980,6 +1038,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       prev.map((r) => (r.reference_id === refId ? { ...r, ...payload } : r))
     );
     setReviewedInSession((n) => n + 1);
+    void notifySubmissionStatus(refId, payload.status, payload.editorial_note);
     return { ok: true };
   };
 
@@ -1003,6 +1062,10 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
       setSubmissions((prev) =>
         prev.map((r) => (refIds.includes(r.reference_id) ? { ...r, status: nextStatus } : r))
       );
+      refIds.forEach((refId) => {
+        const existing = submissions.find((row) => row.reference_id === refId);
+        void notifySubmissionStatus(refId, nextStatus, existing?.editorial_note ?? null);
+      });
       pushToast('Bulk Status Updated', `${refIds.length} entries set to ${nextStatus}`);
     } else {
       pushToast('Bulk Status Update Failed', getMutationErrorMessage(error), 'maroon');
@@ -2848,6 +2911,24 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               </div>
             </div>
 
+            <button
+              type="button"
+              onClick={() => void copyShareLink('/submit')}
+              className="st-glass-pill"
+              style={{ padding: '8px 13px', fontSize: '11px' }}
+              title="Copy public submission route"
+            >
+              <span>Copy /submit Link</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void copyShareLink('/track')}
+              className="st-glass-pill"
+              style={{ padding: '8px 13px', fontSize: '11px' }}
+              title="Copy public tracking route"
+            >
+              <span>Copy /track Link</span>
+            </button>
             <button
               type="button"
               onClick={fetchSubmissions}
