@@ -147,72 +147,6 @@ function StudioThemeIcon({ isDark, maskId }: { isDark: boolean; maskId: string }
 // ===========================================================================
 // 3. ROLLING ODOMETER DIGITS FOR LIVE STATS
 // ===========================================================================
-function DigitReel({ digit, height }: { digit: number; height: number }) {
-  return (
-    <span style={{ display: 'inline-block', height: `${height}px`, overflow: 'hidden', verticalAlign: 'top' }}>
-      <span
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          transform: `translate3d(0, -${digit * height}px, 0)`,
-          transition: 'transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)',
-          willChange: 'transform',
-        }}
-      >
-        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-          <span
-            key={n}
-            style={{
-              height: `${height}px`,
-              lineHeight: `${height}px`,
-              display: 'block',
-              textAlign: 'center',
-            }}
-          >
-            {n}
-          </span>
-        ))}
-      </span>
-    </span>
-  );
-}
-
-function StudioAnimateDigits({
-  value,
-  minDigits = 2,
-  fontSize = 26,
-  color,
-}: {
-  value: number;
-  minDigits?: number;
-  fontSize?: number;
-  color: string;
-}) {
-  const safeVal = Math.max(0, Math.floor(value));
-  const padded = String(safeVal).padStart(minDigits, '0');
-  const lineH = Math.round(fontSize * 1.15);
-
-  return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        fontFamily: "'Cormorant Garamond', 'Playfair Display', Georgia, serif",
-        fontSize: `${fontSize}px`,
-        fontWeight: 700,
-        letterSpacing: '0.02em',
-        fontVariantNumeric: 'tabular-nums',
-        color,
-        lineHeight: `${lineH}px`,
-      }}
-    >
-      {padded.split('').map((ch, idx) => (
-        <DigitReel key={`${padded.length}-${idx}`} digit={Number(ch)} height={lineH} />
-      ))}
-    </span>
-  );
-}
-
 // ===========================================================================
 // 4. SINGLE-ROW SLIDING PILL TABS (ZERO AUTO-SCROLL BUG)
 // ===========================================================================
@@ -3106,6 +3040,272 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
           white-space: nowrap !important;
           flex-shrink: 0 !important;
         }
+      
+        /* ===== Compact Bento Workspace Chrome ===== */
+        .sx2-root.st-awwwards .st-shell {
+          padding: 10px 18px 20px 18px !important;
+        }
+        .st-capsule-tabs-slot .st-tabs-scroll-outer {
+          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+        }
+
+        .st-pulse-strip {
+          padding: 7px 14px !important;
+          margin-bottom: 8px !important;
+          border-radius: 14px !important;
+          gap: 10px !important;
+          flex-wrap: nowrap !important;
+          box-shadow: none !important;
+        }
+        .st-pulse-id {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+          flex: 1 1 auto;
+        }
+        .st-live-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 2px 8px;
+          border-radius: 999px;
+          font-size: 9.5px;
+          font-weight: 800;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          background: rgba(34, 197, 94, 0.14);
+          color: #16A34A;
+          border: 1px solid rgba(34, 197, 94, 0.3);
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .st-role-pill {
+          display: inline-flex;
+          align-items: center;
+          padding: 2px 8px;
+          border-radius: 999px;
+          border: 1px solid ${isDarkMode ? 'rgba(212,175,55,0.28)' : 'rgba(139,30,36,0.18)'};
+          background: ${isDarkMode ? 'rgba(212,175,55,0.08)' : 'rgba(139,30,36,0.05)'};
+          color: ${isDarkMode ? '#EBD28C' : '#8B1E24'};
+          font-size: 9.5px;
+          font-weight: 800;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .st-email-muted {
+          font-size: 11px;
+          color: ${textSub};
+          font-weight: 500;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          min-width: 0;
+        }
+        .st-pulse-right {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-shrink: 0;
+        }
+        .st-pulse-mini-stats,
+        .st-curated-inline,
+        .st-pulse-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          white-space: nowrap;
+        }
+        .st-mini-stat {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-size: 10.5px;
+          color: ${textSub};
+          font-weight: 600;
+        }
+        .st-mini-stat strong {
+          font-size: 12px;
+          font-weight: 800;
+          color: ${textMain};
+          font-variant-numeric: tabular-nums;
+        }
+        .st-mini-sep {
+          width: 1px;
+          height: 14px;
+          background: ${hairline};
+        }
+        .st-curated-inline {
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          color: ${textSub};
+        }
+        .st-curated-inline strong {
+          font-size: 11.5px;
+          font-variant-numeric: tabular-nums;
+        }
+        .st-curated-track {
+          width: 48px;
+          height: 4px;
+          border-radius: 999px;
+          background: ${isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(139,30,36,0.12)'};
+          overflow: hidden;
+          display: inline-block;
+        }
+        .st-curated-fill {
+          display: block;
+          height: 100%;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #8B1E24, #D4AF37, #22C55E);
+          transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .st-ghost-action {
+          appearance: none;
+          background: transparent;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          padding: 4px 8px;
+          font-size: 11px;
+          font-weight: 700;
+          color: ${isDarkMode ? '#EBD28C' : '#8B1E24'};
+          cursor: pointer;
+          white-space: nowrap;
+          transition: background 0.16s ease, border-color 0.16s ease;
+        }
+        .st-ghost-action:hover {
+          background: ${isDarkMode ? 'rgba(212,175,55,0.12)' : 'rgba(139,30,36,0.07)'};
+          border-color: ${hairline};
+        }
+        .st-refresh-compact {
+          padding: 5px 10px !important;
+          font-size: 10.5px !important;
+          gap: 5px !important;
+        }
+
+        /* Box-less inline SAM Tips strip */
+        .st-sam-inline {
+          margin: 0 2px 6px 2px !important;
+          padding: 1px 0 !important;
+          background: transparent !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          flex-wrap: nowrap !important;
+          overflow-x: auto !important;
+          scrollbar-width: none !important;
+        }
+        .st-sam-inline::-webkit-scrollbar { display: none; }
+
+        /* Compact 4-tile Bento KPI Grid */
+        .st-bento-kpi-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+          margin: 0;
+        }
+        .st-bento-kpi-tile {
+          appearance: none;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          height: 40px;
+          padding: 0 13px;
+          border-radius: 12px;
+          border: 1px solid ${hairline};
+          background: ${isDarkMode ? 'rgba(255,255,255,0.035)' : 'rgba(255,253,249,0.72)'};
+          box-shadow: none;
+          cursor: pointer;
+          text-align: left;
+          transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+        }
+        .st-bento-kpi-tile:hover {
+          border-color: ${isDarkMode ? 'rgba(212,175,55,0.48)' : 'rgba(139,30,36,0.34)'};
+          background: ${isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,253,249,0.96)'};
+        }
+        .st-bento-kpi-tile.is-active {
+          border-color: var(--sx-accent);
+          background: ${isDarkMode ? 'rgba(212,175,55,0.12)' : 'rgba(139,30,36,0.065)'};
+        }
+        .st-bento-kpi-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.11em;
+          text-transform: uppercase;
+          color: var(--sx-muted);
+          white-space: nowrap;
+        }
+        .st-bento-kpi-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 999px;
+          flex-shrink: 0;
+        }
+        .st-bento-kpi-val {
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 19px;
+          font-weight: 700;
+          line-height: 1;
+          font-variant-numeric: tabular-nums;
+        }
+
+        /* Single-line flat Bento Toolbar */
+        .st-bento-toolbar {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          overflow-y: hidden;
+          padding: 2px 0 7px 0;
+          border-bottom: 1px solid ${hairline};
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+        }
+        .st-bento-toolbar::-webkit-scrollbar { display: none; }
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-input,
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-select,
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-btn-ghost,
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-btn-maroon {
+          height: 32px !important;
+          padding: 0 10px !important;
+          font-size: 11.5px !important;
+          border-radius: 9px !important;
+          white-space: nowrap !important;
+          flex-shrink: 0 !important;
+          box-shadow: none !important;
+          line-height: 30px !important;
+        }
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-input {
+          flex: 1 1 155px !important;
+          min-width: 135px !important;
+          flex-shrink: 1 !important;
+        }
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-btn-ghost {
+          background: transparent !important;
+          border-color: ${hairline} !important;
+        }
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-btn-ghost:hover,
+        .sx2-root.st-awwwards .st-bento-toolbar .sx2-btn-ghost.active-pill {
+          background: ${isDarkMode ? 'rgba(212,175,55,0.14)' : 'rgba(139,30,36,0.08)'} !important;
+          border-color: var(--sx-accent) !important;
+        }
+
+        @media (max-width: 960px) {
+          .st-pulse-strip { flex-wrap: wrap !important; }
+        }
+        @media (max-width: 720px) {
+          .st-bento-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .st-curated-inline { display: none; }
+        }
       `}</style>
 
       {/* Cinematic Radial Theme Curtain */}
@@ -3736,152 +3936,85 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
         </div>
 
         <section className="st-pulse-strip no-print">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', textAlign: 'left' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  padding: '4px 10px',
-                  borderRadius: '999px',
-                  fontSize: '10.5px',
-                  fontWeight: 800,
-                  letterSpacing: '0.9px',
-                  textTransform: 'uppercase',
-                  background: 'rgba(34, 197, 94, 0.14)',
-                  color: '#22C55E',
-                  border: '1px solid rgba(34, 197, 94, 0.35)',
-                }}
-              >
-                <span className="st-live-dot" />
-                <span>Live Sync</span>
-              </span>
-
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  fontSize: '11.5px',
-                  fontWeight: 700,
-                  color: isDarkMode ? '#EBD28C' : '#8B1E24',
-                }}
-              >
-                <Sparkles size={13} />
-                <span>Edition I • The Zero (शून्य)</span>
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px', color: textSub, fontWeight: 500 }}>
-              <span>
-                Signed in as <strong style={{ color: textMain }}>{userEmail}</strong>
-              </span>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  minHeight: '24px',
-                  padding: '3px 9px',
-                  borderRadius: '999px',
-                  border: `1px solid ${isDarkMode ? 'rgba(212,175,55,0.28)' : 'rgba(139,30,36,0.18)'}`,
-                  background: isDarkMode ? 'rgba(212,175,55,0.08)' : 'rgba(139,30,36,0.05)',
-                  color: isDarkMode ? '#EBD28C' : '#8B1E24',
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {permissions.displayLabel}
-              </span>
-            </div>
+          <div className="st-pulse-id">
+            <span className="st-live-badge">
+              <span className="st-live-dot" />
+              <span>Live</span>
+            </span>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                color: isDarkMode ? '#EBD28C' : '#8B1E24',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Sparkles size={12} />
+              <span>{'Edition I \u2022 The Zero (\u0936\u0942\u0928\u094D\u092F)'}</span>
+            </span>
+            <span className="st-role-pill">{permissions.displayLabel}</span>
+            <span className="st-email-muted st-hide-sm" title={userEmail}>
+              {userEmail}
+            </span>
           </div>
 
-          <div className="st-stats-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-              <Inbox size={16} color="#D4AF37" />
-              <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', color: textSub }}>
-                  Total
-                </div>
-                <StudioAnimateDigits value={submissions.length} fontSize={24} color={textMain} />
+          <div className="st-pulse-right">
+            {activeTab !== 'submissions' && (
+              <div className="st-pulse-mini-stats">
+                <span className="st-mini-stat">
+                  <Inbox size={12} color="#D4AF37" />
+                  <span>Total</span>
+                  <strong>{submissions.length}</strong>
+                </span>
+                <span className="st-mini-sep" />
+                <span className="st-mini-stat">
+                  <Clock size={12} color="#E11D48" />
+                  <span>Pending</span>
+                  <strong style={{ color: isDarkMode ? '#FDA4AF' : '#9F1239' }}>{pendingCount}</strong>
+                </span>
+                <span className="st-mini-sep" />
               </div>
+            )}
+
+            <div className="st-curated-inline" title={`Session progress: ${sessionPct}%`}>
+              <CheckCircle2 size={12} color="#22C55E" />
+              <span>Curated</span>
+              <strong style={{ color: '#22C55E' }}>{reviewedInSession}</strong>
+              <span className="st-curated-track">
+                <span className="st-curated-fill" style={{ width: `${sessionPct}%` }} />
+              </span>
             </div>
 
-            <div style={{ width: '1px', height: '30px', background: hairline }} />
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-              <Clock size={16} color="#E11D48" />
-              <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', color: textSub }}>
-                  Pending
-                </div>
-                <StudioAnimateDigits value={pendingCount} fontSize={24} color={isDarkMode ? '#FDA4AF' : '#9F1239'} />
-              </div>
+            <div className="st-pulse-actions">
+              <button
+                type="button"
+                onClick={() => void copyShareLink('/submit')}
+                className="st-ghost-action"
+                title="Copy public submission route"
+              >
+                /submit
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyShareLink('/track')}
+                className="st-ghost-action"
+                title="Copy public tracking route"
+              >
+                /track
+              </button>
+              <button
+                type="button"
+                onClick={fetchSubmissions}
+                className="st-glass-pill st-refresh-compact"
+                title="Refresh Submissions"
+              >
+                <RefreshCw size={12} className={loadingSub ? 'st-spin' : ''} />
+                <span className="st-hide-sm">{loadingSub ? 'Syncing' : 'Refresh'}</span>
+              </button>
             </div>
-
-            <div style={{ width: '1px', height: '30px', background: hairline }} />
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-              <CheckCircle2 size={16} color="#22C55E" />
-              <div style={{ textAlign: 'left', minWidth: '92px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 800, letterSpacing: '0.8px', textTransform: 'uppercase', color: textSub }}>
-                  <span>Curated</span>
-                  <span style={{ color: '#22C55E', fontVariantNumeric: 'tabular-nums' }}>{reviewedInSession}</span>
-                </div>
-                <div
-                  style={{
-                    marginTop: '6px',
-                    height: '5px',
-                    width: '100%',
-                    borderRadius: '999px',
-                    background: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(139,30,36,0.12)',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${sessionPct}%`,
-                      borderRadius: '999px',
-                      background: 'linear-gradient(90deg, #8B1E24, #D4AF37, #22C55E)',
-                      transition: 'width 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void copyShareLink('/submit')}
-              className="st-glass-pill"
-              style={{ padding: '8px 13px', fontSize: '11px' }}
-              title="Copy public submission route"
-            >
-              <span>Copy /submit Link</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void copyShareLink('/track')}
-              className="st-glass-pill"
-              style={{ padding: '8px 13px', fontSize: '11px' }}
-              title="Copy public tracking route"
-            >
-              <span>Copy /track Link</span>
-            </button>
-            <button
-              type="button"
-              onClick={fetchSubmissions}
-              className="st-glass-pill"
-              style={{ padding: '8px 13px', fontSize: '11px' }}
-              title="Refresh Submissions"
-            >
-              <RefreshCw size={13} className={loadingSub ? 'st-spin' : ''} />
-              <span className="st-hide-sm">{loadingSub ? 'Syncing' : 'Refresh'}</span>
-            </button>
           </div>
         </section>
 
@@ -3893,7 +4026,7 @@ export default function ReviewDashboard({ onExit }: ReviewDashboardProps) {
               activeSubmissions.filter((s) => (s.status || '').toLowerCase() === 'pending').length
             }
             activeTab={activeTab}
-            className="mx-5 mt-3 mb-1"
+            className="st-sam-inline"
           />
           {loadingSub && submissions.length === 0 ? (
             <div style={{ flex: 1, minHeight: 0, padding: '28px 30px', display: 'flex', flexDirection: 'column', gap: '16px' }}>

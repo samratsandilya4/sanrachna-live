@@ -317,7 +317,7 @@ export default function ManuscriptWorkspace({
               background: 'rgba(200, 162, 74, 0.14)',
               border: '1px solid rgba(182, 134, 33, 0.45)',
               color: '#7A540E',
-              fontSize: '12px',
+              fontSize: '11.5px',
               fontWeight: 700,
             }}
           >
@@ -346,41 +346,39 @@ export default function ManuscriptWorkspace({
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+        <div className="st-bento-kpi-grid">
           {[
-            { label: 'TOTAL ENTRIES', val: stats.total, filter: 'ALL', color: 'var(--sx-text)' },
-            { label: 'UNREAD / NEW', val: stats.unread, filter: 'Received', color: 'var(--sx-accent)' },
-            { label: 'IN CURATION', val: stats.inProgress, filter: 'Under Review', color: '#0369A1' },
-            { label: 'PUBLISHED / READY', val: stats.published, filter: 'Published', color: '#15803D' },
-          ].map((k) => (
-            <button
-              key={k.label}
-              type="button"
-              onClick={() => setStatusFilter(k.filter)}
-              className="sx2-panel"
-              style={{
-                padding: '10px 14px',
-                textAlign: 'left',
-                cursor: 'pointer',
-                borderColor: statusFilter === k.filter ? 'var(--sx-accent)' : undefined,
-              }}
-            >
-              <div style={{ fontSize: '9.5px', fontWeight: 800, letterSpacing: '0.15em', color: 'var(--sx-muted)' }}>
-                {k.label}
-              </div>
-              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: '24px', fontWeight: 700, color: k.color }}>
-                {k.val}
-              </div>
-            </button>
-          ))}
+            { label: 'Total', val: stats.total, filter: 'ALL', color: 'var(--sx-text)', dot: 'var(--sx-muted)' },
+            { label: 'New', val: stats.unread, filter: 'Received', color: 'var(--sx-accent)', dot: '#E11D48' },
+            { label: 'In Curation', val: stats.inProgress, filter: 'Under Review', color: '#0284C7', dot: '#0284C7' },
+            { label: 'Published', val: stats.published, filter: 'Published', color: '#16A34A', dot: '#16A34A' },
+          ].map((k) => {
+            const active = statusFilter === k.filter;
+            return (
+              <button
+                key={k.label}
+                type="button"
+                onClick={() => setStatusFilter(k.filter)}
+                className={`st-bento-kpi-tile${active ? ' is-active' : ''}`}
+              >
+                <span className="st-bento-kpi-label">
+                  <span className="st-bento-kpi-dot" style={{ background: k.dot }} />
+                  {k.label}
+                </span>
+                <span className="st-bento-kpi-val" style={{ color: k.color }}>
+                  {k.val}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="st-bento-toolbar">
           <input
             ref={searchInputRef}
             type="text"
             className="sx2-input"
-            style={{ flex: 1, minWidth: '190px' }}
+            style={{ flex: '1 1 155px', minWidth: '135px' }}
             placeholder={
               blindModeActive
                 ? 'Search SAN-2026-XXXX, format, title... (Blind mode hides names/emails)'
@@ -431,7 +429,7 @@ export default function ManuscriptWorkspace({
             onClick={() => setSortByScore((v) => !v)}
             title="Sort submissions by highest average reviewer score"
           >
-            Sort by Highest Score
+            {'Score \u2193'}
           </button>
 
           <div style={{ display: 'inline-flex', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--sx-border)' }}>
@@ -441,7 +439,7 @@ export default function ManuscriptWorkspace({
                 type="button"
                 onClick={() => setViewMode(m)}
                 style={{
-                  padding: '8px 11px',
+                  padding: '0 10px', height: '30px',
                   border: 'none',
                   cursor: 'pointer',
                   fontSize: '12px',
@@ -465,7 +463,7 @@ export default function ManuscriptWorkspace({
               title="Locally preview Blind Review Mode"
             >
               <EyeOff size={13} />
-              <span>{localBlindPreview ? 'Blind Preview ON' : 'Preview Blind'}</span>
+              <span>{localBlindPreview ? 'Blind ON' : 'Blind'}</span>
             </button>
           )}
           <button
@@ -486,7 +484,7 @@ export default function ManuscriptWorkspace({
               title="Export Print-Ready ZIP Pack"
             >
               <Package size={13} />
-              <span>Export Print Pack (.zip)</span>
+              <span>Print Pack</span>
             </button>
           )}
           <button
